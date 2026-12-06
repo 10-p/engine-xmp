@@ -1126,6 +1126,9 @@ public:
 //	AProjector::Attach
 //
 
+#if !U2_RETAIL
+// (CE Engine.dll 0x10488cd0) Static meshes of the owner's conglomerate are not projected on.
+#endif
 void AProjector::Attach()
 {
 	guard(AProjector::Attach);
@@ -1262,7 +1265,11 @@ void AProjector::Attach()
 					if( Hit->Actor->bAcceptsProjectors && ( ProjectTag==NAME_None || Hit->Actor->Tag==ProjectTag ) )
 #endif
 					{
+#if U2_RETAIL
 						if( bProjectStaticMesh && Hit->Actor->StaticMesh )
+#else
+						if( bProjectStaticMesh && Hit->Actor->StaticMesh && (!Hit->Actor->ConglomerateID || !Owner || Hit->Actor->ConglomerateID != Owner) )
+#endif
 						{
 							if(Hit->Actor->bStatic)
 								FTriangleClipper(Hit->Actor,RenderInfo);

@@ -47,10 +47,11 @@ void UnRegisterExternallyAffectedTemplates();
 // ParticleTemplates and Forces are OrderedArrays in the script: kept in the order of IsLessThan (TOrderedArray, as
 // the stock DLL does on every addition). The class header written by the retail game's exporter declares them
 // as plain TArrayNoInit (same data), so additions and sorting go through these.
-#if U2_RETAIL
+#if !U2_RETAIL
+// (The Community Edition's exporter writes them as plain TArrayNoInit as well.)
+#endif
 TOrderedArray<UParticleTemplate*>& OrderedTemplates()	{ return *(TOrderedArray<UParticleTemplate*>*)&ParticleTemplates; }
 TOrderedArray<UForce*>& OrderedForces()				{ return *(TOrderedArray<UForce*>*)&Forces; }
-#endif
 
 // Static data.
 static TMap< UObject*, UObject* >* GParticleDuplicates;

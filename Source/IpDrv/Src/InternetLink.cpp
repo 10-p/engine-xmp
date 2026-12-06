@@ -265,6 +265,7 @@ void AInternetLink::execGameSpyGameName( FFrame& Stack, RESULT_DECL )
 //
 // Validate a GameSpy Query
 //
+// (CE IpDrv.dll 0x10706380)
 void AInternetLink::execGameSpyValidate( FFrame& Stack, RESULT_DECL )
 {
 	guard(AAInternetLink::execValidate);
@@ -272,7 +273,7 @@ void AInternetLink::execGameSpyValidate( FFrame& Stack, RESULT_DECL )
 	P_FINISH;
 
 	const INT ValidateSize = 6;
-	BYTE SecretKey[7];
+	BYTE SecretKey[8];
 	GenerateSecretKey(SecretKey);
 	BYTE EncryptedString[ValidateSize];
 	BYTE EncodedString[(ValidateSize * 4) / 3 + 1];
@@ -604,6 +605,7 @@ UBOOL FTcpLink::Poll( INT WaitTime )
 	unguard;
 }
 
+#if U2_RETAIL
 void FTcpLink::ReceivePendingData()
 {
 	guard(FTcpLink::ReceivePendingData);
@@ -655,6 +657,57 @@ void FTcpLink::ReceivePendingData()
 	}
 	unguard;
 }
+#else
+// (CE IpDrv.dll 0x10706830) A closing link is read like any other; SendPendingData closes it once the other end has.
+void FTcpLink::ReceivePendingData()
+{
+	guard(FTcpLink::ReceivePendingData);
+	if( !ThrottleReceive || BandwidthReceiveBudget > 0 )
+	{
+		BYTE Buf[1024];
+		INT Count = recv( SocketData.Socket, (char*)Buf, sizeof(Buf), 0 );
+		if( Count <= 0)
+		{
+			closesocket(SocketData.Socket);
+			SocketData.Socket = INVALID_SOCKET;
+			LinkState = LINK_Closed;
+			OnClosed();
+			return;
+		}
+		else
+		{
+			StatBytesReceived += Count;
+			LastTrafficTime = appSeconds();
+			if( ThrottleReceive )
+				BandwidthReceiveBudget -= Count;
+
+			do
+			{
+				INT i = ReceivedData.Add(Count);
+				appMemcpy( &ReceivedData(i), Buf, Count );
+				Count = recv( SocketData.Socket, (char*)Buf, sizeof(Buf), 0 );
+				if( Count > 0 )
+				{
+					StatBytesReceived += Count;
+					if( ThrottleReceive )
+						BandwidthReceiveBudget -= Count;
+				}
+			} while( Count > 0 && (!ThrottleReceive || BandwidthReceiveBudget > 0) );
+
+			// Notify.
+			if( LinkMode == TCPLINK_FArchive )
+			{
+				ArRecv->ReceiveDataFromLink();
+				if( ArRecv->CompletePacketsAvailable() )
+					OnDataReceived();
+			}
+			else
+				OnDataReceived();
+		}
+	}
+	unguard;
+}
+#endif
 
 void FTcpLink::Close( UBOOL Force )
 {
@@ -724,6 +777,7 @@ void FTcpLink::Connect( FIpAddr RemoteAddr )
 	INT Result = connect( SocketData.Socket, (SOCKADDR*)&RemoteHost, sizeof(RemoteHost) );
 	if( Result == SOCKET_ERROR )
 	{
+#if U2_RETAIL
         #if __linux__
             int err = WSAGetLastError();
             if ((err != EINPROGRESS) && (err != EWOULDBLOCK))
@@ -732,6 +786,16 @@ void FTcpLink::Connect( FIpAddr RemoteAddr )
 			if( WSAGetLastError() != WSAEWOULDBLOCK )
 				GWarn->Logf( TEXT("Connect() returned SOCKET_ERROR: %d"), WSAGetLastError() );
         #endif
+#else
+		// (CE IpDrv.dll 0x10708a80) A connection still in progress is no error.
+		INT err = WSAGetLastError();
+#if __WINSOCK__
+		if( err != WSAEINPROGRESS && err != WSAEWOULDBLOCK )
+#else
+		if( err != EINPROGRESS && err != EWOULDBLOCK )
+#endif
+			GWarn->Logf( TEXT("Connect() returned SOCKET_ERROR: %d"), err );
+#endif
 	}
 
 	LinkState = LINK_Connecting;
@@ -739,6 +803,7 @@ void FTcpLink::Connect( FIpAddr RemoteAddr )
 	unguard;
 }
 
+#if U2_RETAIL
 void FTcpLink::SendPendingData()
 {
 	if( LinkState != LINK_Connected &&
@@ -791,6 +856,74 @@ void FTcpLink::SendPendingData()
         LinkState = LINK_ClosePending;
 	}
 }
+#else
+// (CE IpDrv.dll 0x10708ca0) A link that has sent everything shuts down both ways, then closes when the other end
+// has closed too.
+void FTcpLink::SendPendingData()
+{
+	if( LinkState != LINK_Connected &&
+        LinkState != LINK_ShutdownPending &&
+        LinkState != LINK_ClosePending )
+    {
+		return;
+    }
+
+	while( PendingSend.Num() && (!ThrottleSend || BandwidthSendBudget > 0) )
+	{
+		INT SendMax = Min<INT>(PendingSend.Num(), FTCPLINK_MAX_SEND_BYTES);
+		if( ThrottleSend )
+			SendMax = Min<INT>(SendMax, BandwidthSendBudget);
+		INT sent = send( SocketData.Socket, (const char*)&PendingSend(0), SendMax, 0 );
+		if( sent == PendingSend.Num() )
+		{
+			StatBytesSent += sent;
+			LastTrafficTime = appSeconds();
+			if( ThrottleSend )
+				BandwidthSendBudget -= sent;
+			PendingSend.Empty();
+		}
+		else
+		if( sent == SOCKET_ERROR )
+		{
+			if( WSAGetLastError() == WSAEWOULDBLOCK )
+				break;
+			else
+			{
+				GWarn->Logf(TEXT("!!SendPendingData() got SOCKET_ERROR: %d"), WSAGetLastError());
+				// drop connection
+				LinkState = LINK_ShutdownPending;
+				PendingSend.Empty();
+			}
+		}
+		else
+		{
+//			GWarn->Logf(TEXT("SendPendingData() send %d of %d bytes"), sent, PendingSend.Num() );
+			PendingSend.Remove(0,sent);
+			StatBytesSent += sent;
+			LastTrafficTime = appSeconds();
+			if( ThrottleSend )
+				BandwidthSendBudget -= sent;
+		}
+	}
+
+	if( LinkState == LINK_ShutdownPending && !PendingSend.Num() )
+	{
+		shutdown(SocketData.Socket, 2);	// (SD_BOTH, SHUT_RDWR)
+        LinkState = LINK_ClosePending;
+	}
+
+	if( LinkState == LINK_ClosePending )
+	{
+		BYTE Buf[1024];
+		if( recv( SocketData.Socket, (char*)Buf, sizeof(Buf), 0 ) <= 0 )
+		{
+			closesocket(SocketData.Socket);
+			LinkState = LINK_Closed;
+			SocketData.Socket = INVALID_SOCKET;
+		}
+	}
+}
+#endif
 
 INT FTcpLink::Send( BYTE* Data, INT Count )
 {
@@ -849,7 +982,12 @@ void FTcpLink::PeekData( BYTE*& Data, INT& Count )
 FArchiveTcpReader::FArchiveTcpReader( FTcpLink* InLink  )
 :	FArchiveTcpSocket( InLink )
 {
+#if U2_RETAIL
 	ArIsLoading = 1;
+#else
+	// (CE IpDrv.dll 0x10709fa0)
+	ArIsLoading = ArIsPersistent = 1;
+#endif
 	AtPacketEnd = 0;
 #if !U2_RETAIL	// (the retail FArchive has no ArMaxSerializeSize)
 	ArMaxSerializeSize = 10000;
@@ -942,7 +1080,12 @@ FArchiveTcpWriter::FArchiveTcpWriter( FTcpLink* InLink  )
 {
 	// Save space for packet length.
 	SendData.Add(sizeof(INT));
+#if U2_RETAIL
 	ArIsSaving = 1;
+#else
+	// (CE IpDrv.dll 0x107093a0)
+	ArIsSaving = ArIsPersistent = 1;
+#endif
 }
 
 FArchiveTcpWriter::~FArchiveTcpWriter()
@@ -1089,9 +1232,11 @@ FArchiveUdpReader::FArchiveUdpReader( BYTE* InData, INT InLength )
 :	Data(InData)
 ,	Length(InLength)
 {
+#if U2_RETAIL
 	ArIsLoading = 1;
-#if !U2_RETAIL	// (the retail FArchive has no ArMaxSerializeSize)
-	ArMaxSerializeSize = 10000;
+#else
+	// (CE IpDrv.dll 0x10706e30) No ArMaxSerializeSize limit on a UDP packet.
+	ArIsLoading = ArIsPersistent = 1;
 #endif
 
 	//!! OLDVER
@@ -1143,7 +1288,12 @@ FArchiveUdpWriter::FArchiveUdpWriter( FUdpLink* InLink, FIpAddr InDest )
 :	Link(InLink)
 ,	Dest(InDest)
 {
+#if U2_RETAIL
 	ArIsSaving = 1;
+#else
+	// (CE IpDrv.dll 0x10707030)
+	ArIsSaving = ArIsPersistent = 1;
+#endif
 	INT V = Ver();
 	SendData.Add(sizeof(INT));
 	appMemcpy( &SendData(0), &V, sizeof(INT) );

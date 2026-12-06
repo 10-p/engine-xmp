@@ -71,6 +71,20 @@
 	IMPLEMENT_UI_CLASS(UResizeHandleSW)
 	IMPLEMENT_UI_CLASS(UCredits)
 	IMPLEMENT_UI_CLASS(UMaterialContainer)
+#if !U2_RETAIL
+	IMPLEMENT_UI_CLASS(UImageComponentHS)
+	IMPLEMENT_UI_CLASS(UImageComponentVS)
+	IMPLEMENT_UI_CLASS(UImageComponentNC)
+	IMPLEMENT_UI_CLASS(UMultiStateComponentEnabled)
+	IMPLEMENT_UI_CLASS(UMoveHandleEd)
+	IMPLEMENT_UI_CLASS(UListContainer)
+	IMPLEMENT_UI_CLASS(UMultiColumnList)
+	IMPLEMENT_UI_CLASS(UDividedContainer)
+	IMPLEMENT_UI_CLASS(USplitter)
+	IMPLEMENT_UI_CLASS(USplitterH)
+	IMPLEMENT_UI_CLASS(USplitterV)
+	IMPLEMENT_UI_CLASS(URadarMgr)
+#endif
 
 
 /*
@@ -1643,9 +1657,13 @@ void ULabel::SetText( const FString& NewText, UBOOL bNoUpdateSize )
 //------------------------------------------------------------------------------
 FString ULabel::GetText()
 {
+#if !U2_RETAIL
+	// (CE UI.dll 0x100016e0) The size follows the accessor's text only with bAutoSize.
+#endif
 	guard(ULabel::GetText);
 	NOTE(debugf(TEXT("(%s)ULabel::GetText"), *GetFullName() ));
 
+#if U2_RETAIL
 	IMPLEMENT_ACCESSOR_BEGIN(Label,FString)
 		SetText( Result );
 	IMPLEMENT_ACCESSOR_END(Label)
@@ -1653,6 +1671,15 @@ FString ULabel::GetText()
 	IMPLEMENT_ACCESSOR_BEGIN(LabelFloatAccess,FLOAT)
 		SetText( FString::Printf(*Format,Result) );
 	IMPLEMENT_ACCESSOR_END(LabelFloatAccess)
+#else
+	IMPLEMENT_ACCESSOR_BEGIN(Label,FString)
+		SetText( Result, !bAutoSize );
+	IMPLEMENT_ACCESSOR_END(Label)
+
+	IMPLEMENT_ACCESSOR_BEGINX(LabelFloatAccess,FLOAT,0.f)
+		SetText( Result, !bAutoSize );
+	IMPLEMENT_ACCESSOR_END(LabelFloatAccess)
+#endif
 
 	return Text;
 
@@ -1662,11 +1689,19 @@ FString ULabel::GetText()
 //------------------------------------------------------------------------------
 FDimension ULabel::GetSizeI()
 {
+#if !U2_RETAIL
+	// (CE UI.dll 0x1000a623)
+#endif
 	guard(ULabel::GetSizeI);
 	NOTE(debugf(TEXT("(%s)ULabel::GetSizeI"), *GetFullName() ));
 
 	// Easiest way to update the size using the latest text.
+#if U2_RETAIL
 	GetText();
+#else
+	if( bAutoSize )
+		GetText();
+#endif
 
 	return Super::GetSizeI();
 
@@ -1676,6 +1711,9 @@ FDimension ULabel::GetSizeI()
 //------------------------------------------------------------------------------
 void ULabel::Update(UPDATE_DEF)
 {
+#if !U2_RETAIL
+	// (CE UI.dll 0x10008afd) The text is drawn with its color codes when bColorCodes is set.
+#endif
 	guard(ULabel::Update);
 	NOTE0(debugf(TEXT("%f: (%s)ULabel::Update"), GetTimeSeconds(), *GetFullName() ));
 
@@ -1739,7 +1777,11 @@ void ULabel::Update(UPDATE_DEF)
 				NextWord = Helper.GetNextWord(Text);
 			}
 
+#if U2_RETAIL
 			Ren->DrawString(*ClippedLine,PX,PY,Font,0,GetPolyFlags(),GetColor());
+#else
+			Ren->DrawString(*ClippedLine,PX,PY,Font,0,GetPolyFlags(),GetColor(),bColorCodes);
+#endif
 
 			ClippedLine = NextWord;
 			PY += Height;
@@ -1775,7 +1817,11 @@ void ULabel::Update(UPDATE_DEF)
 			}
 		}
 
+#if U2_RETAIL
 		Ren->DrawString(*Text,P.X+PX,P.Y+PY,Font,0,GetPolyFlags(),GetColor());
+#else
+		Ren->DrawString(*Text,P.X+PX,P.Y+PY,Font,0,GetPolyFlags(),GetColor(),bColorCodes);
+#endif
 	}
 
 	Ren->PopClip();
@@ -1815,11 +1861,21 @@ void ULabelShadow::Update(UPDATE_DEF)
 	// Draw shadow first.
 	FColor OldColor = GetColor();
 	FPoint OldLocation = GetLocation();
+#if !U2_RETAIL
+	// (CE UI.dll 0x100046dd) The shadow is drawn in its one color, without the text's color codes.
+	UBOOL bOldColorCodes = bColorCodes;
+#endif
 	SetColor(ShadowColor);
 	SetLocation(OldLocation+ShadowOffset);
+#if !U2_RETAIL
+	bColorCodes = false;
+#endif
 	Super::Update(UPDATE_PARMS);
 	SetColor(OldColor);
 	SetLocation(OldLocation);
+#if !U2_RETAIL
+	bColorCodes = bOldColorCodes;
+#endif
 
 	// Draw normally.
 	DWORD OldAccessFlags = AccessFlags;
@@ -1987,10 +2043,12 @@ void UPlayerID::Update(UPDATE_DEF)
 		}
 	};
 
-	ATeamInfo* OwnerTeam;
+	// (CE UI.dll 0x10009354) The owner's team is its controller's; only pawns with bHasPlayerID get an ID.
 	APawn*     OwnerPawn = GetPlayerOwner()->Pawn;
-
-	if( !Local::GetPawnTeam( OwnerPawn, OwnerTeam ) )
+	if( !GetPlayerOwner()->PlayerReplicationInfo )
+		return;
+	ATeamInfo* OwnerTeam = GetPlayerOwner()->PlayerReplicationInfo->Team;
+	if( !OwnerTeam )
 		return;
 
 	FCanvasUtil CanvasUtil(&Frame->Viewport->RenderTarget, Frame->Viewport->RI);
@@ -2002,7 +2060,8 @@ void UPlayerID::Update(UPDATE_DEF)
 	{
 		CurrentPawn = Frame->PawnList(i);
 
-		if( Local::GetPawnTeam( CurrentPawn, CurrentTeam ) &&
+		if( CurrentPawn->bHasPlayerID &&
+			Local::GetPawnTeam( CurrentPawn, CurrentTeam ) &&
 			CurrentPawn != OwnerPawn &&
 			CurrentTeam == OwnerTeam )
 		{
@@ -2425,6 +2484,14 @@ void UScrollBar::SetRange( FLOAT NewMin, FLOAT NewMax )
 	// Update slider height.
 	if( Slider )
 		SetDim( Slider, ::Max<FLOAT>( GetDim(Background) * GetVisibleRange() / (_Max-_Min), UCONST_MIN_SLIDER_SIZE ) );
+#if !U2_RETAIL
+
+	// (CE UI.dll 0x10009881) A scroll bar with nothing to scroll is faded (alpha style) or hidden.
+	if( GetStyle()==STY_Alpha )
+		SetAlpha( _Range-_Min < _Max ? 255 : 64 );
+	else
+		SetVisibility( _Range-_Min < _Max );
+#endif
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
@@ -2445,6 +2512,14 @@ void UScrollBar::SetVisibleRange( FLOAT NewRange )
 	// Update slider height.
 	if( Slider )
 		SetDim( Slider, ::Max<FLOAT>( GetDim(Background) * _Range / (Max-Min), UCONST_MIN_SLIDER_SIZE ) );
+#if !U2_RETAIL
+
+	// (CE UI.dll 0x1000a736) A scroll bar with nothing to scroll is faded (alpha style) or hidden.
+	if( GetStyle()==STY_Alpha )
+		SetAlpha( _Range-_Min < _Max ? 255 : 64 );
+	else
+		SetVisibility( _Range-_Min < _Max );
+#endif
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
@@ -2494,6 +2569,7 @@ void UScrollBar::PageDown()
 }
 
 //------------------------------------------------------------------------------
+#if U2_RETAIL
 void UScrollBar::Init()
 {
 	guard(UScrollBar::Init);
@@ -2543,6 +2619,91 @@ void UScrollBar::Init()
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
+#else
+// (CE UI.dll 0x10006343) The images follow the direction; background and slider are three-part images whose ends
+// keep their size.
+void UScrollBar::Init()
+{
+	guard(UScrollBar::Init);
+	NOTE(debugf(TEXT("(%s)UScrollBar::Init"), *GetFullName() ));
+
+	if( bVertical )
+	{
+		UpButtonUp		= GetFImageMap().FindRef(TEXT("SB_UpButtonUp"));
+		UpButtonDown	= GetFImageMap().FindRef(TEXT("SB_UpButtonDown"));
+		DownButtonUp	= GetFImageMap().FindRef(TEXT("SB_DownButtonUp"));
+		DownButtonDown	= GetFImageMap().FindRef(TEXT("SB_DownButtonDown"));
+	}
+	else
+	{
+		UpButtonUp		= GetFImageMap().FindRef(TEXT("SB_LeftButtonUp"));
+		UpButtonDown	= GetFImageMap().FindRef(TEXT("SB_LeftButtonDown"));
+		DownButtonUp	= GetFImageMap().FindRef(TEXT("SB_RightButtonUp"));
+		DownButtonDown	= GetFImageMap().FindRef(TEXT("SB_RightButtonDown"));
+	}
+	BackgroundImage	= GetFImageMap().FindRef(TEXT("SB_Background"));
+	SliderImage		= GetFImageMap().FindRef(TEXT("SB_Slider"));
+
+	UpButton = NEW_SUBCOMPONENT(UHoldButton);
+	AddComponent(UpButton);
+	UpButton->SetImages( UpButtonUp, UpButtonDown );
+	UpButton->Init();
+	UpButton->AddAccessor( UI_NATIVE_CALLBACK(ButtonAction,this,UScrollBar,OnUpClick) );
+	UpButton->SetAlignment( bVertical ? FAlignment(ALMT_Center,ALMT_Top) : FAlignment(ALMT_Left,ALMT_Center) );
+	UpButton->RepeatDelay = RepeatDelay;
+	UpButton->RepeatRate = RepeatRate;
+
+	DownButton = NEW_SUBCOMPONENT(UHoldButton);
+	AddComponent(DownButton);
+	DownButton->SetImages( DownButtonUp, DownButtonDown );
+	DownButton->Init();
+	DownButton->AddAccessor( UI_NATIVE_CALLBACK(ButtonAction,this,UScrollBar,OnDownClick) );
+	DownButton->SetAlignment( bVertical ? FAlignment(ALMT_Center,ALMT_Bottom) : FAlignment(ALMT_Right,ALMT_Center) );
+	DownButton->RepeatDelay = RepeatDelay;
+	DownButton->RepeatRate = RepeatRate;
+
+	if( bVertical )
+	{
+		UImageComponentVS* C = NEW_SUBCOMPONENT(UImageComponentVS);
+		C->Image = GetFImageMap().FindRef(TEXT("SB_Background"));
+		C->TopAmt = C->BottomAmt = 2.f;
+		Background = C;
+	}
+	else
+	{
+		UImageComponentHS* C = NEW_SUBCOMPONENT(UImageComponentHS);
+		C->Image = GetFImageMap().FindRef(TEXT("SB_Background"));
+		C->LeftAmt = C->RightAmt = 2.f;
+		Background = C;
+	}
+	AddComponent(Background);
+	Background->Init();
+	Background->SetAlignment( FAlignment(ALMT_Center,ALMT_Center) );
+
+	if( bVertical )
+	{
+		UImageComponentVS* C = NEW_SUBCOMPONENT(UImageComponentVS);
+		C->Image = GetFImageMap().FindRef(TEXT("SB_Slider"));
+		C->TopAmt = C->BottomAmt = 3.f;
+		Slider = C;
+	}
+	else
+	{
+		UImageComponentHS* C = NEW_SUBCOMPONENT(UImageComponentHS);
+		C->Image = GetFImageMap().FindRef(TEXT("SB_Slider"));
+		C->LeftAmt = C->RightAmt = 3.f;
+		Slider = C;
+	}
+	AddComponent(Slider);
+	Slider->Init();
+	Slider->SetAlignment( bVertical ? FAlignment(ALMT_Center,ALMT_None) : FAlignment(ALMT_None,ALMT_Center) );
+
+	SetSize( GetSize() );
+	SetValue( GetValue() );
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+#endif
 
 //------------------------------------------------------------------------------
 void UScrollBar::SetMouse( UMouseCursor* M )
@@ -2871,6 +3032,7 @@ void UScrollFrame::AddItem( UComponent* C )
 ////////////////
 
 //------------------------------------------------------------------------------
+#if U2_RETAIL
 void UScrollFrame::Init()
 {
 	guard(UScrollFrame::Init);
@@ -2917,8 +3079,76 @@ void UScrollFrame::Init()
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
+#else
+// (CE UI.dll 0x10002a95) With bPushOutControls the scroll bars and the size handle sit outside the frame's area;
+// a move handle sits above it.
+void UScrollFrame::Init()
+{
+	guard(UScrollFrame::Init);
+	NOTE(debugf(TEXT("(%s)UScrollFrame::Init"), *GetFullName() ));
+
+	//
+	Frame = NEW_SUBCOMPONENT(UFrame);
+	AddComponent(Frame);
+
+	//
+	SBVertical = NEW_SUBCOMPONENT(UScrollBar);
+	Super::AddComponent(SBVertical);
+
+	SBVertical->AddAccessor( UI_NATIVE_CALLBACK(ScrollBarGetValue			,this,UScrollFrame,OnGetValueV));
+	SBVertical->AddAccessor( UI_NATIVE_CALLBACK(ScrollBarGetRange			,this,UScrollFrame,OnGetRangeV));
+	SBVertical->AddAccessor( UI_NATIVE_CALLBACK(ScrollBarGetVisibleRange	,this,UScrollFrame,OnGetVisibleRangeV));
+	SBVertical->AddAccessor( UI_NATIVE_CALLBACK(ScrollBarSetValue			,this,UScrollFrame,OnSetValueV));
+
+	SBVertical->Init();
+	SBVertical->SetAlignmentC( ALMT_Right, ALMT_None );
+	if( bPushOutControls )
+		SBVertical->SetLocation( FPoint( SBVertical->GetSize().Width, SBVertical->GetLocation().Y ) );
+
+	//
+	SBHorizontal = NEW_SUBCOMPONENT(UScrollBar);
+	SBHorizontal->bVertical = false;
+	Super::AddComponent(SBHorizontal);
+
+	SBHorizontal->AddAccessor( UI_NATIVE_CALLBACK(ScrollBarGetValue			,this,UScrollFrame,OnGetValueH));
+	SBHorizontal->AddAccessor( UI_NATIVE_CALLBACK(ScrollBarGetRange			,this,UScrollFrame,OnGetRangeH));
+	SBHorizontal->AddAccessor( UI_NATIVE_CALLBACK(ScrollBarGetVisibleRange	,this,UScrollFrame,OnGetVisibleRangeH));
+	SBHorizontal->AddAccessor( UI_NATIVE_CALLBACK(ScrollBarSetValue			,this,UScrollFrame,OnSetValueH));
+
+	SBHorizontal->Init();
+	SBHorizontal->SetAlignmentC( ALMT_None, ALMT_Bottom );
+	if( bPushOutControls )
+		SBHorizontal->SetLocation( FPoint( SBHorizontal->GetLocation().X, SBHorizontal->GetSize().Height ) );
+
+	//
+	SizeHandle = NEW_SUBCOMPONENT(UResizeHandleSE);
+	Super::AddComponent(SizeHandle);
+	SizeHandle->Init();
+	SizeHandle->Target = this;
+	SizeHandle->Image = GetFImageMap().FindRef(TEXT("Blue"));
+	SizeHandle->SetSize( FDimension( SBVertical->GetSize().Width, SBHorizontal->GetSize().Height ) );
+	SizeHandle->SetAlignmentC( ALMT_Right, ALMT_Bottom );
+	if( bPushOutControls )
+		SizeHandle->SetLocation( FPoint(0,0) + SizeHandle->GetSize() );
+
+	//
+	MoveHandle = NEW_SUBCOMPONENT(UMoveHandle);
+	Super::AddComponent(MoveHandle);
+	MoveHandle->Init();
+	MoveHandle->Target = this;
+	MoveHandle->Image = GetFImageMap().FindRef(TEXT("Blue"));
+	MoveHandle->SetSize( FDimension( MoveHandle->GetSize().Width, 16.f ) );
+	MoveHandle->SetAlignmentC( ALMT_None, ALMT_Top );
+	MoveHandle->SetLocation( FPoint( MoveHandle->GetLocation().X, -MoveHandle->GetSize().Height ) );
+
+	SetSize( GetSize() );
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+#endif
 
 //------------------------------------------------------------------------------
+#if U2_RETAIL
 void UScrollFrame::SetMouse( UMouseCursor* M )
 {
 	guard(UScrollFrame::SetMouse);
@@ -2930,6 +3160,21 @@ void UScrollFrame::SetMouse( UMouseCursor* M )
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
+#else
+// (CE UI.dll 0x10005c8b)
+void UScrollFrame::SetMouse( UMouseCursor* M )
+{
+	guard(UScrollFrame::SetMouse);
+	NOTE(debugf(TEXT("(%s)UScrollFrame::SetMouse"), *GetFullName() ));
+
+	SBVertical->SetMouse(M);
+	SBHorizontal->SetMouse(M);
+	SizeHandle->SetMouse(M);
+	MoveHandle->SetMouse(M);
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+#endif
 
 
 /////////////////////
@@ -3080,6 +3325,7 @@ void UScrollFrame::OnSetValueH(void* Parms)
 ///////////////
 
 //------------------------------------------------------------------------------
+#if U2_RETAIL
 void UScrollFrame::Serialize( FArchive &Ar )
 {
 	guard(UScrollFrame::Serialize);
@@ -3094,8 +3340,30 @@ void UScrollFrame::Serialize( FArchive &Ar )
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
+#else
+// (CE UI.dll 0x100043ae)
+void UScrollFrame::Serialize( FArchive &Ar )
+{
+	guard(UScrollFrame::Serialize);
+	NOTE(debugf(TEXT("(%s)UScrollFrame::Serialize"), *GetFullName()));
+
+	Super::Serialize(Ar);
+
+	SERIALIZE_INDEXED_COMPONENT(UFrame,Frame);
+	SERIALIZE_INDEXED_COMPONENT(UScrollBar,SBVertical);
+	SERIALIZE_INDEXED_COMPONENT(UScrollBar,SBHorizontal);
+	SERIALIZE_INDEXED_COMPONENT(UResizeHandleSE,SizeHandle);
+	SERIALIZE_INDEXED_COMPONENT(UMoveHandle,MoveHandle);
+	Ar << MinSize;
+	SERIALIZE_BOOL(bClampToFrame)
+	SERIALIZE_BOOL(bPushOutControls)
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+#endif
 
 //------------------------------------------------------------------------------
+#if U2_RETAIL
 void UScrollFrame::SetSizeI( const FDimension& Dim )
 {
 	guard(UScrollFrame::SetSizeI);
@@ -3117,6 +3385,45 @@ void UScrollFrame::SetSizeI( const FDimension& Dim )
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
+#else
+// (CE UI.dll 0x10005ab0) The size is at least MinSize (and with bClampToFrame at most the frame's contents); the
+// controls inside the frame's area take their room from it.
+void UScrollFrame::SetSizeI( const FDimension& Dim )
+{
+	guard(UScrollFrame::SetSizeI);
+	NOTE(debugf(TEXT("(%s)UScrollFrame::SetSizeI"), *GetFullName() ));
+
+	FDimension D;
+	if( bClampToFrame )
+	{
+		FDimension PSize=Frame->GetSize();
+		D.Width = Clamp( Dim.Width, MinSize.Width, PSize.Width );
+		D.Height = Clamp( Dim.Height, MinSize.Height, PSize.Height );
+	}
+	else
+	{
+		D.Width = Max( Dim.Width, MinSize.Width );
+		D.Height = Max( Dim.Height, MinSize.Height );
+	}
+
+	Super::SetSizeI(D);
+
+	if( !bPushOutControls )
+	{
+		if( SBVertical && SBVertical->IsEnabled() )
+			D.Width -= SBVertical->GetSize().Width;
+		if( SBHorizontal && SBHorizontal->IsEnabled() )
+			D.Height -= SBHorizontal->GetSize().Height;
+	}
+
+	SBVertical->SetSize( FDimension( SBVertical->GetSize().Width, D.Height ) );
+	SBHorizontal->SetSize( FDimension( D.Width, SBHorizontal->GetSize().Height ) );
+	MoveHandle->SetSize( FDimension( SBVertical->GetSize().Width + D.Width, MoveHandle->GetSize().Height ) );
+	SetFrameSize(D);
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+#endif
 
 
 
@@ -3359,6 +3666,10 @@ void USelector::Serialize( FArchive &Ar )
 	}
 
 	SERIALIZE_BOOL(bHideBorders);
+#if !U2_RETAIL
+	// (CE UI.dll 0x10007dd8)
+	SERIALIZE_BOOL(bRefreshOnEnabled);
+#endif
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
@@ -4674,6 +4985,13 @@ UFont* UTextComponentBase::GetFont( UCanvas* C )
 	guard(UTextComponentBase::GetFont);
 	NOTE(debugf(TEXT("(%s)UTextComponentBase::GetFont"), *GetFullName() ));
 
+#if !U2_RETAIL
+	// (CE UI.dll 0x10002c89) A font accessor sets the font.
+	IMPLEMENT_ACCESSOR_BEGIN(Font,UFont*)
+		SetFont( Result );
+	IMPLEMENT_ACCESSOR_END(Font)
+
+#endif
 	if( Font )		return Font;
 //	else if( C )	return StaticGetScaledFont( C, FontSize );	// Fix ARL: Do we need support for FontSizes?
 	else			return NULL;
@@ -4784,6 +5102,7 @@ UComponent* UTextField::GetComponentI( uiPath Path )
 ////////////////
 
 //------------------------------------------------------------------------------
+#if U2_RETAIL
 UBOOL UTextField::IsKeyIgnored( INT AsciiVal )
 {
 	guard(UTextField::IsKeyIgnored);
@@ -4797,6 +5116,28 @@ UBOOL UTextField::IsKeyIgnored( INT AsciiVal )
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
+#else
+// (CE UI.dll 0x10003cec) No key is ignored right after "^#"; keys outside the input range are.
+UBOOL UTextField::IsKeyIgnored( INT AsciiVal )
+{
+	guard(UTextField::IsKeyIgnored);
+	NOTE(debugf(TEXT("(%s)UTextField::IsKeyIgnored( %d )"), *GetFullName(), AsciiVal ));
+
+	if( IsPendingColor() )
+		return false;
+
+	if( AsciiVal<InputRangeMin || AsciiVal>InputRangeMax )
+		return true;
+
+	for( INT i=0; i<IgnoredKeys.Num(); i++ )
+		if( AsciiVal == IgnoredKeys(i) )
+			return true;
+
+	return false;
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+#endif
 
 //------------------------------------------------------------------------------
 void UTextField::AddIgnoredKey( INT AsciiVal )
@@ -4833,6 +5174,7 @@ void UTextField::SetInputRange( INT IMin, INT IMax )
 }
 
 //------------------------------------------------------------------------------
+#if U2_RETAIL
 void UTextField::BeginType(void*)
 {
 	guard(UTextField::BeginType);
@@ -4846,8 +5188,29 @@ void UTextField::BeginType(void*)
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
+#else
+// (CE UI.dll 0x100018ed) With bEditCurrent, editing starts from the shown text; a click also places the cursor.
+void UTextField::BeginType( void* Parms )
+{
+	guard(UTextField::BeginType);
+	NOTE(debugf(TEXT("(%s)UTextField::BeginType"), *GetFullName() ));
+
+	if( !bHasFocus )
+	{
+		if( bEditCurrent )
+			TypedStr = GetText();
+		bHasFocus = true;
+		bWaitForDraw = true;	// ignores any input until we are drawn - this protects us from grabbing the keystroke that enabled us.
+		if( Parms )
+			MousePress( Parms );
+	}
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+#endif
 
 //------------------------------------------------------------------------------
+#if U2_RETAIL
 void UTextField::Deselect()
 {
 	guard(UTextField::Deselect);
@@ -4860,6 +5223,27 @@ void UTextField::Deselect()
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
+#else
+// (CE UI.dll 0x100047aa) With bAutoSet, deselecting with bApply sends the text as Enter does.
+void UTextField::Deselect( UBOOL bApply )
+{
+	guard(UTextField::Deselect);
+	NOTE(debugf(TEXT("(%s)UTextField::Deselect"), *GetFullName() ));
+
+	if( bHasFocus )
+	{
+		if( bAutoSet && bApply )
+		{
+			KeyEventParms Parms;
+			Parms.Key = IK_Enter;
+			KeyEvent( &Parms );
+		}
+		bHasFocus = false;
+	}
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+#endif
 
 //------------------------------------------------------------------------------
 void UTextField::SetCursor( UComponent* C )
@@ -4984,6 +5368,7 @@ void UTextField::SetMouse( UMouseCursor* M )
 }
 
 //------------------------------------------------------------------------------
+#if U2_RETAIL
 void UTextField::MousePress( void* Parms )
 {
 	guard(UTextField::MousePress);
@@ -5005,6 +5390,43 @@ void UTextField::MousePress( void* Parms )
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
+#else
+// (CE UI.dll 0x10003265) A click inside puts the cursor at the clicked character; one outside deselects, applying
+// the text.
+void UTextField::MousePress( void* Parms )
+{
+	guard(UTextField::MousePress);
+	NOTE(debugf(TEXT("(%s)UTextField::MousePress"), *GetFullName() ));
+
+	if( bGreedyFocus )
+		return;
+
+	if( bHasFocus )
+	{
+		MouseNotifyParms* P = (MouseNotifyParms*)Parms;
+		UMouseCursor* M = P->Mouse;
+
+		if( ContainsAbs( M->GetScreenCoords() ) )
+		{
+			CursorOffset = 0;
+			FLOAT X = M->GetScreenCoords().X - GetScreenCoords().X;
+			FLOAT W=0.0f; FLOAT H=0.0f;
+			for( CursorPos=0; CursorPos<TypedStr.Len(); CursorPos++ )
+			{
+				GetConsole()->TextSize( GetFont(), *TypedStr.Left(CursorPos+1), W, H );
+				if( W>X )
+					break;
+			}
+		}
+		else
+		{
+			Deselect(true);
+		}
+	}
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+#endif
 
 
 //////////////////////
@@ -5024,6 +5446,7 @@ void UTextField::SetConsole( UUIConsole* C )
 }
 
 //------------------------------------------------------------------------------
+#if U2_RETAIL
 void UTextField::KeyType( void* Parms )
 {
 	guard(UTextField::KeyType);
@@ -5053,8 +5476,56 @@ void UTextField::KeyType( void* Parms )
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
+#else
+// (CE UI.dll 0x10008189) The key typed after "^#" becomes the color code's character; a key that would make the
+// text wider than the field is refused.
+void UTextField::KeyType( void* Parms )
+{
+	guard(UTextField::KeyType);
+	NOTE(debugf(TEXT("(%s)UTextField::KeyType"), *GetFullName() ));
+
+	if( bWaitForDraw ) return;
+
+	KeyTypeParms* P = (KeyTypeParms*)Parms;
+	INT Key = P->Key;
+
+	if( bHasFocus && !IsKeyIgnored( Key ) )
+	{
+		P->bHandled=true;
+
+		FString OldStr = TypedStr;
+
+		// overwrite selected text.
+		if( GetSelectionSize()>0 )
+		{
+			TypedStr.Delete( GetSelectionLeft(), GetSelectionSize() );
+			CursorPos = GetSelectionLeft();
+			CursorOffset = 0;
+		}
+
+		if( IsPendingColor() )
+			Key = COLORCODE_CHAR(Key);
+		TypedStr.Insert( Chr(Key), CursorPos );
+
+		FLOAT W=0.0f; FLOAT H=0.0f;
+		GetConsole()->TextSize( GetFont(), *TypedStr, W, H );
+		if( W>GetSize().Width )
+		{
+			TypedStr = OldStr;
+		}
+		else
+		{
+			CursorPos++;	// don't go through SetCursorPosition because that will select things when typing capital letters (due to use of shift key).
+			bDirtyHist=true;
+		}
+	}
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+#endif
 
 //------------------------------------------------------------------------------
+#if U2_RETAIL
 void UTextField::KeyEvent( void* Parms )
 {
 	guard(UTextField::KeyEvent);
@@ -5185,8 +5656,164 @@ void UTextField::KeyEvent( void* Parms )
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
+#else
+// (CE UI.dll 0x1000596b) A key after "^#" types the color code (unless Alt is held); with bEditCurrent, Escape
+// leaves the text and Enter sends it even when empty; Tab moves to the next text field of the group (Shift: the
+// previous one).
+void UTextField::KeyEvent( void* Parms )
+{
+	guard(UTextField::KeyEvent);
+	NOTE(debugf(TEXT("(%s)UTextField::KeyEvent"), *GetFullName() ));
+
+	if( bWaitForDraw ) return;
+
+	KeyEventParms* P = (KeyEventParms*)Parms;
+
+	EInputKey		Key		= P->Key;
+
+	if( !bHasFocus ){ P->bHandled=false; return; }
+
+	P->bHandled=true;	// eat all input - so keys don't get passed on to movement, etc bindings.
+
+	if( !GetUIConsole()->bAlt && IsPendingColor() )
+	{
+		KeyTypeParms TypeParms;
+		TypeParms.Key = Key;
+		KeyType( &TypeParms );
+		return;
+	}
+
+	if( Key==IK_Escape )
+	{
+		if( TypedStr!=TEXT("") && !bEditCurrent )
+		{
+			TypedStr=TEXT("");
+		}
+		else
+		{
+			Deselect();
+			SIMPLE_ACCESSOR(TextFieldEscapeEvent)
+		}
+	}
+	else if( Key==IK_Enter )
+	{
+		if( TypedStr!=TEXT("") || bEditCurrent )
+		{
+			if( bDeselectOnEnter )
+				Deselect();
+
+			LastStr = TypedStr;
+
+			// Record history.
+			if( bDirtyHist )	// don't add history items back into the list.
+			{
+				HistoryNode* Node;
+				Node = new HistoryNode(TypedStr);
+				Node->Link(History);
+			}
+			bDirtyHist=true;
+
+			FString Command = Prefix + TypedStr + Postfix;
+			TypedStr=TEXT("");
+			SIMPLE_ACCESSORX(TextFieldCommand,&Command)
+			SIMPLE_ACCESSOR(TextFieldEnterEvent)
+		}
+	}
+	else if( Key==IK_Tab )
+	{
+		TArray<UComponent*> Loose;
+		GetGroup()->GetLooseComponents( Name, Loose );
+		TArray<UComponent*> Grouped;
+		for( INT i=0; i<Loose.Num(); i++ )
+			if( Loose(i)->GetGroup()==GetGroup() )
+				Grouped.AddItem( Loose(i) );
+		check(Grouped.Num() != 0);
+		INT i=0;
+		while( Grouped(i)!=this )
+			i++;
+		INT Next = GetUIConsole()->bShift ? (i-1+Grouped.Num()) % Grouped.Num() : (i+1) % Grouped.Num();
+		DynamicCastChecked<UTextField>(Grouped(i))->Deselect(true);
+		DynamicCastChecked<UTextField>(Grouped(Next))->BeginType(NULL);
+	}
+	else if( Key==IK_Backspace )
+	{
+		if( GetSelectionSize()>0 )
+		{
+			TypedStr.Delete( GetSelectionLeft(), GetSelectionSize() );
+			SetCursorPosition( GetSelectionLeft() );
+		}
+		else if( GetCursorPosition()>0 )
+		{
+			SetCursorPosition( GetCursorPosition()-1 );
+			TypedStr.Delete( GetCursorPosition() );
+		}
+	}
+	else if( Key==IK_Delete )
+	{
+		if( GetSelectionSize()>0 )
+		{
+			TypedStr.Delete( GetSelectionLeft(), GetSelectionSize() );
+			SetCursorPosition( GetSelectionLeft() );
+		}
+		else if( GetCursorPosition()<TypedStr.Len() )
+		{
+			TypedStr.Delete( GetCursorPosition() );
+		}
+	}
+	else if( GetUIConsole()->bCtrl && Key==IK_Left )	// ctrl-left
+	{
+		// Fix ARL: Generalize to search for more than just spaces.
+		SetCursorPosition( TypedStr.Left(GetCursorPosition()-1).InStr(TEXT(" "),1)+1 );
+	}
+	else if( GetUIConsole()->bCtrl && Key==IK_Right )	// ctrl-right
+	{
+		// Fix ARL: Generalize to search for more than just spaces.
+		INT Pos = TypedStr.Mid(GetCursorPosition()).InStr(TEXT(" "));
+		SetCursorPosition( (Pos != -1) ? GetCursorPosition()+Pos+1 : TypedStr.Len() );
+	}
+	else if( Key==IK_Left )
+	{
+		SetCursorPosition( GetCursorPosition()-1 );
+	}
+	else if( Key==IK_Right )
+	{
+		SetCursorPosition( GetCursorPosition()+1 );
+	}
+	else if( Key==IK_End )
+	{
+		SetCursorPosition( TypedStr.Len() );
+	}
+	else if( Key==IK_Home )
+	{
+		SetCursorPosition( 0 );
+	}
+	else if( Key==IK_Up )
+	{
+		if( History )
+		{
+			if( !bDirtyHist && History->Next )
+				History = History->Next;
+			bDirtyHist = false;
+			TypedStr = *History;
+		}
+	}
+	else if( Key==IK_Down )
+	{
+		if( History )
+		{
+			if( History->Prev )
+				History = History->Prev;
+			bDirtyHist = false;
+			TypedStr = *History;
+		}
+	}
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+#endif
 
 //------------------------------------------------------------------------------
+#if U2_RETAIL
 void UTextField::Update(UPDATE_DEF)
 {
 	guard(UTextField::Update);
@@ -5243,6 +5870,51 @@ void UTextField::Update(UPDATE_DEF)
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
+#else
+// (CE UI.dll 0x100073fb) Draws GetText() with its color codes.
+void UTextField::Update(UPDATE_DEF)
+{
+	guard(UTextField::Update);
+	NOTE0(debugf(TEXT("(%s)UTextField::Update"), *GetFullName() ));
+
+	bWaitForDraw = false;
+
+	UCanvas* C=Frame->Viewport->Canvas;
+
+	if( bHasFocus || bPersistent || AccessFlags & ACCESSOR_TextFieldAccess )
+	{
+		// Fix ARL: Only do this when TypedStr is actually changed?
+		if( bAutoSize )
+			AdjustSizeFromText( bHasFocus ? TypedStr : LastStr );
+
+		FPoint P = GetScreenCoords();
+		FDimension D = GetSize();
+
+		// Draw cursor.
+		if( Cursor && bHasFocus )
+		{
+			FLOAT W=0.0f; FLOAT H=0.0f;
+			GetConsole()->TextSize( GetFont(), GetSelectionSize()>0 ? *TypedStr.Mid(GetSelectionLeft(),GetSelectionSize()) : GetCursorPosition()<TypedStr.Len() ? *TypedStr.Mid(CursorPos,1) : TEXT(" "), W, H );
+			Cursor->SetSizeC(W,H);
+			GetConsole()->TextSize( GetFont(), *TypedStr.Left(GetSelectionLeft()), W, H );
+			Cursor->SetX(W);
+			Cursor->Update(UPDATE_PARMS);
+		}
+
+		Ren->PushClip(FRectangle(P.X,P.Y,D.Width,D.Height));
+
+		FString S = GetText();
+		if( S!=TEXT("") )
+			Ren->DrawString(*S,P.X,P.Y,GetFont(C),0,GetPolyFlags(),bHasFocus ? GetColor() : TextColor);
+
+		Ren->PopClip();
+	}
+
+	UComponent::Update(UPDATE_PARMS);
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+#endif
 
 
 /*
@@ -5251,6 +5923,7 @@ void UTextField::Update(UPDATE_DEF)
 
 
 //------------------------------------------------------------------------------
+#if U2_RETAIL
 void UTileContainer::Update(UPDATE_DEF)
 {
 	guard(UTileContainer::Update);
@@ -5262,11 +5935,7 @@ void UTileContainer::Update(UPDATE_DEF)
 		for( INT i=Components.Num()-1; i>=0; --i )
 		{
 			UComponent* C=Components(i);
-#if U2_RETAIL
 			if(!C->IsEnabled()) continue;
-#else
-			if(!C->IsEnabled()){ if(bShortCircuit) break; else continue; }
-#endif
 			if(bReverseJustify)	C->SetLocation(P - (bVertical ? FDimension(C->GetWidth(),0) : FDimension(0,C->GetHeight())));
 			else				C->SetLocation(P);
 			C->Update(UPDATE_PARMS);
@@ -5277,11 +5946,7 @@ void UTileContainer::Update(UPDATE_DEF)
 		for( INT i=0; i<Components.Num(); i++ )
 		{
 			UComponent* C=Components(i);
-#if U2_RETAIL
 			if(!C->IsEnabled()) continue;
-#else
-			if(!C->IsEnabled()){ if(bShortCircuit) break; else continue; }
-#endif
 			if(bReverseJustify)	C->SetLocation(P - (bVertical ? FDimension(C->GetWidth(),0) : FDimension(0,C->GetHeight())));
 			else				C->SetLocation(P);
 			C->Update(UPDATE_PARMS);
@@ -5293,6 +5958,51 @@ void UTileContainer::Update(UPDATE_DEF)
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
+#else
+// (CE UI.dll 0x100060e6) The components are placed in order; with bReverseOrder from the far end backwards. With
+// bShortCircuit the first disabled component ends the row.
+void UTileContainer::Update(UPDATE_DEF)
+{
+	guard(UTileContainer::Update);
+	NOTE0(debugf(TEXT("(%s)UTileContainer::Update"), *GetFullName() ));
+
+	FPoint P;
+	if( bReverseJustify )
+	{
+		if( bReverseOrder )		P = FPoint(GetSize().Width,GetSize().Height);
+		else if( bVertical )	P = FPoint(GetSize().Width,0);
+		else					P = FPoint(0,GetSize().Height);
+	}
+	else
+	{
+		if( bReverseOrder )		P = bVertical ? FPoint(0,GetSize().Height) : FPoint(GetSize().Width,0);
+		else					P = FPoint(0,0);
+	}
+
+	for( INT i=0; i<Components.Num(); i++ )
+	{
+		UComponent* C=Components(i);
+		if(!C->IsEnabled()){ if(bShortCircuit) break; else continue; }
+		if( bReverseOrder )
+		{
+			if (bVertical)	P.Y -= (FixedSpacing<0) ? C->GetSize().Height : FixedSpacing;
+			else			P.X -= (FixedSpacing<0) ? C->GetSize().Width  : FixedSpacing;
+		}
+		if(bReverseJustify)	C->SetLocation(P - (bVertical ? FDimension(C->GetSize().Width,0) : FDimension(0,C->GetSize().Height)));
+		else				C->SetLocation(P);
+		C->Update(UPDATE_PARMS);
+		if( !bReverseOrder )
+		{
+			if (bVertical)	P.Y += (FixedSpacing<0) ? C->GetSize().Height : FixedSpacing;
+			else			P.X += (FixedSpacing<0) ? C->GetSize().Width  : FixedSpacing;
+		}
+	}
+
+	UComponent::Update(UPDATE_PARMS);
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+#endif
 
 //------------------------------------------------------------------------------
 FRectangle UTileContainer::GetBoundsI()
@@ -5656,7 +6366,12 @@ void UEditor::SetMouse( UMouseCursor* M )
 	SetMousePressEvent(M, UI_NATIVE_CALLBACK(MousePress,this,UEditor,MousePress));
 	SetMouseReleaseEvent(M, UI_NATIVE_CALLBACK(MouseRelease,this,UEditor,MouseRelease));
 
+#if U2_RETAIL
 	Mover		= NEW_COMPONENT(UMoveHandle);		AddComponent(Mover);		Mover->Init();		Mover->SetMouse(M);
+#else
+	// (CE UI.dll 0x100063ac) The editor's move handle is the editor's own kind.
+	Mover		= NEW_COMPONENT(UMoveHandleEd);		AddComponent(Mover);		Mover->Init();		Mover->SetMouse(M);
+#endif
 	ResizerN	= NEW_COMPONENT(UResizeHandleN);	AddComponent(ResizerN);		ResizerN->Init();	ResizerN->SetMouse(M);
 	ResizerS	= NEW_COMPONENT(UResizeHandleS);	AddComponent(ResizerS);		ResizerS->Init();	ResizerS->SetMouse(M);
 	ResizerE	= NEW_COMPONENT(UResizeHandleE);	AddComponent(ResizerE);		ResizerE->Init();	ResizerE->SetMouse(M);
@@ -5932,6 +6647,16 @@ void UComponentHandle::MousePress( void* Parms )
 			Mouse = P->Mouse;
 			LastMousePos = MousePos;
 			P->bHandled=true;
+#if !U2_RETAIL
+
+			// (CE UI.dll 0x10009278) The grabbed handle takes the first place in its container.
+			UContainer* ParentC = GetParent();
+			if( ParentC )
+			{
+				INT i = ParentC->GetComponentIndex(this);
+				Exchange( ParentC->Components(0), ParentC->Components(i) );
+			}
+#endif
 		}
 	}
 
@@ -5981,6 +6706,7 @@ void UComponentHandle::Update(UPDATE_DEF)
 
 	if( Target )
 	{
+#if U2_RETAIL
 		Super::Update(UPDATE_PARMS);
 
 		if( Mouse )
@@ -5989,12 +6715,25 @@ void UComponentHandle::Update(UPDATE_DEF)
 			UpdateComponent( Target, MousePos - LastMousePos );
 			LastMousePos = MousePos;
 		}
+#else
+		// (CE UI.dll 0x10009651) The target is moved before the handle is drawn; OnUpdateComponent gets the target.
+		if( Mouse )
+		{
+			FPoint MousePos = Mouse->GetScreenCoords();
+			UpdateComponent( Target, MousePos - LastMousePos );
+			SIMPLE_ACCESSORX(OnUpdateComponent,Target)
+			LastMousePos = MousePos;
+		}
+
+		Super::Update(UPDATE_PARMS);
+#endif
 	}
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
 
 //------------------------------------------------------------------------------
+#if U2_RETAIL
 void UMoveHandle::Update(UPDATE_DEF)
 {
 	guard(UMoveHandle::Update);
@@ -6014,6 +6753,29 @@ void UMoveHandle::Update(UPDATE_DEF)
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
+#else
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x100094e4) Shows the target's name, location and size (and a wedge's radius and angle).
+void UMoveHandleEd::Update(UPDATE_DEF)
+{
+	guard(UMoveHandleEd::Update);
+	NOTE(debugf(TEXT("(%s)UMoveHandleEd::Update"), *GetFullName() ));
+
+	Super::Update(UPDATE_PARMS);
+
+	ULabel* Text = NEW_TRANSCOMPONENT(ULabel);
+	DynamicCastChecked<UContainer>(GetGConsole()->Root)->AddComponent(Text);
+	UImageWedge* Wedge=DynamicCast<UImageWedge>(Target);
+	if(Wedge)	Text->SetText( FString::Printf( TEXT("%s: %i %i %i %i %3.1f %3.1f"),*Target->GetFullName(),(INT)Target->GetX(),(INT)Target->GetY(),(INT)Target->GetWidth(),(INT)Target->GetHeight(),Wedge->Radius,Wedge->Angle ) ); else
+	if(Target)	Text->SetText( FString::Printf( TEXT("%s: %i %i %i %i"),*Target->GetFullName(),(INT)Target->GetX(),(INT)Target->GetY(),(INT)Target->GetWidth(),(INT)Target->GetHeight() ) );
+	else		Text->SetText(TEXT("None"));
+	Text->SetAlignment(FAlignment(ALMT_HardCenter,ALMT_HardTop));
+	Text->Update(UPDATE_PARMS);
+	Text->DeleteUObject();
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+#endif
 
 //------------------------------------------------------------------------------
 void UMoveHandle::UpdateComponent( UComponent* C, FDimension Delta )
@@ -6044,7 +6806,12 @@ void UResizeHandleS::UpdateComponent( UComponent* C, FDimension Delta )
 	guard(UResizeHandleS::UpdateComponent);
 	NOTE(debugf(TEXT("(%s)UResizeHandleS::UpdateComponent( %s )"), *GetFullName(), C ? *C->GetFullName() : TEXT("NULL") ));
 
+#if U2_RETAIL
 	C->SetHeight( C->GetHeight() + Delta.Height );
+#else
+	// (CE UI.dll 0x10008a62) No smaller than MinSize.
+	C->SetHeight( Max( C->GetHeight() + Delta.Height, MinSize ) );
+#endif
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
@@ -6055,7 +6822,12 @@ void UResizeHandleE::UpdateComponent( UComponent* C, FDimension Delta )
 	guard(UResizeHandleE::UpdateComponent);
 	NOTE(debugf(TEXT("(%s)UResizeHandleE::UpdateComponent( %s )"), *GetFullName(), C ? *C->GetFullName() : TEXT("NULL") ));
 
+#if U2_RETAIL
 	C->SetWidth( C->GetWidth() + Delta.Width );
+#else
+	// (CE UI.dll 0x10008017) No smaller than MinSize.
+	C->SetWidth( Max( C->GetWidth() + Delta.Width, MinSize ) );
+#endif
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
@@ -6313,6 +7085,28 @@ FMatrix* UTexUIhook::GetMatrix(FLOAT TimeSeconds)
 #endif
 {
 	NOTE(debugf(TEXT("UTexUIhook::GetMatrix: ComponentName=%s bRelative=%d bPan=%d bScale=%d C=%s"),*ComponentName,bRelative,bPan,bScale,C?*C->GetFullName():TEXT("na")));
+#if !U2_RETAIL
+	// (CE UI.dll 0x10001bcc) With bRotate the texture turns by the named component's angle (an image wedge's
+	// angle, else its width), about the texture's center when the component has a location, then moves by it.
+	if( bRotate )
+	{
+		if( !C && GetGConsole() && GetGConsole()->Root )
+			C = GetGConsole()->Root->FindLooseComponent( uiName(ComponentName) );
+		if( C )
+		{
+			UImageWedge* W = DynamicCast<UImageWedge>(C);
+			FLOAT Angle = W ? W->GetAngle() : C->GetSize().Width;
+			M = FRotationMatrix( FRotator(0,(INT)Angle,0) );
+			FLOAT X = C->GetLocation().X;
+			FLOAT Y = C->GetLocation().Y;
+			if( X!=0.f || Y!=0.f )
+				M = FMatrix( FPlane(1,0,0,0), FPlane(0,1,0,0), FPlane(-0.5f,-0.5f,1,0), FPlane(0,0,0,1) )
+				*	M
+				*	FMatrix( FPlane(1,0,0,0), FPlane(0,1,0,0), FPlane(X,Y,1,0), FPlane(0,0,0,1) );
+		}
+		return &M;
+	}
+#endif
 	FLOAT x=0.f,y=0.f;
 	FLOAT w=1.f,h=1.f;
 	if (C)
@@ -6466,3 +7260,1304 @@ void UMaterialContainer::Update(UPDATE_DEF)
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
 
+#if !U2_RETAIL
+
+/*
+	UListContainer
+*/
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10002216) The item count: the NumItems accessor's, else the components'.
+INT UListContainer::NumItems()
+{
+	guard(UListContainer::NumItems);
+	NOTE(debugf(TEXT("(%s)UListContainer::NumItems"), *GetFullName() ));
+
+	SIMPLE_ACCESSOR_NOCACHE_BEGIN(ListNumItems)
+		INT Num;
+		Accessor->OnEvent(&Num);
+		return Num;
+	SIMPLE_ACCESSOR_NOCACHE_END
+
+	return Components.Num();
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10008f49) Item i: the ListGetComponent accessor's, else component i.
+UComponent* UListContainer::GetItem( INT i )
+{
+	guard(UListContainer::GetItem);
+	NOTE(debugf(TEXT("(%s)UListContainer::GetItem( %d )"), *GetFullName(), i ));
+
+	SIMPLE_ACCESSOR_BEGIN(ListGetComponent)
+		struct { INT Index; UComponent* Result; } Parms;
+		Parms.Index = i;
+		Accessor->OnEvent(&Parms);
+		return Parms.Result;
+	SIMPLE_ACCESSOR_END
+
+	return Components(i);
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x100069f1) How far item i is out of the range (0 inside it).
+INT UListContainer::GetRangeDelta( INT i )
+{
+	guard(UListContainer::GetRangeDelta);
+	NOTE(debugf(TEXT("(%s)UListContainer::GetRangeDelta( %d )"), *GetFullName(), i ));
+
+	INT Start = RangeStart<0 ? 0 : RangeStart;
+	INT End = RangeEnd<0 ? NumItems()-1 : Min(RangeEnd,NumItems()-1);
+	if( i<Start )
+		return i-Start;
+	if( i>End )
+		return i-End;
+	return 0;
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10007d06)
+UBOOL UListContainer::InRange( INT i )
+{
+	guard(UListContainer::InRange);
+
+	INT Start = RangeStart<0 ? 0 : RangeStart;
+	INT End = RangeEnd<0 ? NumItems()-1 : Min(RangeEnd,NumItems()-1);
+	return Start<=i && i<=End;
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10009b3d) Draws the items of the range one under the other, FixedSpacing apart.
+void UListContainer::Update(UPDATE_DEF)
+{
+	guard(UListContainer::Update);
+	NOTE(debugf(TEXT("(%s)UListContainer::Update"), *GetFullName() ));
+
+	struct { FSceneNode* Frame; FUIRenderer* Ren; } Parms;
+	Parms.Frame = Frame;
+	Parms.Ren = Ren;
+	SIMPLE_ACCESSORX(ListPreRender,&Parms)
+
+	INT Start = RangeStart<0 ? 0 : RangeStart;
+	INT End = RangeEnd<0 ? NumItems()-1 : Min(RangeEnd,NumItems()-1);
+	FPoint P(0,Start*FixedSpacing);
+	for( INT i=Start; i<=End; i++ )
+	{
+		UComponent* C = GetItem(i);
+		C->SetLocation(P);
+		C->Update(UPDATE_PARMS);
+		P.Y += FixedSpacing;
+	}
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10001906) As wide as the first component, as high as all the items.
+FRectangle UListContainer::GetBoundsI()
+{
+	guard(UListContainer::GetBoundsI);
+	NOTE(debugf(TEXT("(%s)UListContainer::GetBoundsI"), *GetFullName() ));
+
+	FPoint P = GetLocation();
+	FLOAT Width = Components.Num() ? Components(0)->GetSize().Width : 0.f;
+	return FRectangle( P.X, P.Y, Width, NumItems()*FixedSpacing );
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10007ac2)
+FRectangle UListContainer::GetScreenBoundsI()
+{
+	guard(UListContainer::GetScreenBoundsI);
+	NOTE(debugf(TEXT("(%s)UListContainer::GetScreenBoundsI"), *GetFullName() ));
+
+	FPoint P = GetScreenCoords();
+	FLOAT Width = Components.Num() ? Components(0)->GetSize().Width : 0.f;
+	return FRectangle( P.X, P.Y, Width, NumItems()*FixedSpacing );
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x1000a19b)
+void UListContainer::SetMouse( UMouseCursor* M )
+{
+	guard(UListContainer::SetMouse);
+	NOTE(debugf(TEXT("(%s)UListContainer::SetMouse"), *GetFullName() ));
+
+	SetMousePressEvent( M, UI_NATIVE_CALLBACK(MousePress,this,UListContainer,MousePress) );
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x100058a8) A press on an item of the range (inside the frame the list is in) sends the item's
+// index to ListItemSelect.
+void UListContainer::MousePress( void* Parms )
+{
+	guard(UListContainer::MousePress);
+	NOTE(debugf(TEXT("(%s)UListContainer::MousePress"), *GetFullName() ));
+
+	MouseNotifyParms* P = (MouseNotifyParms*)Parms;
+	FPoint M = P->Mouse->GetScreenCoords();
+	FRectangle Bounds = GetScreenBounds();
+	UContainer* F = GetParent(UFrame::StaticClass());
+	if( M.Contained( F ? Bounds.Intersection(F->GetScreenBounds()) : Bounds ) )
+	{
+		INT Start = RangeStart<0 ? 0 : RangeStart;
+		INT End = RangeEnd<0 ? NumItems()-1 : Min(RangeEnd,NumItems()-1);
+		INT i = (M.Y-Bounds.Y)/FixedSpacing;
+		if( Start<=i && i<=End )
+		{
+			SIMPLE_ACCESSORX(ListItemSelect,&i)
+			P->bHandled = true;
+		}
+	}
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+/*
+	UDividedContainer
+*/
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10001fe1) Places A and B with a splitter between them, the splitter and B following A's size.
+void UDividedContainer::SetComponents( UComponent* A, UComponent* B )
+{
+	guard(UDividedContainer::SetComponents);
+	NOTE(debugf(TEXT("(%s)UDividedContainer::SetComponents"), *GetFullName() ));
+
+	if( bVertical )
+		Splitter = NEW_SUBCOMPONENT(USplitterV);
+	else
+		Splitter = NEW_SUBCOMPONENT(USplitterH);
+	AddComponent( Splitter );
+	Splitter->Init();
+	Splitter->Target = this;
+	Splitter->Image = GetFImageMap().FindRef(TEXT("Blue"));
+
+	AddComponent( A );
+	AddComponent( B );
+	Splitter->A = A;
+	Splitter->B = B;
+	A->SetLocation( FPoint(0,0) );
+
+	if( bVertical )
+	{
+		Splitter->SetLocation( FPoint(Splitter->GetLocation().X,0) );
+		Splitter->Lock(LOCK_Y);
+		Splitter->AddAccessor( new ExpressionEvent(ACCESSOR_X,TEXT("Width"),A) );
+		Splitter->SetSize( FDimension(SplitterSize,Splitter->GetSize().Height) );
+		Splitter->Lock(LOCK_Width);
+		Splitter->AddAccessor( new ExpressionEvent(ACCESSOR_Height,TEXT("Height"),this) );
+		B->SetLocation( FPoint(B->GetLocation().X,0) );
+		B->Lock(LOCK_Y);
+		B->AddAccessor( new ExpressionEvent(ACCESSOR_X,TEXT("X+Width"),Splitter) );
+	}
+	else
+	{
+		Splitter->SetLocation( FPoint(0,Splitter->GetLocation().Y) );
+		Splitter->Lock(LOCK_X);
+		Splitter->AddAccessor( new ExpressionEvent(ACCESSOR_Y,TEXT("Height"),A) );
+		Splitter->SetSize( FDimension(Splitter->GetSize().Width,SplitterSize) );
+		Splitter->Lock(LOCK_Height);
+		Splitter->AddAccessor( new ExpressionEvent(ACCESSOR_Width,TEXT("Width"),this) );
+		B->SetLocation( FPoint(0,B->GetLocation().Y) );
+		B->Lock(LOCK_X);
+		B->AddAccessor( new ExpressionEvent(ACCESSOR_Y,TEXT("Y+Height"),Splitter) );
+	}
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10007108)
+void UDividedContainer::SetMouse( UMouseCursor* M )
+{
+	guard(UDividedContainer::SetMouse);
+	NOTE(debugf(TEXT("(%s)UDividedContainer::SetMouse"), *GetFullName() ));
+
+	Splitter->SetMouse(M);
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x100049d5) The two components and the splitter.
+FRectangle UDividedContainer::GetBoundsI()
+{
+	guard(UDividedContainer::GetBoundsI);
+	NOTE(debugf(TEXT("(%s)UDividedContainer::GetBoundsI"), *GetFullName() ));
+
+	FDimension DA = Splitter->A->GetSize();
+	FDimension DB = Splitter->B->GetSize();
+	if( bVertical )
+		return FRectangle( 0, 0, DA.Width+SplitterSize+DB.Width, DB.Height<DA.Height ? DA.Height : DB.Height );
+	else
+		return FRectangle( 0, 0, DB.Width<DA.Width ? DA.Width : DB.Width, DB.Height+SplitterSize+DA.Height );
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10005844)
+void UDividedContainer::Serialize( FArchive &Ar )
+{
+	guard(UDividedContainer::Serialize);
+	NOTE(debugf(TEXT("(%s)UDividedContainer::Serialize"), *GetFullName() ));
+
+	Super::Serialize(Ar);
+	SERIALIZE_INDEXED_COMPONENT(USplitter,Splitter);
+	SERIALIZE_BOOL(bVertical)
+	Ar << SplitterSize;
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+
+/*
+	USplitter
+*/
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10001aa5)
+void USplitter::Serialize( FArchive &Ar )
+{
+	guard(USplitter::Serialize);
+	NOTE(debugf(TEXT("(%s)USplitter::Serialize"), *GetFullName() ));
+
+	Super::Serialize(Ar);
+	Ar << MinSize;
+	SERIALIZE_PATHED_COMPONENT(USplitter,A);
+	SERIALIZE_PATHED_COMPONENT(USplitter,B);
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x1000246e) Moves the splitter by Delta's height: A grows by it and B shrinks, neither below
+// MinSize (or below its height if it is already smaller), and B follows.
+void USplitterH::UpdateComponent( UComponent* C, FDimension Delta )
+{
+	guard(USplitterH::UpdateComponent);
+	NOTE(debugf(TEXT("(%s)USplitterH::UpdateComponent"), *GetFullName() ));
+
+	FLOAT HeightA = A->GetSize().Height;
+	FLOAT HeightB = B->GetSize().Height;
+	FLOAT Change = Delta.Height;
+	if( Delta.Height>=0.f )
+	{
+		FLOAT Least = HeightB<=MinSize ? HeightB : MinSize;
+		if( HeightB-Delta.Height<Least )
+			Change = HeightB-Least;
+	}
+	else
+	{
+		FLOAT Least = HeightA<=MinSize ? HeightA : MinSize;
+		if( HeightA+Delta.Height<Least )
+			Change = Least-HeightA;
+	}
+	HeightA += Change;
+	HeightB -= Change;
+	A->SetSize( FDimension(A->GetSize().Width,HeightA) );
+	B->SetSize( FDimension(B->GetSize().Width,HeightB) );
+	B->SetLocation( FPoint(B->GetLocation().X,GetSize().Height+HeightA) );
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10002b12) USplitterH's across: by Delta's width.
+void USplitterV::UpdateComponent( UComponent* C, FDimension Delta )
+{
+	guard(USplitterV::UpdateComponent);
+	NOTE(debugf(TEXT("(%s)USplitterV::UpdateComponent"), *GetFullName() ));
+
+	FLOAT WidthA = A->GetSize().Width;
+	FLOAT WidthB = B->GetSize().Width;
+	FLOAT Change = Delta.Width;
+	if( Delta.Width>=0.f )
+	{
+		FLOAT Least = WidthB<=MinSize ? WidthB : MinSize;
+		if( WidthB-Delta.Width<Least )
+			Change = WidthB-Least;
+	}
+	else
+	{
+		FLOAT Least = WidthA<=MinSize ? WidthA : MinSize;
+		if( WidthA+Delta.Width<Least )
+			Change = Least-WidthA;
+	}
+	WidthA += Change;
+	WidthB -= Change;
+	A->SetSize( FDimension(WidthA,A->GetSize().Height) );
+	B->SetSize( FDimension(WidthB,B->GetSize().Height) );
+	B->SetLocation( FPoint(GetSize().Width+WidthA,B->GetLocation().Y) );
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+/*
+	UImageComponentHS, UImageComponentVS, UImageComponentNC
+*/
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10003f80)
+void UImageComponentHS::Update(UPDATE_DEF)
+{
+	guard(UImageComponentHS::Update);
+	NOTE(debugf(TEXT("(%s)UImageComponentHS::Update"), *GetFullName() ));
+
+	FImage* I=GetImage();
+	if( I )
+	{
+		FPoint P = GetScreenCoords();
+		FDimension D = GetSize();
+		DWORD PolyFlags = GetPolyFlags();
+		FColor Color = GetColor();
+		INT Ends = LeftAmt+RightAmt;
+		FImage Image( TEXT(""), I->Material, I->X, I->Y, LeftAmt, I->H, 0 );
+		Ren->DrawTile( &Image, FRectangle(P.X,P.Y,LeftAmt,D.Height), 0, PolyFlags, Color );
+		P.X += LeftAmt;
+		D.Width -= Ends;
+		Image.X += LeftAmt;
+		Image.W = I->W - Ends;
+		Ren->DrawTile( &Image, FRectangle(P.X,P.Y,D.Width,D.Height), 0, PolyFlags, Color );
+		P.X = D.Width + P.X;
+		Image.X = Image.W + Image.X;
+		Image.W = RightAmt;
+		Ren->DrawTile( &Image, FRectangle(P.X,P.Y,RightAmt,D.Height), 0, PolyFlags, Color );
+	}
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10005e98)
+void UImageComponentVS::Update(UPDATE_DEF)
+{
+	guard(UImageComponentVS::Update);
+	NOTE(debugf(TEXT("(%s)UImageComponentVS::Update"), *GetFullName() ));
+
+	FImage* I=GetImage();
+	if( I )
+	{
+		FPoint P = GetScreenCoords();
+		FDimension D = GetSize();
+		DWORD PolyFlags = GetPolyFlags();
+		FColor Color = GetColor();
+		INT Ends = TopAmt+BottomAmt;
+		FImage Image( TEXT(""), I->Material, I->X, I->Y, I->W, TopAmt, 0 );
+		Ren->DrawTile( &Image, FRectangle(P.X,P.Y,D.Width,TopAmt), 0, PolyFlags, Color );
+		P.Y += TopAmt;
+		D.Height -= Ends;
+		Image.Y += TopAmt;
+		Image.H = I->H - Ends;
+		Ren->DrawTile( &Image, FRectangle(P.X,P.Y,D.Width,D.Height), 0, PolyFlags, Color );
+		P.Y = D.Height + P.Y;
+		Image.Y = Image.H + Image.Y;
+		Image.H = BottomAmt;
+		Ren->DrawTile( &Image, FRectangle(P.X,P.Y,D.Width,BottomAmt), 0, PolyFlags, Color );
+	}
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10006d93)
+void UImageComponentNC::Update(UPDATE_DEF)
+{
+	guard(UImageComponentNC::Update);
+	NOTE(debugf(TEXT("(%s)UImageComponentNC::Update"), *GetFullName() ));
+
+	FImage* I=GetImage();
+	if( I )
+	{
+		FPoint P = GetScreenCoords();
+		FDimension D = GetSize();
+		UBOOL bNoClip = !IsClipped();
+		FColor Color = GetColor();
+		Ren->DrawTile( I, FRectangle(P.X,P.Y,D.Width,D.Height), 0, GetPolyFlags(), Color, bNoClip );
+	}
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+
+/*
+	UMultiStateComponentEnabled
+*/
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x1000682f) No events while disabled.
+void UMultiStateComponentEnabled::HandleEvent( uiEvent Event )
+{
+	if( IsEnabled() )
+	{
+		if( bTransitioning )
+			Transitioning_HandleEvent( Event );
+		else
+			Global_HandleEvent( Event );
+	}
+}
+/*
+	URadarMgr
+*/
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10001771) Places the blip of a location seen from ViewLocation turned by ViewRotation, Scale
+// world units to a pixel, no farther out than Radius; it fades out past Radius over MapSize. False when it is
+// too faint to draw.
+UBOOL URadarMgr::ComputeScreenLocation( FVector Location, FVector ViewLocation, FRotator ViewRotation, FLOAT Scale, FLOAT MapSize )
+{
+	FVector Delta = Location-ViewLocation;
+	Delta.Z = 0.f;
+	Delta = Delta.TransformVectorBy( GMath.UnitCoords / ViewRotation );
+	Delta /= Scale;
+	FLOAT Distance = Delta.Size();
+	SetAlpha( Clamp( (INT)((1.0-(Distance-Radius)/MapSize)*255.0), 0, 255 ) );
+	if( GetAlpha()<60 )
+		return 0;
+	if( Radius<=Distance )
+		Distance = Radius;
+	Delta = Delta.SafeNormal() * Distance;
+	SetLocation( FPoint(Delta.X,Delta.Y) );
+	return 1;
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10005c6d) One blip for each actor of the level's radar list (pawns of the player's team, or
+// carrying an artifact shown on the radar, by their team's artifact icon), then one for each actor the game
+// replicates for the radar.
+void URadarMgr::Update(UPDATE_DEF)
+{
+	guard(URadarMgr::Update);
+	NOTE(debugf(TEXT("(%s)URadarMgr::Update"), *GetFullName() ));
+
+	check(GetPlayerOwner());
+	APlayerController* Player = GetPlayerOwner();
+	APawn* Pawn = Player->Pawn;
+	APlayerReplicationInfo* PRI = Player->PlayerReplicationInfo;
+	ALevelInfo* Level = Player->GetLevel()->GetLevelInfo();
+	if( !Level || !Pawn || !PRI || !PRI->Team )
+		return;
+	AGameReplicationInfo* GRI = GetGConsole()->Viewport->Actor->GameReplicationInfo;
+	if( !GRI )
+		return;
+
+	INT PlayerTeam = PRI->Team->TeamIndex;
+	FRotator ViewRotation( 0, Pawn->Rotation.Yaw+Pawn->RadarRotationOffset, 0 );
+	FLOAT MapSize = 512.f;
+	if( Level->RadarImage )
+		MapSize = Level->RadarImage->MaterialUSize();
+	FLOAT Scale = Level->RadarWorldSize / Player->eventGetRadarZoomPct() / MapSize;
+	FCanvasUtil CanvasUtil( &Frame->Viewport->RenderTarget, Frame->Viewport->RI );
+
+	for( INT i=0; i<Level->RadarActorList.Num(); i++ )
+	{
+		AActor* Actor = Level->RadarActorList(i);
+		UBOOL bTeamIcon = false;
+		CurrentActor = Actor;
+		if( !Actor || Actor->bHidden || Actor->bPendingDelete )
+			continue;
+		APawn* P = Cast<APawn>(Actor);
+		if( P )
+		{
+			if( P->Controller && P->Controller==Player )
+				continue;
+			APlayerReplicationInfo* OtherPRI = P->PlayerReplicationInfo;
+			INT Team = (OtherPRI && OtherPRI->Team) ? OtherPRI->Team->TeamIndex : P->TeamIndex;
+			if( OtherPRI && OtherPRI->bHasArtifact && OtherPRI->bArtifactOnRadar )
+			{
+				if( !OtherPRI->HasArtifact )
+					continue;
+				Index = OtherPRI->RadarArtifactIconBase + Team*2;
+				if( Team==PlayerTeam )
+					Index++;
+				bTeamIcon = true;
+			}
+			else if( Team!=255 && Team!=PlayerTeam )
+				continue;
+		}
+		if( ComputeScreenLocation( CurrentActor->Location, Pawn->Location, ViewRotation, Scale, MapSize ) )
+		{
+			if( bTeamIcon )
+				CurrentActor = NULL;
+			UImageComponentBase::Update(UPDATE_PARMS);
+		}
+	}
+	CurrentActor = NULL;
+
+	for( INT i=0; i<ARRAY_COUNT(GRI->ReplicatedActorIcons); i++ )
+	{
+		INT Icon = GRI->ReplicatedActorIcons[i];
+		if( Icon>0 && ComputeScreenLocation( GRI->ReplicatedActorLocs[i], Pawn->Location, ViewRotation, Scale, MapSize ) )
+		{
+			if( GRI->ReplicatedActorTeams[i]!=255 )
+				Icon += 1 + GRI->ReplicatedActorTeams[i];
+			Index = Icon;
+			UImageComponentBase::Update(UPDATE_PARMS);
+		}
+	}
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+/*
+	New members of older classes.
+*/
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x100068cf) The value with the label's format.
+void ULabel::SetText( FLOAT Value, UBOOL bNoUpdateSize )
+{
+	guard(ULabel::SetText(float));
+	SetText( FString::Printf(*Format,Value), bNoUpdateSize );
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10009381) The text typed while selected, the last text entered when persistent, else the
+// accessor's.
+FString UTextField::GetText()
+{
+	guard(UTextField::GetText);
+	if( bHasFocus )
+		return TypedStr;
+	if( bPersistent )
+		return LastStr;
+	FString S(TEXT(""));
+	SIMPLE_ACCESSORX_NOCACHE(TextFieldAccess,&S)
+	return S;
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x100034fe) Whether a color code (^#) was just typed.
+UBOOL UTextField::IsPendingColor()
+{
+	guard(UTextField::IsPendingColor);
+	const TCHAR* S = *TypedStr;
+	INT Pos = GetSelectionLeft();
+	if( Pos>1 && Pos<=TypedStr.Len() && S[Pos-2]=='^' && S[Pos-1]=='#' )
+		return 1;
+	return 0;
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10008af8)
+void UTextField::Serialize( FArchive &Ar )
+{
+	guard(UTextField::Serialize);
+	Super::Serialize(Ar);
+	Ar << TypedStr << LastStr << Prefix << Postfix << TextColor;
+	(FArchiveUI&)Ar << Cursor;	// this is okay since it's not referenced anywhere else.
+	SERIALIZE_BOOL(bPersistent)
+	SERIALIZE_BOOL(bAutoSelect)
+	SERIALIZE_BOOL(bAutoSet)
+	SERIALIZE_BOOL(bDeselectOnEnter)
+	SERIALIZE_BOOL(bAutoSize)
+	SERIALIZE_BOOL(bGreedyFocus)
+	SERIALIZE_BOOL(bEditCurrent)
+	Ar << CursorPos << CursorOffset << InputRangeMax << InputRangeMin << IgnoredKeys;
+	Ar << *(DWORD*)&Group;
+	if( Group )
+	{
+		SERIALIZE_PATHED_COMPONENT(UTextField,Group);
+	}
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10009007) Hidden scroll bars are disabled.
+UBOOL UScrollBar::IsEnabledI()
+{
+	guard(UScrollBar::IsEnabledI);
+	return IsVisible() && Super::IsEnabledI();
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x100020a9) The mouse wheel scrolls.
+void UScrollBar::SetConsole( UUIConsole* C )
+{
+	guard(UScrollBar::SetConsole);
+	C->AddInputActionListener( IST_Press, this, UI_NATIVE_CALLBACK(None,this,UScrollBar,KeyEvent) );
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10007013)
+void UScrollBar::KeyEvent( void* Parms )
+{
+	guard(UScrollBar::KeyEvent);
+	KeyEventParms* P = (KeyEventParms*)Parms;
+	if( IsEnabled() )
+	{
+		if( P->Key==IK_MouseWheelUp )
+			ScrollUp();
+		else if( P->Key==IK_MouseWheelDown )
+			ScrollDown();
+		else
+			return;
+		P->bHandled = true;
+	}
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x100032fb)
+void UScrollFrame::SetConsole( UUIConsole* C )
+{
+	guard(UScrollFrame::SetConsole);
+	SBVertical->SetConsole(C);
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x100060af) The vertical scroll bar's range and value from the frame.
+void UScrollFrame::UpdateScrollBarV()
+{
+	guard(UScrollFrame::UpdateScrollBarV);
+	struct { FLOAT Min, Max; } Range;
+	OnGetRangeV(&Range);
+	SBVertical->SetRange(Range.Min,Range.Max);
+	FLOAT Value;
+	OnGetValueV(&Value);
+	SBVertical->SetValue(Value);
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10002b35)
+void UScrollFrame::UpdateScrollBarH()
+{
+	guard(UScrollFrame::UpdateScrollBarH);
+	struct { FLOAT Min, Max; } Range;
+	OnGetRangeH(&Range);
+	SBHorizontal->SetRange(Range.Min,Range.Max);
+	FLOAT Value;
+	OnGetValueH(&Value);
+	SBHorizontal->SetValue(Value);
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x1000806c)
+void USelector::SetEnabledI( UBOOL bEnabled )
+{
+	guard(USelector::SetEnabledI);
+	Super::SetEnabledI(bEnabled);
+	if( bRefreshOnEnabled && IsEnabled() )
+		Refresh();
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+/*
+	UMultiColumnList
+*/
+
+// The list a sort compares for (appQsort's comparison has no context of its own).
+static UMultiColumnList* GSortList=NULL;
+static INT SortCompare( const void* A, const void* B )
+{
+	return GSortList->Compare( (const BYTE*)A, (const BYTE*)B );
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x100098a4) Headers above a list of rows made from Templates (one cell a column), and a shaper
+// that gives the frame the list's height.
+void UMultiColumnList::Init()
+{
+	guard(UMultiColumnList::Init);
+	NOTE(debugf(TEXT("(%s)UMultiColumnList::Init"), *GetFullName() ));
+
+	Super::Init();
+
+	Shaper = NEW_SUBCOMPONENT(URealComponent);
+	AddItem( Shaper );
+
+	FDimension FrameSize = Frame->GetFrameSize();
+	SBVertical->PageAmt = Max( (INT)((FrameSize.Height-HeaderHeight)/ItemHeight)-1, 1 ) * ItemHeight;
+	SBVertical->ScrollAmt = ItemHeight;
+
+	Headers = NEW_SUBCOMPONENT(UTileContainer);
+	Headers->bVertical = false;
+	AddItem( Headers );
+
+	Frame->AddAccessor( UI_NATIVE_CALLBACK(FrameLocationModify,this,UMultiColumnList,FrameLocationModify) );
+	Frame->AddAccessor( UI_NATIVE_CALLBACK(FrameSizeModify,this,UMultiColumnList,FrameSizeModify) );
+
+	List = NEW_SUBCOMPONENT(UListContainer);
+	List->AddAccessor( UI_NATIVE_CALLBACK(ListGetComponent,this,UMultiColumnList,ListGetComponent) );
+	List->AddAccessor( UI_NATIVE_CALLBACK(ListNumItems,this,UMultiColumnList,ListNumItems) );
+	List->AddAccessor( UI_NATIVE_CALLBACK(ListPreRender,this,UMultiColumnList,ListPreRender) );
+	List->FixedSpacing = ItemHeight;
+	List->SetLocation( FPoint(List->GetLocation().X,HeaderHeight) );
+	List->RangeStart = 0;
+	List->RangeEnd = 0;
+	AddItem( List );
+
+	Templates = NEW_SUBCOMPONENT(UContainer);
+	List->AddComponent( Templates );
+
+	SetSize( GetSize() );
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10007978)
+void UMultiColumnList::SetMouse( UMouseCursor* M )
+{
+	guard(UMultiColumnList::SetMouse);
+	NOTE(debugf(TEXT("(%s)UMultiColumnList::SetMouse"), *GetFullName() ));
+
+	Super::SetMouse(M);
+	Mouse = M;
+	List->SetMouse(M);
+	List->AddAccessor( UI_NATIVE_CALLBACK(ListItemSelect,this,UMultiColumnList,ListItemSelect) );
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x1000290f) The keys move the selection.
+void UMultiColumnList::SetConsole( UUIConsole* C )
+{
+	guard(UMultiColumnList::SetConsole);
+	NOTE(debugf(TEXT("(%s)UMultiColumnList::SetConsole"), *GetFullName() ));
+
+	Super::SetConsole(C);
+	C->AddInputActionListener( IST_Press, this, UI_NATIVE_CALLBACK(None,this,UMultiColumnList,KeyEvent) );
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10001a37)
+void UMultiColumnList::Destroy()
+{
+	guard(UMultiColumnList::Destroy);
+	NOTE(debugf(TEXT("(%s)UMultiColumnList::Destroy"), *GetFullName() ));
+
+	CastChecked<UUIConsole>(GetConsole())->RemoveInputActionListener( IST_Press, this, UI_NATIVE_CALLBACK(None,this,UMultiColumnList,KeyEvent) );
+	Super::Destroy();
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10004043) With bSaveConfig the size is kept in UI.ini.
+void UMultiColumnList::SetSizeI( const FDimension& D )
+{
+	guard(UMultiColumnList::SetSizeI);
+	NOTE(debugf(TEXT("(%s)UMultiColumnList::SetSizeI"), *GetFullName() ));
+
+	Super::SetSizeI(D);
+	if( bSaveConfig )
+	{
+		GConfig->SetFloat( *GetName(), TEXT("Width"), GetSize().Width, TEXT("UI.ini") );
+		GConfig->SetFloat( *GetName(), TEXT("Height"), GetSize().Height, TEXT("UI.ini") );
+	}
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10005196) Key sends Event with the selection.
+void UMultiColumnList::AddKeyEvent( EInputKey Key, ActionEvent* Event )
+{
+	guard(UMultiColumnList::AddKeyEvent);
+	FKeyEventInfo* Info = new(KeyEvents) FKeyEventInfo;
+	Info->Key = Key;
+	Info->Event = Event;
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10004b4c) The component drawn behind the selected row.
+void UMultiColumnList::SetHighlight( UComponent* C )
+{
+	guard(UMultiColumnList::SetHighlight);
+	Highlight = C;
+	AddItem( C );
+	Highlight->SetEnabled(0);
+	Highlight->Lock(LOCK_Enabled);
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10005f9c) Selects row i (-1: none) and scrolls it into view.
+void UMultiColumnList::SetSelection( INT i )
+{
+	guard(UMultiColumnList::SetSelection);
+	NOTE(debugf(TEXT("(%s)UMultiColumnList::SetSelection( %d )"), *GetFullName(), i ));
+
+	SIMPLE_ACCESSORX(MultiColumnListSelect,&i)
+	Selection = i;
+	INT Delta = List->GetRangeDelta( i<0 ? 0 : i );
+	if( Delta )
+	{
+		FLOAT Scroll = Delta*ItemHeight;
+		FPoint L = Frame->GetFrameLocation();
+		L.Y += Scroll;
+		Frame->SetLocation( FPoint(Frame->GetLocation().X,Frame->GetLocation().Y-Scroll) );
+		Frame->SetFrameLocation( L );
+		UpdateScrollBarV();
+	}
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10002211) Where column ColumnIndex's field is in an item, and its size (an FString's, or a
+// FLOAT's when the column has a format).
+void UMultiColumnList::GetColumnInfo( INT ColumnIndex, INT& Offset, INT& Size )
+{
+	guard(UMultiColumnList::GetColumnInfo);
+	check(ColumnIndex < Templates->Components.Num());
+	Offset = 0;
+	for( INT i=0; i<ColumnIndex; i++ )
+		Offset += DynamicCastChecked<ULabel>(DynamicCastChecked<UFixedSizeContainer>(Templates->Components(i))->Components(0))->Format!=TEXT("") ? sizeof(FLOAT) : sizeof(FString);
+	Size = DynamicCastChecked<ULabel>(DynamicCastChecked<UFixedSizeContainer>(Templates->Components(ColumnIndex))->Components(0))->Format!=TEXT("") ? sizeof(FLOAT) : sizeof(FString);
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10009e85) Item A against item B by the sort columns, first to last.
+INT UMultiColumnList::Compare( const BYTE* A, const BYTE* B )
+{
+	guard(UMultiColumnList::Compare);
+	for( INT i=0; i<Columns.Num(); i++ )
+	{
+		INT Offset = Columns(i).Offset;
+		INT Result;
+		if( !Columns(i).bNumeric )
+		{
+			Result = appStrcmp( **(FString*)(A+Offset), **(FString*)(B+Offset) );
+			if( !Result )
+				continue;
+		}
+		else if( *(FLOAT*)(B+Offset) < *(FLOAT*)(A+Offset) )
+			Result = 1;
+		else if( *(FLOAT*)(B+Offset) > *(FLOAT*)(A+Offset) )
+			Result = -1;
+		else
+			continue;
+		if( Columns(i).SortOrder==0 )
+			return Result;
+		if( Columns(i).SortOrder==1 )
+			return -Result;
+		appErrorf( TEXT("UMultiColumnList::IsGreater - Invalid sort order! %d[%d]"), i, Columns(i).SortOrder );
+	}
+	return 0;
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x100030a3) Sorts by column Column first (again: the other way round), keeps the order in UI.ini
+// with bSaveConfig, and keeps the selected item selected and in view.
+void UMultiColumnList::Resort( INT Column )
+{
+	guard(UMultiColumnList::Resort);
+	NOTE(debugf(TEXT("(%s)UMultiColumnList::Resort( %d )"), *GetFullName(), Column ));
+
+	if( Columns(0).Header==Column )
+	{
+		if( Columns(0).SortOrder==0 )
+			Columns(0).SortOrder = 1;
+		else if( Columns(0).SortOrder==1 )
+			Columns(0).SortOrder = 0;
+	}
+	else
+	{
+		INT i;
+		for( i=0; i<Columns.Num(); i++ )
+			if( Columns(i).Header==Column )
+			{
+				Columns.MoveItem( 0, i );
+				break;
+			}
+		if( i==Columns.Num() )
+		{
+			INT Offset=0, Size=0;
+			GetColumnInfo( Column, Offset, Size );
+			Columns.Insert( 0, 1 );
+			Columns(0).Header = Column;
+			Columns(0).Offset = Offset;
+			Columns(0).bNumeric = (Size==sizeof(FLOAT));
+		}
+		Columns(0).SortOrder = 0;
+	}
+
+	if( bSaveConfig )
+	{
+		TMultiMap<FString,FString>* Sec = GConfig->GetSectionPrivate( *GetName(), 1, 0, TEXT("UI.ini") );
+		Sec->Remove( TEXT("SortOrder") );
+		for( INT i=0; i<Columns.Num(); i++ )
+			Sec->Add( TEXT("SortOrder"), *FString::Printf(TEXT("%d,%d"),Columns(i).Header,Columns(i).SortOrder) );
+	}
+
+	ItemData = NULL;
+	INT Num=0;
+	SIMPLE_ACCESSORX_NOCACHE(MultiColumnListNumItems,&Num)
+	SIMPLE_ACCESSORX_NOCACHE(MultiColumnListItemData,&ItemData)
+	if( Num && ItemData )
+	{
+		if( Selection>=Num )
+			SetSelection(-1);
+		BYTE* Selected = ItemSize ? (BYTE*)appAlloca(ItemSize) : NULL;
+		if( Selection>=0 )
+			appMemcpy( Selected, ItemData+ItemSize*Selection, ItemSize );
+		GSortList = this;
+		appQsort( ItemData, Num, ItemSize, SortCompare );
+		if( Selection>=0 )
+		{
+			// The selected item's new place: the last of the equal ones the search ends at, then back to the
+			// one with its bytes.
+			INT Hi=Num, Lo=-1;
+			while( Hi-Lo>1 )
+			{
+				INT Mid = (Lo+Hi)/2;
+				if( Compare( ItemData+ItemSize*Mid, Selected )>0 )
+					Hi = Mid;
+				else
+					Lo = Mid;
+			}
+			INT OldSelection = Selection;
+			BYTE* Item = ItemData+ItemSize*Lo;
+			while( appMemcmp( Selected, Item, ItemSize ) )
+				Item -= ItemSize;
+			Selection = (Item-ItemData)/ItemSize;
+			FLOAT Scroll = (Selection-OldSelection)*ItemHeight;
+			FPoint L = Frame->GetFrameLocation();
+			L.Y += Scroll;
+			if( L.Y<0.f )
+			{
+				Scroll -= L.Y;
+				L.Y = 0.f;
+			}
+			Frame->SetLocation( FPoint(Frame->GetLocation().X,Frame->GetLocation().Y-Scroll) );
+			Frame->SetFrameLocation( L );
+			UpdateScrollBarV();
+		}
+	}
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x100097b4) An item was added (the last one): it goes to its sorted place.
+void UMultiColumnList::HandleEvent( uiEvent Event )
+{
+	guard(UMultiColumnList::HandleEvent);
+	NOTE(debugf(TEXT("(%s)UMultiColumnList::HandleEvent"), *GetFullName() ));
+
+	ItemData = NULL;
+	INT Num=0;
+	SIMPLE_ACCESSORX_NOCACHE(MultiColumnListNumItems,&Num)
+	SIMPLE_ACCESSORX_NOCACHE(MultiColumnListItemData,&ItemData)
+	if( Num && ItemData )
+	{
+		INT Last = Num-1;
+		BYTE* New = ItemData+ItemSize*Last;
+		INT Hi=Last, Lo=-1;
+		while( Hi-Lo>1 )
+		{
+			INT Mid = (Hi+Lo)/2;
+			if( Compare( ItemData+ItemSize*Mid, New )>0 )
+				Hi = Mid;
+			else
+				Lo = Mid;
+		}
+		BYTE* Place = ItemData+ItemSize*Hi;
+		if( Place!=New )
+		{
+			BYTE* Temp = ItemSize ? (BYTE*)appAlloca(ItemSize) : NULL;
+			appMemcpy( Temp, New, ItemSize );
+			appMemmove( Place+ItemSize, Place, New-Place );
+			appMemcpy( Place, Temp, ItemSize );
+		}
+		if( Selection>=Hi )
+		{
+			Selection++;
+			FPoint L = Frame->GetFrameLocation();
+			L.Y += ItemHeight;
+			Frame->SetLocation( FPoint(Frame->GetLocation().X,Frame->GetLocation().Y-ItemHeight) );
+			Frame->SetFrameLocation( L );
+		}
+		UpdateScrollBarV();
+	}
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x1000565f) The frame scrolled: the headers stay on top, the rows in view are listed.
+void UMultiColumnList::FrameLocationModify( void* Parms )
+{
+	guard(UMultiColumnList::FrameLocationModify);
+	FPoint* P = (FPoint*)Parms;
+	Headers->SetLocation( FPoint(Headers->GetLocation().X,P->Y) );
+	FLOAT Row = P->Y/ItemHeight;
+	INT Start = Row;
+	List->RangeEnd = List->RangeEnd-List->RangeStart+Start;
+	List->RangeStart = Start;
+	List->SetLocation( FPoint(List->GetLocation().X,(Row-Start)*ItemHeight+HeaderHeight) );
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x100050e7) The frame resized: as many rows as fit are listed.
+void UMultiColumnList::FrameSizeModify( void* Parms )
+{
+	FDimension* D = (FDimension*)Parms;
+	INT Rows = (D->Height-HeaderHeight)/ItemHeight;
+	List->RangeEnd = List->RangeStart+Rows;
+	SBVertical->PageAmt = Max(Rows-1,1)*ItemHeight;
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x100070a4) Keys move the selection; keys added with AddKeyEvent send its event.
+void UMultiColumnList::KeyEvent( void* Parms )
+{
+	guard(UMultiColumnList::KeyEvent);
+	KeyEventParms* P = (KeyEventParms*)Parms;
+	INT Key = P->Key;
+	P->bHandled = false;
+	if( !IsEnabled() || Selection<0 )
+		return;
+	switch( Key )
+	{
+	case IK_Up:			SetSelection( Max(Selection-1,0) ); P->bHandled = true; break;
+	case IK_Down:		SetSelection( Min(Selection+1,List->NumItems()-1) ); P->bHandled = true; break;
+	case IK_PageUp:		SetSelection( Max(Selection-(INT)((GetFrameSize().Height-HeaderHeight)/ItemHeight),0) ); P->bHandled = true; break;
+	case IK_PageDown:	SetSelection( Min(Selection+(INT)((GetFrameSize().Height-HeaderHeight)/ItemHeight),List->NumItems()-1) ); P->bHandled = true; break;
+	case IK_Home:		SetSelection( 0 ); P->bHandled = true; break;
+	case IK_End:		SetSelection( List->NumItems()-1 ); P->bHandled = true; break;
+	}
+	for( INT i=0; i<KeyEvents.Num(); i++ )
+		if( Key==KeyEvents(i).Key )
+		{
+			KeyEvents(i).Event->OnEvent( &Selection );
+			P->bHandled = true;
+		}
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x100068ca) Fills the template row with item Index's fields.
+void UMultiColumnList::ListGetComponent( void* Parms )
+{
+	guard(UMultiColumnList::ListGetComponent);
+	struct FParms { INT Index; UComponent* Result; }* P = (FParms*)Parms;
+	if( ItemData )
+	{
+		BYTE* Field = ItemData+ItemSize*P->Index;
+		for( INT i=0; i<Templates->Components.Num(); i++ )
+		{
+			ULabel* Label = DynamicCastChecked<ULabel>(DynamicCastChecked<UFixedSizeContainer>(Templates->Components(i))->Components(0));
+			if( Label->Format!=TEXT("") )
+			{
+				Label->SetText( *(FLOAT*)Field, 1 );
+				Field += sizeof(FLOAT);
+			}
+			else
+			{
+				Label->SetText( *(FString*)Field, 1 );
+				Field += sizeof(FString);
+			}
+		}
+	}
+	P->Result = Templates;
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x1000565a)
+void UMultiColumnList::ListNumItems( void* Parms )
+{
+	guard(UMultiColumnList::ListNumItems);
+	SIMPLE_ACCESSORX_NOCACHE(MultiColumnListNumItems,&NumItemsCache)
+	*(INT*)Parms = NumItemsCache;
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x1000932c) Before the rows are drawn: the item data, the cells' widths from the headers, the
+// shaper's height, and the highlight behind the selected row.
+void UMultiColumnList::ListPreRender( void* Parms )
+{
+	guard(UMultiColumnList::ListPreRender);
+	struct FParms { FSceneNode* Frame; FUIRenderer* Ren; }* P = (FParms*)Parms;
+
+	SIMPLE_ACCESSORX_NOCACHE(MultiColumnListItemData,&ItemData)
+
+	FPoint L(0,0);
+	for( INT i=0; i<Templates->Components.Num(); i++ )
+	{
+		UComponent* Cell = Templates->Components(i);
+		FLOAT Width = Headers->Components(i)->GetSize().Width;
+		Cell->SetLocation( L );
+		Cell->SetSize( FDimension(Width,Cell->GetSize().Height) );
+		L.X += Width;
+	}
+	Shaper->SetSize( FDimension(Shaper->GetSize().Width,ItemHeight+HeaderHeight+List->GetSize().Height) );
+
+	INT Num=0;
+	SIMPLE_ACCESSORX_NOCACHE(MultiColumnListNumItems,&Num)
+	if( Selection>=Num )
+		SetSelection(-1);
+
+	if( Highlight && List->InRange(Selection) )
+	{
+		Highlight->SetSize( FDimension(L.X,Highlight->GetSize().Height) );
+		Highlight->SetLocation( FPoint(Highlight->GetLocation().X,Selection*ItemHeight+List->GetLocation().Y) );
+		Highlight->Update( P->Frame, P->Ren );
+	}
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10002946) A click selects; a second one soon after sends DblClick.
+void UMultiColumnList::ListItemSelect( void* Parms )
+{
+	guard(UMultiColumnList::ListItemSelect);
+	SetSelection( *(INT*)Parms );
+	if( appSeconds()-LastClickTime < 0.25f )
+	{
+		SIMPLE_ACCESSORX(MultiColumnListDblClick,&Selection)
+		LastClickTime = 0.f;
+	}
+	else LastClickTime = appSeconds();
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x1000a87b) A click on a header sorts by its column.
+void UMultiColumnList::MouseClickHeader( void* Parms )
+{
+	guard(UMultiColumnList::MouseClickHeader);
+	Resort( Headers->GetComponentIndex( ((MouseNotifyParms*)Parms)->Component ) );
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10003d19) A header was resized (its handle sends the header): the scroll bar follows, and with
+// bSaveConfig the width is kept in UI.ini.
+void UMultiColumnList::OnResizeHeader( void* Parms )
+{
+	guard(UMultiColumnList::OnResizeHeader);
+	UComponent* Header = (UComponent*)Parms;
+	UpdateScrollBarH();
+	if( bSaveConfig )
+		GConfig->SetFloat( *GetName(), *Header->GetName(), Header->GetSize().Width, TEXT("UI.ini") );
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10008337) A column: its header (a container named Text holding the header label, a resize
+// handle and an optional divider), its cell of the row template, and its field in the items (a FLOAT with a
+// Format, else an FString).
+void UMultiColumnList::AddHeader( FString Text, FString HeaderTemplate, FString ItemTemplate, FString DividerTemplate, FLOAT Width, FLOAT MinWidth, FString Format )
+{
+	guard(UMultiColumnList::AddHeader);
+	NOTE(debugf(TEXT("(%s)UMultiColumnList::AddHeader( %s )"), *GetFullName(), *Text ));
+
+	UBOOL bNumeric = Format!=TEXT("");
+	FColumnInfo* Column = new(Columns) FColumnInfo;
+	Column->Header = Headers->Components.Num();
+	Column->Offset = ItemSize;
+	Column->SortOrder = 0;
+	Column->bNumeric = bNumeric;
+
+	UFixedSizeContainer* Header = CreateComponent<UFixedSizeContainer>( *Text, IsTransient() );
+	Headers->AddComponent( Header );
+	Header->SetMouseClickEvent( Mouse, UI_NATIVE_CALLBACK(MouseClick,this,UMultiColumnList,MouseClickHeader) );
+
+	UResizeHandleE* Handle = NEW_SUBCOMPONENT(UResizeHandleE);
+	Header->AddComponent( Handle );
+	Handle->Init();
+	Handle->Target = Header;
+	Handle->SetSize( FDimension(HeaderSpacing,HeaderHeight) );
+	Handle->SetAlignment( FAlignment(ALMT_Right,ALMT_None) );
+	Handle->SetLocation( FPoint(0,0) );
+	Handle->MinSize = MinWidth;
+	Handle->SetMouse( Mouse );
+	Handle->AddAccessor( UI_NATIVE_CALLBACK(OnUpdateComponent,this,UMultiColumnList,OnResizeHeader) );
+
+	if( bSaveConfig )
+		GConfig->GetFloat( *GetName(), *Header->GetName(), Width, TEXT("UI.ini") );
+
+	ULabel* Label = HeaderTemplate!=TEXT("")
+		? DynamicCastChecked<ULabel>(ImportComponent( HeaderTemplate, GetGConsole(), NULL ))
+		: NEW_SUBCOMPONENT(ULabel);
+	Header->AddComponent( Label );
+	Label->SetText( Text );
+	if( Width<=0.f )
+		Width = Label->GetSize().Width + 32.f;
+	Header->SetSize( FDimension(Width+HeaderSpacing,HeaderHeight) );
+	Label->AddAccessor( new ExpressionEvent( ACCESSOR_Width, FString::Printf(TEXT("Width-%f"),HeaderBuffer+HeaderSpacing), Header ) );
+	Label->SetLocation( FPoint(Label->GetAlignment().XAxis==ALMT_Right ? -HeaderBuffer : HeaderBuffer,Label->GetLocation().Y) );
+	Label->SetSize( FDimension(Label->GetSize().Width,HeaderHeight) );
+
+	if( DividerTemplate!=TEXT("") )
+	{
+		UComponent* Divider = ImportComponent( DividerTemplate, GetGConsole(), NULL );
+		Header->AddComponent( Divider );
+		Divider->SetSize( Handle->GetSize() );
+		Divider->SetAlignment( FAlignment(ALMT_Right,ALMT_None) );
+		Divider->SetLocation( FPoint(0,0) );
+	}
+
+	UFixedSizeContainer* Cell = NEW_SUBCOMPONENT(UFixedSizeContainer);
+	Templates->AddComponent( Cell );
+	ULabel* Item = ItemTemplate!=TEXT("")
+		? DynamicCastChecked<ULabel>(ImportComponent( ItemTemplate, GetGConsole(), NULL ))
+		: NEW_SUBCOMPONENT(ULabel);
+	Cell->AddComponent( Item );
+	Cell->SetSize( FDimension(Header->GetSize().Width,Cell->GetSize().Height) );
+	Item->AddAccessor( new ExpressionEvent( ACCESSOR_Width, FString::Printf(TEXT("Width-%f"),HeaderBuffer+HeaderSpacing), Cell ) );
+	Item->SetLocation( FPoint(Item->GetAlignment().XAxis==ALMT_Right ? -HeaderBuffer : HeaderBuffer,Item->GetLocation().Y) );
+	Item->SetSize( FDimension(Item->GetSize().Width,ItemHeight) );
+	Item->Format = Format;
+
+	ItemSize += bNumeric ? sizeof(FLOAT) : sizeof(FString);
+	UpdateScrollBarH();
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10001735)
+void UMultiColumnList::Serialize( FArchive &Ar )
+{
+	guard(UMultiColumnList::Serialize);
+	Super::Serialize(Ar);
+	SERIALIZE_PATHED_COMPONENT_EX(UMultiColumnList,Headers,UTileContainer);
+	SERIALIZE_PATHED_COMPONENT_EX(UMultiColumnList,List,UListContainer);
+	SERIALIZE_PATHED_COMPONENT_EX(UMultiColumnList,Templates,UContainer);
+	SERIALIZE_PATHED_COMPONENT(UMultiColumnList,Shaper);
+	Ar << HeaderBuffer << HeaderSpacing << HeaderHeight << ItemHeight << ItemSize;
+	Ar << Columns << Selection;
+	Ar << *(DWORD*)&Highlight;
+	if( Highlight )
+	{
+		SERIALIZE_PATHED_COMPONENT(UMultiColumnList,Highlight);
+	}
+	SERIALIZE_MOUSE(UMultiColumnList);
+	SERIALIZE_BOOL(bSaveConfig)
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+#endif

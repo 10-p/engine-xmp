@@ -96,6 +96,7 @@ FURL::FURL( const TCHAR* LocalFilename )
 ,	Valid		( 1 )
 {}
 
+#if U2_RETAIL
 //
 // Helper function.
 //
@@ -105,10 +106,14 @@ TCHAR* appStrchr( TCHAR* Src, TCHAR A, TCHAR B )
 	TCHAR* BB = appStrchr( Src, B );
 	return (AA && (!BB || AA<BB)) ? AA : BB;
 }
+#endif
 
 //
 // Construct a URL from text and an optional relative base.
 //
+#if !U2_RETAIL
+// (CE Engine.dll 0x10538bc0) Only '?' starts an option: a portal comes from the map's "/" part.
+#endif
 FURL::FURL( FURL* Base, const TCHAR* TextURL, ETravelType Type )
 :	Protocol	( DefaultProtocol )
 ,	Host		( DefaultHost )
@@ -164,14 +169,22 @@ FURL::FURL( FURL* Base, const TCHAR* TextURL, ETravelType Type )
 		URL++;
 
 	// Options.
+#if U2_RETAIL
 	TCHAR* s = appStrchr(URL,'?','#');
+#else
+	TCHAR* s = appStrchr(URL,'?');
+#endif
 	if( s )
 	{
 		TCHAR OptionChar=*s, NextOptionChar=0;
 		*s++ = 0;
 		do
 		{
+#if U2_RETAIL
 			TCHAR* t = appStrchr(s,'?','#');
+#else
+			TCHAR* t = appStrchr(s,'?');
+#endif
 			if( t )
 			{
 				NextOptionChar = *t;
@@ -268,6 +281,7 @@ FURL::FURL( FURL* Base, const TCHAR* TextURL, ETravelType Type )
 	{
 		for( INT i=0; i<Base->Op.Num(); i++ )
 		{
+#if U2_RETAIL
 			if
 			(	appStrnicmp(*Base->Op(i),TEXT("Name="),5)==0
 			||	appStrnicmp(*Base->Op(i),TEXT("Team=" ),5)==0
@@ -276,6 +290,16 @@ FURL::FURL( FURL* Base, const TCHAR* TextURL, ETravelType Type )
 			||	appStrnicmp(*Base->Op(i),TEXT("Face="),5)==0 
 			||	appStrnicmp(*Base->Op(i),TEXT("Voice="),6 )==0 
 			||	appStrnicmp(*Base->Op(i),TEXT("OverrideClass="),14)==0 )
+#else
+			if
+			(	appStrnicmp(*Base->Op(i),TEXT("Team=" ),5)==0
+			||	appStrnicmp(*Base->Op(i),TEXT("Class="),6)==0
+			||	appStrnicmp(*Base->Op(i),TEXT("Skin="),5)==0
+			||	appStrnicmp(*Base->Op(i),TEXT("Face="),5)==0
+			||	appStrnicmp(*Base->Op(i),TEXT("Voice="),6 )==0
+			||	appStrnicmp(*Base->Op(i),TEXT("OverrideClass="),14)==0
+			||	appStrnicmp(*Base->Op(i),TEXT("Name="),5)==0 )
+#endif
 			{
 				TCHAR OptName[100];
 				TCHAR *Pos;
@@ -352,6 +376,9 @@ FURL::FURL( FURL* Base, const TCHAR* TextURL, ETravelType Type )
 //
 // Convert this URL to text.
 //
+#if !U2_RETAIL
+// (CE Engine.dll 0x10538050) The portal is not part of the string.
+#endif
 FString FURL::String( UBOOL FullyQualified ) const
 {
 	guard(FURL::String);
@@ -389,12 +416,14 @@ FString FURL::String( UBOOL FullyQualified ) const
 		Result += Op(i);
 	}
 
+#if U2_RETAIL
 	// Emit portal.
 	if( Portal )
 	{
 		Result += TEXT("#");
 		Result += Portal;
 	}
+#endif
 
 	return Result;
 	unguard;

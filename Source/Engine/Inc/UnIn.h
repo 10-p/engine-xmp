@@ -70,6 +70,12 @@ class ENGINE_API UInput : public USubsystem
 	XMP_VIRTUAL const TCHAR* GetLocalizedKeyName( EInputKey Key ) const;
 #endif
 	virtual int FindKeyName( const TCHAR* KeyName, EInputKey& iKey ) const;
+#if !U2_RETAIL
+	virtual const TCHAR* GetBoundKey( const TCHAR* Command, INT Index ) const;
+	virtual const TCHAR* GetBoundKeyLocalized( const TCHAR* Command, INT Index ) const;
+	virtual TArray<FString> GetBoundKeys( const TCHAR* Command ) const;
+	virtual TArray<FString> GetBoundKeysLocalized( const TCHAR* Command ) const;
+#endif
 
 	// Accessors.
 	void SetInputAction( EInputAction NewAction, FLOAT NewDelta=0.f )

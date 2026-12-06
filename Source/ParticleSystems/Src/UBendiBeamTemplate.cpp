@@ -53,11 +53,20 @@ INT UBendiBeamTemplate::Render( FDynamicActor* Owner, FLevelSceneNode* Frame, TL
 #endif
 
 	//temp: hack to avoid overflowing VB/IB limit.
+#if U2_RETAIL
 	if( CInfo->Length > 2400.f )
 	{
 		CInfo->Length = 2400.f;
 		CInfo->End = CInfo->Start + CInfo->Length * Dir;
 	}
+#else
+	// (CE ParticleSystems.dll 0x10039810) Beams up to 10000 units long.
+	if( CInfo->Length > 10000.f )
+	{
+		CInfo->Length = 10000.f;
+		CInfo->End = CInfo->Start + CInfo->Length * Dir;
+	}
+#endif
 
 	// Update meta beam periodically.
 	for( INT i=0; i<ParticleList.Num()-1; i++ )

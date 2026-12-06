@@ -396,6 +396,7 @@ class ENGINE_API ULevel : public ULevelBase
 	TArray<FZoneRenderInfo>			ZoneRenderInfo;		// Only valid in game.
 	TArray<FProjectorRenderInfo*>	DynamicProjectors;
 	TArray<AActor*>					AntiPortals;		// Only valid in game, for placed antiportals
+	TArray<AActor*>					PostRenderDestroyActors;	// actors DestroyActor was given while the scene was drawn: PostRender destroys them
 	UBOOL							BuiltRenderData;
 
 	UBOOL bShowLineChecks;
@@ -515,6 +516,7 @@ class ENGINE_API ULevel : public ULevelBase
 	#else
 	virtual void WelcomePlayer( UNetConnection* Connection, char* Optional = "" );
 	#endif
+	virtual void PostRender();
 	virtual void BuildRenderData();
 #endif
 

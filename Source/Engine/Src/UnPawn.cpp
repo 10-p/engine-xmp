@@ -112,6 +112,9 @@ UBOOL APawn::DelayScriptReplication(FLOAT LastFullUpdateTime)
 }
 
 // Stock 0x103d7ce0.
+#if !U2_RETAIL
+// (CE Engine.dll 0x10468680)
+#endif
 void APawn::NotifyAnimEnd( int Channel )
 {
 #if U2_RETAIL
@@ -126,7 +129,7 @@ void APawn::NotifyAnimEnd( int Channel )
 #else
         bWaitForAnim = false;
 		AnimAction = NAME_None;
-        if ( bPhysicsAnimUpdate && Level->NetMode != NM_DedicatedServer && bIsIdle && !bPlayedDeath)
+        if ( bPhysicsAnimUpdate && Level->NetMode != NM_DedicatedServer && bIsIdle && (Health > 0) )
             PlayIdle();
 #endif
 	}
@@ -2748,7 +2751,6 @@ Stock 0x103dd470 (the code of build 829: no script notifications, the rates come
 #define RIGHTTURNCHANNEL 2
 #define LEFTTURNCHANNEL 3
 #define FIRSTMOVEMENTCHANNEL 4
-#endif
 void APawn::UpdateMovementAnimation(FLOAT DeltaSeconds)
 {
 	guard(APawn::UpdateMovementAnimation);
@@ -2757,23 +2759,14 @@ void APawn::UpdateMovementAnimation(FLOAT DeltaSeconds)
 	if ( Level->NetMode == NM_DedicatedServer )
 		return;
 
-#if U2_RETAIL
 	Mesh->MeshGetInstance(this);
 	USkeletalMeshInstance *SkMeshInstance = Cast<USkeletalMeshInstance>(MeshInstance);
 	if ( !SkMeshInstance )
-#else
-    if( bPlayedDeath )
-#endif
 		return;
 
-#if U2_RETAIL
 	if ( !bInitializeAnimation )
-#else
-    if (Level->TimeSeconds - LastRenderTime > 1.0)
-#endif
 	{
 		// get movement animation channels playing anims with zero alpha
-#if U2_RETAIL
 		bInitializeAnimation = true;
 		PlayAnim(RIGHTTURNCHANNEL,TurnRightAnim,1.f,0.1f,true);
 		PlayAnim(LEFTTURNCHANNEL,TurnLeftAnim,1.f,0.1f,true);
@@ -2792,67 +2785,16 @@ void APawn::UpdateMovementAnimation(FLOAT DeltaSeconds)
 	if ( bTearOff )
 	{
 		ZeroMovementAlpha(RIGHTTURNCHANNEL,FIRSTMOVEMENTCHANNEL+8,StepSize);
-#else
-        FootRot = Rotation.Yaw;
-        FootTurning = false;
-        FootStill = false;
-#endif
 		return;
 	}
-#if !U2_RETAIL
-	Mesh->MeshGetInstance(this);
-    if (MeshInstance == NULL)
-        return;
-
-    BaseEyeHeight = ((APawn *)(GetClass()->GetDefaultActor()))->BaseEyeHeight;
-
-    if ( bIsIdle && Physics != OldPhysics )
-    {
-        bWaitForAnim = false;
-    }
-
-    if ( !bWaitForAnim )
-    {
-        if ( Physics == PHYS_Swimming )
-	    {
-            BaseEyeHeight *= 0.7f;
-            UpdateSwimming();
-	    }
-        else if ( Physics == PHYS_Falling || Physics == PHYS_Flying )
-        {
-            BaseEyeHeight *= 0.7f;
-            UpdateInAir();
-        }
-        else if ( Physics == PHYS_Walking )
-        {
-            UpdateOnGround();
-        }
-    }
-    
-    if ( Physics != PHYS_Walking )
-        bIsIdle = false;
-#endif
 
 	OldPhysics = Physics;
-#if U2_RETAIL
 	bWasOnGround = (Physics == PHYS_Walking);
 
 	if ( (Physics == PHYS_Falling) || (MovementBlendStartTime > Level->TimeSeconds) )
 		ZeroMovementAlpha(RIGHTTURNCHANNEL,FIRSTMOVEMENTCHANNEL+8,StepSize);
 	else if ( Acceleration.IsZero() )
-#else
-    OldVelocity = Velocity;
-
-    if (bDoTorsoTwist)
-        UpdateTwistLook( DeltaSeconds );
-
-    unguard;
-}
-
-void APawn::UpdateSwimming( void )
-#endif
 	{
-#if U2_RETAIL
 		ZeroMovementAlpha(FIRSTMOVEMENTCHANNEL, FIRSTMOVEMENTCHANNEL+8,StepSize);
 
 		// play turning in place animation if needed
@@ -2864,94 +2806,34 @@ void APawn::UpdateSwimming( void )
 			OldRotYaw -= 65536.f;
 
 		if ( (Physics == PHYS_Walking) && (Role > ROLE_SimulatedProxy) ) 
-#else
-	if( Health > 0 )
-#endif
 		{
-#if U2_RETAIL
 			FLOAT TurnRate = (Yaw - OldRotYaw)/DeltaSeconds;
 			UBOOL bTurningRight = ( TurnRate > 1000.f );
 			UBOOL bTurningLeft = ( TurnRate < -1000.f );
 			if ( bTurningRight )
-#else
-		if ( (Velocity.X*Velocity.X + Velocity.Y*Velocity.Y) < 2500.0f )
-			PlayAnim(0, IdleSwimAnim, 1.0f, 0.1f, true);
-		else
-			PlayAnim(0, SwimAnims[Get4WayDirection()], 1.0f, 0.1f, true);
-	}
-}
-
-void APawn::UpdateInAir( void )
-#endif
 			{
-#if U2_RETAIL
 				SkMeshInstance->SetAnimSequence(RIGHTTURNCHANNEL,TurnRightAnim);
 				SkMeshInstance->UpdateBlendAlpha(RIGHTTURNCHANNEL,1.f,StepSize);
 				SkMeshInstance->SetAnimRate(RIGHTTURNCHANNEL,Abs(TurnRate)/16384.f);
-#else
-	FName NewAnim;
-    bool bUp, bDodge;
-    float DodgeSpeedThresh;
-    int Dir;
-    float XYVelocitySquared;
-
-	if( Health <= 0 )
-		return;
-
-	//HERES( "UpdateInAir" );
-    XYVelocitySquared = (Velocity.X*Velocity.X)+(Velocity.Y*Velocity.Y);
-
-    bDodge = false;
-    if ( OldPhysics == PHYS_Walking )
-    {
-        DodgeSpeedThresh = ((GroundSpeed*DodgeSpeedFactor) + GroundSpeed) * 0.5f;
-        if ( XYVelocitySquared > DodgeSpeedThresh*DodgeSpeedThresh )
-        {
-            bDodge = true;
-#endif
 			}
-#if U2_RETAIL
 			else
 				ZeroMovementAlpha(RIGHTTURNCHANNEL,RIGHTTURNCHANNEL+1,StepSize);
 
 			if ( bTurningLeft )
-#else
-    }
-
-    bUp = (Velocity.Z >= 0.0f);
-
-    if (XYVelocitySquared >= 20000.0f)
-#endif
 			{
-#if U2_RETAIL
 				SkMeshInstance->SetAnimSequence(LEFTTURNCHANNEL,TurnLeftAnim);
 				SkMeshInstance->UpdateBlendAlpha(LEFTTURNCHANNEL,1.f,StepSize);
 				SkMeshInstance->SetAnimRate(LEFTTURNCHANNEL,Abs(TurnRate)/16384.f);
-#else
-        Dir = Get4WayDirection();
-
-        if (bDodge)
-        {
-            NewAnim = DodgeAnims[Dir];
-            bWaitForAnim = true;
-#endif
 			}
-#if U2_RETAIL
 			else
 				ZeroMovementAlpha(LEFTTURNCHANNEL,LEFTTURNCHANNEL+1,StepSize);
 		}
 		if ( OldRotYaw != (FLOAT)Rotation.Yaw )
 			OldRotYaw = (FLOAT)Rotation.Yaw;
-#else
-        else if (bUp)
-        {
-            NewAnim = TakeoffAnims[Dir];
-#endif
 	}
 	else
 	{
 		// zero turning in place
-#if U2_RETAIL
 		ZeroMovementAlpha(RIGHTTURNCHANNEL,LEFTTURNCHANNEL+1,StepSize);
 
 		FVector LookDir = Rotation.Vector();
@@ -2983,47 +2865,29 @@ void APawn::UpdateInAir( void )
 			{
 				SkMeshInstance->CopyAnimation(i,i+4);
 				SkMeshInstance->SetAnimSequence(i,MovementAnims[i-FIRSTMOVEMENTCHANNEL]);
-#else
-            NewAnim = AirAnims[Dir];
-#endif
 			}
 
 		// update blending
-#if U2_RETAIL
 		if ( ForwardPct >= 0.f )
 		{
 			SkMeshInstance->UpdateBlendAlpha(FIRSTMOVEMENTCHANNEL,ForwardPctSq,StepSize);
 			SkMeshInstance->UpdateBlendAlpha(FIRSTMOVEMENTCHANNEL+2,0.f,StepSize);
-#endif
 		}
 		else
 		{
-#if U2_RETAIL
 			SkMeshInstance->UpdateBlendAlpha(FIRSTMOVEMENTCHANNEL,0.f,StepSize);
 			SkMeshInstance->UpdateBlendAlpha(FIRSTMOVEMENTCHANNEL+2,ForwardPctSq,StepSize);
 		}
 		if ( LeftPct >= 0.f )
-#else
-        if (bUp)
-#endif
 		{
-#if U2_RETAIL
 			SkMeshInstance->UpdateBlendAlpha(FIRSTMOVEMENTCHANNEL+1,LeftPctSq,StepSize);
 			SkMeshInstance->UpdateBlendAlpha(FIRSTMOVEMENTCHANNEL+3,0.f,StepSize);
-#else
-            NewAnim = TakeoffStillAnim;
-#endif
 		}
 		else
 		{
-#if U2_RETAIL
 			SkMeshInstance->UpdateBlendAlpha(FIRSTMOVEMENTCHANNEL+1,0.f,StepSize);
 			SkMeshInstance->UpdateBlendAlpha(FIRSTMOVEMENTCHANNEL+3,LeftPctSq,StepSize);
-#else
-            NewAnim = AirStillAnim;
-#endif
 		}
-#if U2_RETAIL
 		for ( INT i=FIRSTMOVEMENTCHANNEL+4; i<FIRSTMOVEMENTCHANNEL+8; i++ )
 			SkMeshInstance->UpdateBlendAlpha(i,0.f,StepSize);
 
@@ -3032,16 +2896,8 @@ void APawn::UpdateInAir( void )
 			SkMeshInstance->SetAnimRate(i,BlendedMovementAnimRate);
 		for ( INT i=FIRSTMOVEMENTCHANNEL+1; i<FIRSTMOVEMENTCHANNEL+8; i++ )
 			SkMeshInstance->SetAnimFrame(i,SkMeshInstance->GetAnimFrame(FIRSTMOVEMENTCHANNEL));
-#endif
 	}
-#if U2_RETAIL
 	unguard;
-#else
-	if ( NewAnim != MeshInstance->GetActiveAnimSequence(0) )
-    {
-		//debugf( L"UpdateInAir playing %s", *NewAnim );
-    	PlayAnim(0, NewAnim, 1.0f, 0.1f, false);
-#endif
 }
 
 /*-----------------------------------------------------------------------------
@@ -3050,121 +2906,44 @@ void APawn::UpdateInAir( void )
 
 
 // Stock 0x103d7440: the controller's aim, or the pawn's rotation.
-#if U2_RETAIL
 FRotator APawn::GetAimRotation()
-#else
-}
-
-void APawn::UpdateOnGround( void )
-#endif
 {
-#if U2_RETAIL
 	guard(APawn::GetAimRotation);
 	if( !Controller )
 		return Rotation;
 	return Controller->GetAimRotation();
 	unguard;
-#else
-	if( Health <= 0 )
-	{
-		// hack
-		if( DeathAnim != NAME_None )
-		{			
-			Mesh->MeshGetInstance(this);
-
-			if( !bCanBeRevived )
-			{
-				// force last frame of death?
-				// must be an easier way?
-				HMeshAnim Anim = MeshInstance->GetAnimNamed( DeathAnim );
-				FLOAT NumFrames = MeshInstance->AnimGetFrameCount( Anim );
-				
-				FLOAT AnimFrame = (NumFrames-1.0f)/NumFrames;
-				MeshInstance->AnimForcePose( DeathAnim, AnimFrame, AnimFrame ); //wtf: 1.0f ==> get frame somewhere in middle of animation?
-				MeshInstance->StopAnimating();
-#endif
 }
 
 // Stock 0x103d7480.
-#if U2_RETAIL
 void APawn::execGetAimRotation( FFrame& Stack, RESULT_DECL )
-#else
-			else if( MeshInstance && !MeshInstance->IsAnimating(0) )
-#endif
 {
-#if U2_RETAIL
 	guard(APawn::execGetAimRotation);
 	P_FINISH;
 	*(FRotator*)Result = GetAimRotation();
 	unguardexec;
-#else
-				FName PostDeathAnim;
-				if( DeathAnim == TEXT("DeathB") )
-					PostDeathAnim = TEXT("NotWellB");
-				else if( DeathAnim == TEXT("DeathF") )
-					PostDeathAnim = TEXT("NotWellF");
-				else if( DeathAnim == TEXT("DeathL") )
-					PostDeathAnim = TEXT("NotWellL");
-				else if( DeathAnim == TEXT("DeathR") )
-					PostDeathAnim = TEXT("NotWellR");
-					
-				PlayAnim( 0, PostDeathAnim, 1.0f, 0.1f, true );
-#endif
 }
 
 // Stock 0x103d7570.
-#if U2_RETAIL
 INT APawn::GetTeam()
-#else
-		}
-		return;
-	}
-
-    // just landed
-    if ( OldPhysics == PHYS_Falling || OldPhysics == PHYS_Flying )
-#endif
 {
-#if U2_RETAIL
 	if( PlayerReplicationInfo && PlayerReplicationInfo->Team )
 		return PlayerReplicationInfo->Team->TeamIndex;
 	return TeamNumber;
-#else
-        PlayLand();
-#endif
 }
 
 // Stock 0x103d7960.
-#if U2_RETAIL
 void APawn::execGetTeam( FFrame& Stack, RESULT_DECL )
-#else
-    else if ( Velocity.SizeSquared() < 2500.0f /*&& Acceleration.SizeSquared() < 0.01f*/ )
-#endif
 {
-#if U2_RETAIL
 	guard(APawn::execGetTeam);
 	P_FINISH;
 	*(INT*)Result = GetTeam();
 	unguardexec;
-#else
-        if (!bIsIdle || FootTurning || bIsCrouched != bWasCrouched)
-        {
-            IdleTime = Level->TimeSeconds;
-            PlayIdle();
-#endif
 }
 
 // Stock 0x103d77d0: friends; with bIgnoreAmbientClasses neutral pawns count as friends too.
-#if U2_RETAIL
 void APawn::execSameTeam( FFrame& Stack, RESULT_DECL )
-#else
-        bWasCrouched = bIsCrouched;
-        bIsIdle = true;
-    }
-    // running
-    else
-#endif
 {
-#if U2_RETAIL
 	guard(APawn::execSameTeam);
 	P_GET_OBJECT(APawn,Other);
 	P_GET_UBOOL_OPTX(bIgnoreAmbientClasses,0);
@@ -3175,36 +2954,15 @@ void APawn::execSameTeam( FFrame& Stack, RESULT_DECL )
 		Compare = 1;
 	*(DWORD*)Result = (Compare == 1);
 	unguardexec;
-#else
-        if ( bIsIdle  )
-            bWaitForAnim = false;
-
-        PlayRunning();
-        bIsIdle = false;
-#endif
 }
 
 // Stock 0x103d8650: whether a cylinder of Radius and Height fits where the pawn stands: a sweep of it up (or
 // down) by ZOffset, and when it is wider than the pawn, lines out to Radius in eight directions.
-#if U2_RETAIL
 INT APawn::ShouldFit( FLOAT Radius, FLOAT Height, FLOAT ZOffset )
-#else
-}
-
-void APawn::PlayIdle( void )
-#endif
 {
 	// Stock 0x105c9358.
-#if U2_RETAIL
 	static FVector Directions[8] =
-#else
-	if( Health <= 0 )
-		return;
-
-    if (FootTurning)
-#endif
 	{
-#if U2_RETAIL
 		FVector( 0.f,    1.f,    0.f ),
 		FVector( 1.f,    0.f,    0.f ),
 		FVector( 0.f,   -1.f,    0.f ),
@@ -3215,105 +2973,40 @@ void APawn::PlayIdle( void )
 		FVector(-0.707f,-0.707f, 0.f ),
 	};
 	if( Radius > CollisionRadius || Height > CollisionHeight )
-#else
-        if (TurnDir == 1)
-#endif
 	{
-#if U2_RETAIL
 		FCheckResult Hit(1.f);
 		XLevel->SingleLineCheck( Hit, this, FVector(Location.X, Location.Y, Location.Z + ZOffset), Location, TRACE_World, FVector(Radius, Radius, Height) );
 		if( Hit.Time < 1.f )
 			return 0;
 		if( Radius > CollisionRadius )
-#else
-            if (bIsCrouched)
-    		    PlayAnim(0, CrouchTurnRightAnim, 1.0f, 0.1f, true);
-            else
-    		    PlayAnim(0, TurnRightAnim, 1.0f, 0.1f, true);
-        }
-        else
-#endif
 		{
-#if U2_RETAIL
 			for( INT i=0; i<8; i++ )
-#else
-            if (bIsCrouched)
-    		    PlayAnim(0, CrouchTurnLeftAnim, 1.0f, 0.1f, true);
-            else
-        	    PlayAnim(0, TurnLeftAnim, 1.0f, 0.1f, true);
-        }
-    }
-    else
-#endif
 			{
-#if U2_RETAIL
 				XLevel->SingleLineCheck( Hit, this, Location + Directions[i]*Radius, Location, TRACE_World, FVector(0.f,0.f,0.f) );
 				if( Hit.Time < 1.f )
 					return 0;
-#else
-        if (bIsCrouched)
-        {
-            PlayAnim(0, IdleCrouchAnim, 1.0f, 0.1f, true);
-        }
-        else
-        {
-            if (Level->TimeSeconds - IdleTime < 5.0f && IdleWeaponAnim != NAME_None)
-            {
-                PlayAnim(0, IdleWeaponAnim, 1.0f, 0.25f, true);
-            }
-            else
-            {
-	            PlayAnim(0, IdleRestAnim, 1.0f, 0.25f, true);
-#endif
 			}
 		}
 	}
-#if U2_RETAIL
 	return 1;
-#endif
 }
 
 // Stock 0x103d75a0: 1 friends, 0 neutral, -1 enemies. Team 0 is the player's (pawns bFriendlyToPlayerTeam are
 // its friends unless bStrict), 100 is everybody's enemy, 101 the enemy of its own default team, 102 of its own
 // class, 85 friends with its relatives; OtherTeam < 0 takes the other pawn's team.
-#if U2_RETAIL
 INT APawn::CompareTeams( APawn* Other, INT OtherTeam, INT bStrict )
-#else
-void APawn::PlayRunning( void )
-#endif
 {
-#if U2_RETAIL
 	guard(APawn::CompareTeams);
 	INT MyTeam = GetTeam();
 	if( !bStrict && MyTeam == 0 )
-#else
-	FName NewAnim;
-    int NewAnimDir;
-    float AnimSpeed;
-
-    NewAnimDir = Get4WayDirection();
-
-    AnimSpeed = 1.1f * ((APawn *)(GetClass()->GetDefaultActor()))->GroundSpeed;
-    if (bIsCrouched)
-#endif
 	{
-#if U2_RETAIL
 		if( Other && Other->bFriendlyToPlayerTeam )
 			return 1;
-#else
-        NewAnim = CrouchAnims[NewAnimDir];
-        AnimSpeed *= WalkingPct;
-#endif
 	}
-#if U2_RETAIL
 	else if( MyTeam == 100 && Other->Controller && !Other->bAmbientCreature )
 		return -1;
 	if( OtherTeam < 0 )
-#else
-    else if (bIsWalking)
-#endif
 	{
-#if U2_RETAIL
 		OtherTeam = MyTeam;
 		if( Other )
 			OtherTeam = Other->GetTeam();
@@ -3417,16 +3110,315 @@ void APawn::AttemptStanceChange( BYTE NewStance, INT bTest )
 	{
 		NewRadius = ProneRadius;
 		NewHeight = ProneHeight;
-#else
-        NewAnim = WalkAnims[NewAnimDir];
-        AnimSpeed *= WalkingPct;
-#endif
 	}
 	else
 	{
-#if U2_RETAIL
 		GLog->Logf( TEXT("WARNING: invalid stance in AttemptStanceChange") );
+		return;
+	}
+	FLOAT HeightAdjust = NewHeight - CollisionHeight;
+	if( !ShouldFit( NewRadius, NewHeight, HeightAdjust ) )
+		return;
+	PrePivot.Z -= HeightAdjust;
+	SetCollisionSize( NewRadius, NewHeight );
+	GetLevel()->FarMoveActor( this, FVector(Location.X, Location.Y, Location.Z + HeightAdjust), bTest, 0, 0 );
+	if( !bTest )
+	{
+		bNetDirty = true;
+		eventNotifyStanceChange( NewStance, HeightAdjust );
+		Stance = NewStance;
+	}
+	unguard;
+}
 #else
+// (CE Engine.dll 0x10470ba0) A dead pawn holds the last frame of its death animation, or (while it can be revived)
+// loops the wounded animation that matches it.
+void APawn::UpdateMovementAnimation( FLOAT DeltaSeconds )
+{
+	guard(APawn::UpdateMovementAnimation);
+
+	//debugf( L"%s APawn::UpdateMovementAnimation  Health: %d  AnimAction: %s", GetFullName(), Health, *AnimAction );
+	
+    if ( Level->NetMode == NM_DedicatedServer )
+		return;
+
+    if( Health <= 0 )
+    {
+        if( bWaitForAnim || DeathAnim == NAME_None )
+            return;
+
+        Mesh->MeshGetInstance(this);
+
+        if( !bCanBeRevived || bTearOff )
+        {
+            FName Anim;
+            if( DeathAnim != NAME_None )
+                Anim = DeathAnim;
+            else
+                Anim = WaitingForReviveAnim;
+            if( Anim != NAME_None )
+            {
+                HMeshAnim AnimSeq = MeshInstance->GetAnimNamed( Anim );
+                FLOAT NumFrames = MeshInstance->AnimGetFrameCount( AnimSeq );
+                FLOAT AnimFrame = (NumFrames-1.0f)/NumFrames;
+                MeshInstance->AnimForcePose( Anim, AnimFrame, AnimFrame );
+            }
+        }
+        else
+        {
+            if( MeshInstance && !MeshInstance->IsAnimating(0) )
+            {
+                // play a looping wounded animation while player can be revived or mercy killed
+                if( DeathAnim == TEXT("DeathB") )
+                    WaitingForReviveAnim = TEXT("NotWellB");
+                else if( DeathAnim == TEXT("DeathF") )
+                    WaitingForReviveAnim = TEXT("NotWellF");
+                else if( DeathAnim == TEXT("DeathL") )
+                    WaitingForReviveAnim = TEXT("NotWellL");
+                else
+                    WaitingForReviveAnim = TEXT("NotWellR");
+                PlayAnim( 0, WaitingForReviveAnim, 1.0f, 0.1f, true );
+                return;
+            }
+            if( PlayerReplicationInfo )
+                return;
+        }
+        MeshInstance->StopAnimating();
+        return;
+    }
+
+    if (Level->TimeSeconds - LastRenderTime > 1.0)
+    {
+        FootRot = Rotation.Yaw;
+        FootTurning = false;
+        FootStill = false;
+        return;
+    }
+
+	Mesh->MeshGetInstance(this);
+    if (MeshInstance == NULL)
+        return;
+
+    BaseEyeHeight = ((APawn *)(GetClass()->GetDefaultActor()))->BaseEyeHeight;
+
+    if ( bIsIdle && Physics != OldPhysics )
+    {
+        bWaitForAnim = false;
+    }
+
+    if ( !bWaitForAnim )
+    {
+        if ( Physics == PHYS_Swimming )
+	    {
+            BaseEyeHeight *= 0.7f;
+            UpdateSwimming();
+	    }
+        else if ( Physics == PHYS_Falling || Physics == PHYS_Flying )
+        {
+            BaseEyeHeight *= 0.7f;
+            UpdateInAir();
+        }
+        else if ( Physics == PHYS_Walking )
+        {
+            UpdateOnGround();
+        }
+    }
+    else if ( OldPhysics == PHYS_Falling && Physics == PHYS_Walking )
+    {
+        // landed while an animation was waited for
+        bWaitForAnim = false;
+        UpdateOnGround();
+    }
+    
+    if ( Physics != PHYS_Walking )
+        bIsIdle = false;
+
+    OldPhysics = Physics;
+    OldVelocity = Velocity;
+
+    if (bDoTorsoTwist)
+        UpdateTwistLook( DeltaSeconds );
+
+    unguard;
+}
+
+void APawn::UpdateSwimming( void )
+{
+	if( Health > 0 )
+	{
+		if ( (Velocity.X*Velocity.X + Velocity.Y*Velocity.Y) < 2500.0f )
+			PlayAnim(0, IdleSwimAnim, 1.0f, 0.1f, true);
+		else
+			PlayAnim(0, SwimAnims[Get4WayDirection()], 1.0f, 0.1f, true);
+	}
+}
+
+void APawn::UpdateInAir( void )
+{
+	FName NewAnim;
+    bool bUp, bDodge;
+    float DodgeSpeedThresh;
+    int Dir;
+    float XYVelocitySquared;
+
+#if 1 //NEW (mdf) fix?    
+	if( Health <= 0 )
+		return;
+#endif
+
+	//HERES( "UpdateInAir" );
+    XYVelocitySquared = (Velocity.X*Velocity.X)+(Velocity.Y*Velocity.Y);
+
+    bDodge = false;
+    if ( OldPhysics == PHYS_Walking )
+    {
+        DodgeSpeedThresh = ((GroundSpeed*DodgeSpeedFactor) + GroundSpeed) * 0.5f;
+        if ( XYVelocitySquared > DodgeSpeedThresh*DodgeSpeedThresh )
+        {
+            bDodge = true;
+        }
+    }
+
+    bUp = (Velocity.Z >= 0.0f);
+
+    if (XYVelocitySquared >= 20000.0f)
+    {
+        Dir = Get4WayDirection();
+
+        if (bDodge)
+        {
+            NewAnim = DodgeAnims[Dir];
+            bWaitForAnim = true;
+        }
+        else if (bUp)
+        {
+            NewAnim = TakeoffAnims[Dir];
+        }
+        else
+        {
+			//HERES( "UpdateInAir -- select AirAnim" );
+            NewAnim = AirAnims[Dir];
+        }
+    }
+    else
+    {
+        if (bUp)
+        {
+            NewAnim = TakeoffStillAnim;
+        }
+        else
+        {
+            NewAnim = AirStillAnim;
+        }
+    }
+
+	//debugf( L"UpdateInAir selected %s", *NewAnim );
+	
+	if ( NewAnim != MeshInstance->GetActiveAnimSequence(0) )
+    {
+		//debugf( L"UpdateInAir playing %s", *NewAnim );
+    	PlayAnim(0, NewAnim, 1.0f, 0.1f, false);
+    }
+}
+
+// (CE Engine.dll 0x1046fd00)
+void APawn::UpdateOnGround( void )
+{
+	if( Health <= 0 )
+		return;
+
+    // just landed
+    if ( OldPhysics == PHYS_Falling || OldPhysics == PHYS_Flying )
+    {
+        PlayLand();
+    }
+    // standing still
+    else if ( Velocity.SizeSquared() < 2500.0f /*&& Acceleration.SizeSquared() < 0.01f*/ )
+    {
+        if (!bIsIdle || FootTurning || bIsCrouched != bWasCrouched)
+        {
+            IdleTime = Level->TimeSeconds;
+            PlayIdle();
+        }
+        bWasCrouched = bIsCrouched;
+        bIsIdle = true;
+    }
+    // running
+    else
+    {
+        if ( bIsIdle  )
+            bWaitForAnim = false;
+
+        PlayRunning();
+        bIsIdle = false;
+    }
+}
+
+void APawn::PlayIdle( void )
+{
+#if 1 //NEW (mdf) fix?    
+	if( Health <= 0 )
+		return;
+#endif
+
+    if (FootTurning)
+    {
+        if (TurnDir == 1)
+        {
+            if (bIsCrouched)
+    		    PlayAnim(0, CrouchTurnRightAnim, 1.0f, 0.1f, true);
+            else
+    		    PlayAnim(0, TurnRightAnim, 1.0f, 0.1f, true);
+        }
+        else
+        {
+            if (bIsCrouched)
+    		    PlayAnim(0, CrouchTurnLeftAnim, 1.0f, 0.1f, true);
+            else
+        	    PlayAnim(0, TurnLeftAnim, 1.0f, 0.1f, true);
+        }
+    }
+    else
+    {
+        if (bIsCrouched)
+        {
+            PlayAnim(0, IdleCrouchAnim, 1.0f, 0.1f, true);
+        }
+        else
+        {
+            if (Level->TimeSeconds - IdleTime < 5.0f && IdleWeaponAnim != NAME_None)
+            {
+                PlayAnim(0, IdleWeaponAnim, 1.0f, 0.25f, true);
+            }
+            else
+            {
+	            PlayAnim(0, IdleRestAnim, 1.0f, 0.25f, true);
+            }
+        }
+    }
+}
+
+void APawn::PlayRunning( void )
+{
+	FName NewAnim;
+    int NewAnimDir;
+    float AnimSpeed;
+
+    NewAnimDir = Get4WayDirection();
+
+    AnimSpeed = 1.1f * ((APawn *)(GetClass()->GetDefaultActor()))->GroundSpeed;
+    if (bIsCrouched)
+    {
+        NewAnim = CrouchAnims[NewAnimDir];
+        AnimSpeed *= WalkingPct;
+    }
+    else if (bIsWalking)
+    {
+        NewAnim = WalkAnims[NewAnimDir];
+        AnimSpeed *= WalkingPct;
+    }
+    else
+    {
         NewAnim = MovementAnims[NewAnimDir];
     }
 
@@ -3497,9 +3489,8 @@ void APawn::SetTwistLook( int twist, int look )
     FRotator r;
 
     if (!bDoTorsoTwist)
-#endif
-		return;
-#if !U2_RETAIL
+        return;
+
     r.Yaw = -twist;
     r.Pitch = 0;
     r.Roll = 0;
@@ -3511,25 +3502,11 @@ void APawn::SetTwistLook( int twist, int look )
     ((USkeletalMeshInstance*)MeshInstance)->SetBoneDirection(HeadBone, r, FVector(0.0f,0.0f,0.0f), 1.0f, 0);
     ((USkeletalMeshInstance*)MeshInstance)->SetBoneDirection(SpineBone1, r, FVector(0.0f,0.0f,0.0f), 1.0f, 0);
     ((USkeletalMeshInstance*)MeshInstance)->SetBoneDirection(SpineBone2, r, FVector(0.0f,0.0f,0.0f), 1.0f, 0);
-#endif
-	}
-#if U2_RETAIL
-	FLOAT HeightAdjust = NewHeight - CollisionHeight;
-	if( !ShouldFit( NewRadius, NewHeight, HeightAdjust ) )
-		return;
-	PrePivot.Z -= HeightAdjust;
-	SetCollisionSize( NewRadius, NewHeight );
-	GetLevel()->FarMoveActor( this, FVector(Location.X, Location.Y, Location.Z + HeightAdjust), bTest, 0, 0 );
-	if( !bTest )
-#else
+}
+
+// (CE Engine.dll 0x104683e0) A dead pawn's head looks straight.
 void APawn::UpdateTwistLook( float DeltaTime )
-#endif
-	{
-#if U2_RETAIL
-		bNetDirty = true;
-		eventNotifyStanceChange( NewStance, HeightAdjust );
-		Stance = NewStance;
-#else
+{
     int t, look;
 
     if (Level->TimeSeconds - LastRenderTime > 1.0)
@@ -3537,11 +3514,7 @@ void APawn::UpdateTwistLook( float DeltaTime )
         FootRot = Rotation.Yaw;
         FootTurning = false;
         FootStill = false;
-#endif
-	}
-#if U2_RETAIL
-	unguard;
-#else
+    }
     else
     {
         t = (Rotation.Yaw - FootRot) & 65535;
@@ -3555,9 +3528,7 @@ void APawn::UpdateTwistLook( float DeltaTime )
                 FootStill = true;
                 FootRot = Rotation.Yaw;
 				t = 0;
-#endif
-}
-#if !U2_RETAIL
+            }
         }
         else
         {
@@ -3612,6 +3583,12 @@ void APawn::UpdateTwistLook( float DeltaTime )
         else
         {
             t = 0;
+        }
+
+        if( Health <= 0 )
+        {
+            SetTwistLook(t, 0);
+            return;
         }
 
         look = ViewPitch * 256;     

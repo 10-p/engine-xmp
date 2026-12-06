@@ -578,6 +578,9 @@ void UGameEngine::SetProgress( const TCHAR* Str1, const TCHAR* Str2, FLOAT Secon
 // This always going to be the last exec handler in the chain. It
 // handles passing the command to all other global handlers.
 //
+#if !U2_RETAIL
+// (CE Engine.dll 0x10419ac0) DISCONNECT travels to "?disconnect".
+#endif
 UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 {
 	guard(UGameEngine::Exec);
@@ -635,7 +638,11 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 				GPendingLevel->NetDriver->ServerConnection->Channels[0]->Close();
 				GPendingLevel->NetDriver->ServerConnection->FlushNet();
 			}
+#if U2_RETAIL
 			SetClientTravel( Client->Viewports(0), TEXT("?failed"), 0, TRAVEL_Absolute );
+#else
+			SetClientTravel( Client->Viewports(0), TEXT("?disconnect"), 0, TRAVEL_Absolute );
+#endif
 		}
 		else
 		if( !Browse( FURL(&LastURL,TEXT("?failed"),TRAVEL_Absolute), NULL, Error ) && Error!=TEXT("") )
@@ -1030,6 +1037,9 @@ void UGameEngine::ServerUpdateMD5()
 #endif
 
 //
+#if !U2_RETAIL
+// (CE Engine.dll 0x1041a860) "?disconnect" and "?closed" go to the entry level like "?failed", and the console is told.
+#endif
 UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FString& Error )
 {
 	guard(UGameEngine::Browse);
@@ -1073,7 +1083,11 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 		unguard;
 		return 0;
 	}
+#if U2_RETAIL
 	else if( URL.HasOption(TEXT("failed")) || URL.HasOption(TEXT("entry")) )
+#else
+	else if( URL.HasOption(TEXT("failed")) || URL.HasOption(TEXT("disconnect")) || URL.HasOption(TEXT("closed")) || URL.HasOption(TEXT("entry")) )
+#endif
 	{
 		// Handle failure URL.
 		guard(FailedURL);
@@ -1088,11 +1102,22 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 		if( Audio )
 			Audio->SetViewport( Audio->GetViewport() );
 		//CollectGarbage( RF_Native ); // Causes texture corruption unless you flush.
+#if U2_RETAIL
 		if( URL.HasOption(TEXT("failed")) )
 		{
 			if( !GPendingLevel )
 				SetProgress( LocalizeError(TEXT("ConnectionFailed"),TEXT("Engine")), TEXT(""), 6.f );
 		}
+#else
+		// The console hears why the connection ended: failed, disconnect or closed.
+		if( !GPendingLevel )
+		{
+			SetProgress( LocalizeError(URL.HasOption(TEXT("failed")) ? TEXT("ConnectionFailed") : TEXT("ConnectionClosed"),TEXT("Engine")), TEXT(""), 6.f );
+			FString URLString( *URL.String() );
+			FString FailCode( URL.HasOption(TEXT("failed")) ? TEXT("failed") : URL.HasOption(TEXT("disconnect")) ? TEXT("disconnect") : TEXT("closed") );
+			CastChecked<UConsole>(Client->Viewports(0)->Console)->eventConnectFailure( FailCode, URLString );
+		}
+#endif
 		unguard;
 		return 1;
 	}
@@ -1303,6 +1328,9 @@ void UGameEngine::FixUpLevel( )
 //
 // Load a map.
 //
+#if !U2_RETAIL
+// (CE Engine.dll 0x1041c060) The loading screen names the next map; the timer manager restarts with the new level.
+#endif
 ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMap<FString,FString>* TravelInfo, FString& Error )
 {
 	guard(UGameEngine::LoadMap);
@@ -1418,10 +1446,9 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 	if( Client && Client->Viewports.Num() && GLevel && !URL.HasOption(TEXT("quiet")) )
 	{
 		GLevel->GetLevelInfo()->LevelAction = LEVACT_Loading;
+		GLevel->GetLevelInfo()->NextMapName = *URL.Map;
 		GLevel->GetLevelInfo()->Pauser = NULL;
 		PaintProgress();
-		if( Audio )
-			Audio->SetViewport( Audio->GetViewport() );
 		GLevel->GetLevelInfo()->LevelAction = LEVACT_None;
 	}
 	unguard;
@@ -1491,6 +1518,8 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 			}
 		}
 #endif
+		// The timers count from zero again for the new level.
+		FTimerManager::GetInstance()->Reset( 0.f );
 #endif
 		GLevel = NULL;
 	}
@@ -2188,6 +2217,9 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 //
 // Draw a global view.
 //
+#if !U2_RETAIL
+// (CE Engine.dll 0x104176f0)
+#endif
 void UGameEngine::Draw( UViewport* Viewport, UBOOL Blit, BYTE* HitData, INT* HitSize )
 {
 	guard(UGameEngine::Draw);
@@ -2444,7 +2476,12 @@ void UGameEngine::Draw( UViewport* Viewport, UBOOL Blit, BYTE* HitData, INT* Hit
 #endif
 		}
 #if !U2_RETAIL
+		// Actors destroyed while the scene is drawn are destroyed after it (ULevel::PostRender).
+		check(!(GUglyHackFlags & 64));
+		GUglyHackFlags |= 64;
 		SceneNode.Render(Viewport->RI);
+		GUglyHackFlags &= ~64;
+		Viewport->Actor->GetLevel()->PostRender();
 
 		if ( Viewport->Canvas->pCanvasUtil )
             Viewport->Canvas->pCanvasUtil->Flush();
@@ -2801,6 +2838,9 @@ int UGameEngine::PackageRevisionLevel()
 }
 #endif
 
+#if !U2_RETAIL
+// (CE Engine.dll 0x10421df0) A failed connection is reported to the console too.
+#endif
 void UGameEngine::Tick( FLOAT DeltaSeconds )
 {
 	guard(UGameEngine::Tick);
@@ -2986,6 +3026,10 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 			// Pending connect failed.
 			guard(PendingFailed);
 			SetProgress( LocalizeError(TEXT("ConnectionFailed"),TEXT("Engine")), *GPendingLevel->Error, 4.f );
+#if !U2_RETAIL
+			FString URLString( *GPendingLevel->URL.String() );
+			CastChecked<UConsole>(Client->Viewports(0)->Console)->eventConnectFailure( FString(TEXT("failed")), URLString );
+#endif
 			debugf( NAME_Log, LocalizeError(TEXT("Pending"),TEXT("Engine")), *GPendingLevel->URL.String(), *GPendingLevel->Error );
 			delete GPendingLevel;
 			GPendingLevel = NULL;
@@ -3000,6 +3044,10 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 			if( Error!=TEXT("") )
 			{
 				SetProgress( LocalizeError(TEXT("ConnectionFailed"),TEXT("Engine")), *Error, 4.f );
+#if !U2_RETAIL
+				FString URLString( *GPendingLevel->URL.String() );
+				CastChecked<UConsole>(Client->Viewports(0)->Console)->eventConnectFailure( FString(TEXT("failed")), URLString );
+#endif
 			}
 			else if( !GPendingLevel->LonePlayer )
 			{

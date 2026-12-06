@@ -3,7 +3,7 @@
 # and with the named DLLs replaced by ours, and the two results must be the same bytes. The job: UCC.exe exports a
 # map as text (every actor and every property of it).
 #   swap-test.sh [--map XMP-Garden] [--tag <name>] <Dll> [<Dll> ...]          e.g. swap-test.sh Core
-# The game folder is $U2_XMP_GAME (default: the source drop's 3239 game; the Community Edition's Game for 7710),
+# The game folder is $U2_XMP_GAME (default: the Community Edition's Game, build 7710; the source drop's is 3239),
 # our DLLs come from $U2_XMP_BUILD (default <repo>/build-msvcabi). Trees: <work>/run/xmp-prebuilt[-<tag>] and
 # <work>/run/xmp-swap[-<tag>] (a tag of one's own keeps runs of several workers apart). Exit 1 when a run does not
 # end cleanly or the exports differ.

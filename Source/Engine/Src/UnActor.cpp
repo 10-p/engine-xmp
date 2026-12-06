@@ -55,10 +55,14 @@ IMPLEMENT_CLASS(APlayerReplicationInfo);
 IMPLEMENT_CLASS(AInternetInfo);
 IMPLEMENT_CLASS(AGameReplicationInfo);
 IMPLEMENT_CLASS(ULevelSummary);
+#if U2_RETAIL
 IMPLEMENT_CLASS(AAmmo);
+#endif
 IMPLEMENT_CLASS(APickup);
 IMPLEMENT_CLASS(APowerups);
+#if U2_RETAIL
 IMPLEMENT_CLASS(AAmmunition);
+#endif
 IMPLEMENT_CLASS(AController);
 IMPLEMENT_CLASS(AAIController);
 IMPLEMENT_CLASS(APlayerController);
@@ -265,6 +269,9 @@ void AActor::execDOREP( FFrame& Stack, RESULT_DECL )
 }
 
 // Stock 0x103612f0.
+#if !U2_RETAIL
+// (CE Engine.dll 0x103dc2a0)
+#endif
 INT* AActor::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel )
 {
 	guard(AActor::GetOptimizedRepList);
@@ -458,6 +465,9 @@ INT* AActor::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, INT
 			DOREP(Actor,bBlockPlayers);
 			DOREP(Actor,CollisionRadius);
 			DOREP(Actor,CollisionHeight);
+#if !U2_RETAIL
+			DOREP(Actor,bIgnoreEncroachers);
+#endif
 		}
 #if !U2_RETAIL
 				if ( !bSkipActorPropertyReplication )
@@ -538,6 +548,9 @@ INT* AActor::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, INT
 }
 
 // Stock 0x10363410.
+#if !U2_RETAIL
+// (CE Engine.dll 0x103de4f0)
+#endif
 INT* APawn::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel )
 {
 	guard(APawn::GetOptimizedRepList);
@@ -589,6 +602,7 @@ INT* APawn::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, INT*
 #if !U2_RETAIL
 			DOREP(Pawn,Health);
 			DOREP(Pawn,bCanBeRevived);
+			DOREP(Pawn,TeamIndex);
 			if ( (bNetOwner || ((APawn*)Recent)->Controller) && (!Controller || Map->CanSerializeObject(Controller)) )
 			{
 #endif
@@ -620,6 +634,7 @@ INT* APawn::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, INT*
 			else
 			{
 				DOREP(Pawn,bSteadyFiring);
+				DOREP(Pawn,ViewPitch);
 #endif
 	}
 	DOREP(Pawn,HitDamageType);
@@ -694,6 +709,9 @@ INT* AController::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire
 }
 
 // Stock 0x10363fe0.
+#if !U2_RETAIL
+// (CE Engine.dll 0x103df920)
+#endif
 INT* APlayerController::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel )
 {
 	guard(APlayerController::GetOptimizedRepList);
@@ -713,6 +731,10 @@ INT* APlayerController::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* 
 			DOREP(PlayerController,ViewTarget);
 #endif
 			DOREP(PlayerController,GameReplicationInfo);
+#if !U2_RETAIL
+			DOREP(PlayerController,bPendingVote);
+			DOREP(PlayerController,CameraDist);
+#endif
 		}
 #if U2_RETAIL
 		if( (ViewTarget != Pawn) && ViewTarget->IsA(APawn::StaticClass()) )
@@ -837,6 +859,9 @@ INT* AReplicationInfo::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* R
 }
 
 // Stock 0x10364cf0.
+#if !U2_RETAIL
+// (CE Engine.dll 0x103e0ba0)
+#endif
 INT* APlayerReplicationInfo::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel )
 {
 	guard(APlayerReplicationInfo::GetOptimizedRepList);
@@ -857,6 +882,8 @@ INT* APlayerReplicationInfo::GetOptimizedRepList( BYTE* Recent, FPropertyRetirem
 #else
 			DOREP(PlayerReplicationInfo,bHasArtifact);
 			DOREP(PlayerReplicationInfo,HasArtifact);
+			DOREP(PlayerReplicationInfo,bArtifactOnRadar);
+			DOREP(PlayerReplicationInfo,RadarArtifactIconBase);
 
 			if ( !bNetOwner || bDemoRecording )
 			{
@@ -899,12 +926,9 @@ INT* APlayerReplicationInfo::GetOptimizedRepList( BYTE* Recent, FPropertyRetirem
 			DOREP(PlayerReplicationInfo,CharacterName);
 			DOREP(PlayerReplicationInfo,RespawnPoint);
 			DOREP(PlayerReplicationInfo,AmmoEquipedPct);
-			DOREPARRAY(PlayerReplicationInfo,ScoreStat);
-			DOREPARRAY(PlayerReplicationInfo,BonusStat);
-			DOREPARRAY(PlayerReplicationInfo,MVPScoreStat);
-			DOREPARRAY(PlayerReplicationInfo,MVPBonusStat);
-			DOREPARRAY(PlayerReplicationInfo,MVPScoreName);
-			DOREPARRAY(PlayerReplicationInfo,MVPBonusName);
+			DOREPARRAY(PlayerReplicationInfo,StatPlrScore);
+			DOREPARRAY(PlayerReplicationInfo,StatMVPScore);
+			DOREPARRAY(PlayerReplicationInfo,StatMVPName);
 #endif
 		if ( bNetInitial )
 		{
@@ -920,6 +944,9 @@ INT* APlayerReplicationInfo::GetOptimizedRepList( BYTE* Recent, FPropertyRetirem
 }
 
 // Stock 0x103655d0.
+#if !U2_RETAIL
+// (CE Engine.dll 0x103e1c60)
+#endif
 INT* AGameReplicationInfo::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel )
 {
 	guard(AGameReplicationInfo::GetOptimizedRepList);
@@ -945,6 +972,12 @@ INT* AGameReplicationInfo::GetOptimizedRepList( BYTE* Recent, FPropertyRetiremen
 #if !U2_RETAIL
 			DOREP(GameReplicationInfo,FlagPos);
 			DOREP(GameReplicationInfo,MatchID);
+			DOREP(GameReplicationInfo,PendingKick);
+			DOREP(GameReplicationInfo,PollOwner);
+			DOREP(GameReplicationInfo,VoteTimeRemaining);
+			DOREP(GameReplicationInfo,NumVotes);
+			DOREP(GameReplicationInfo,NumVotesRequired);
+			DOREP(GameReplicationInfo,bKickBan);
 			DOREPARRAY(GameReplicationInfo,CarriedObjectState);
 #endif
 		DOREPARRAY(GameReplicationInfo,Teams);
@@ -975,6 +1008,12 @@ INT* AGameReplicationInfo::GetOptimizedRepList( BYTE* Recent, FPropertyRetiremen
 #if !U2_RETAIL
 				DOREP(GameReplicationInfo,MaxLives);
 			}
+			DOREPARRAY(GameReplicationInfo,ReplicatedActorIDs);
+			DOREPARRAY(GameReplicationInfo,ReplicatedActorTeams);
+			DOREPARRAY(GameReplicationInfo,ReplicatedActorLocs);
+			DOREPARRAY(GameReplicationInfo,ReplicatedActorIcons);
+			DOREPARRAY(GameReplicationInfo,ReplicatedActorServerChanges);
+			DOREP(GameReplicationInfo,ReplicatedActorTotalServerChanges);
 			DOREP(GameReplicationInfo,bArtBG_Slot0_Red_Dropped);
 			DOREP(GameReplicationInfo,bArtBG_Slot0_Red_Stored);
 			DOREP(GameReplicationInfo,bArtBG_Slot0_Red_Carried);
@@ -1071,6 +1110,12 @@ INT* AGameReplicationInfo::GetOptimizedRepList( BYTE* Recent, FPropertyRetiremen
 			DOREP(GameReplicationInfo,bEnergySourceBlue13);
 			DOREP(GameReplicationInfo,bEnergySourceBlue14);
 			DOREP(GameReplicationInfo,bEnergySourceBlue15);
+			DOREPARRAY(GameReplicationInfo,ConsumerClassListCountsRed);
+			DOREPARRAY(GameReplicationInfo,ConsumerClassListCountsBlue);
+			DOREPARRAY(GameReplicationInfo,ConsumerClassListEnergyRed);
+			DOREPARRAY(GameReplicationInfo,ConsumerClassListEnergyBlue);
+			DOREP(GameReplicationInfo,EnergyConsumptionPerSecRed);
+			DOREP(GameReplicationInfo,EnergyConsumptionPerSecBlue);
 #endif
 		}
 	}
@@ -1173,6 +1218,9 @@ INT* AInventory::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire,
 }
 
 // Stock 0x10366930.
+#if !U2_RETAIL
+// (CE Engine.dll 0x103e6aa0)
+#endif
 INT* AWeapon::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel )
 {
 	guard(AWeapon::GetOptimizedRepList);
@@ -1186,10 +1234,12 @@ INT* AWeapon::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, IN
 		if ( bNetOwner && (Role == ROLE_Authority) && bNetDirty )
 #endif
 	{
+#if U2_RETAIL
 		DOREP(Weapon,AmmoType);
-#if !U2_RETAIL
+#else
 			DOREP(Weapon,AmmoIndex);
-			DOREPARRAY(Weapon,AmmoTypes);
+			DOREPARRAY(Weapon,AmmoAmount);
+			DOREPARRAY(Weapon,ClipRoundsRemaining);
 #endif
 		DOREP(Weapon,Affector);
 #if U2_RETAIL
@@ -1245,28 +1295,19 @@ INT* AWeaponAttachment::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* 
 	unguard;
 }
 
+#if U2_RETAIL
 // Stock 0x10366ce0.
 INT* AAmmunition::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel )
 {
 	guard(AAmmunition::GetOptimizedRepList);
-#if U2_RETAIL
 	Ptr = AInventory::GetOptimizedRepList(Recent,Retire,Ptr,Map,Channel);
 	if( (StaticClass()->ClassFlags & CLASS_NativeReplication) && bNetOwner && Role==ROLE_Authority && bNetDirty )
-#else
-	Ptr = Super::GetOptimizedRepList(Recent,Retire,Ptr,Map,Channel);
-	if( StaticClass()->ClassFlags & CLASS_NativeReplication )
-	{
-		if( bNetOwner && (Role==ROLE_Authority) && bNetDirty )
-#endif
 		DOREP(Ammunition,AmmoAmount);
-#if !U2_RETAIL
-			DOREP(Ammunition,ClipRoundsRemaining);
-	}
-#endif
 	return Ptr;
 	unguard;
 }
 
+#endif
 // Stock 0x10366df0.
 INT* APowerups::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel )
 {
@@ -1703,6 +1744,7 @@ void ALevelInfo::PostNetReceive()
 //
 // Always called immediately after properties are received from the remote.
 //
+// (CE Engine.dll 0x103eb8f0) A replicated skin that leaves every skin slot empty empties the skin array.
 void AActor::PostNetReceive()
 {
 	guard(AActor::PostNetReceive);
@@ -1855,6 +1897,12 @@ void AActor::PostNetReceive()
 		if( RepSkinIndex < Skins.Num() )
 			Skins(RepSkinIndex) = SavedRepSkin;
 
+		UBOOL bHasSkin = 0;
+		for( INT i=0; i<Skins.Num(); i++ )
+			if( Skins(i) )
+				bHasSkin = 1;
+		if( !bHasSkin )
+			Skins.Empty();
 
 		RepSkin = SavedRepSkin;
 	}
@@ -3300,6 +3348,8 @@ inline // Stock 0x1031a110: a pawn that can encroach on players passes through t
 // actors on the CanEncroachList are not blocking.
 UBOOL AActor::IsBlockedBy( const AActor* Other ) const
 #else
+// (CE Engine.dll 0x103e8530) The parts of one conglomerate, and a projectile and what its instigator rides, do not
+// block each other.
 inline UBOOL AActor::IsBlockedBy( const AActor* Other ) const
 #endif
 {
@@ -3314,7 +3364,12 @@ inline UBOOL AActor::IsBlockedBy( const AActor* Other ) const
 		return false;
 	else if(Other->IsEncroacher() && bIgnoreEncroachers)
 		return false;
-	else if( Other->IsBrush() || Other->IsEncroacher() ) 
+	else if( ((AActor*)this)->IsAProjectile() && Instigator && Instigator->ConglomerateID && Other->ConglomerateID
+		&& (Instigator->ConglomerateID == Other->ConglomerateID) )
+		return false;
+	else if( ConglomerateID && (Other->ConglomerateID == ConglomerateID) )
+		return false;
+	else if( Other->IsBrush() || Other->IsEncroacher() )
 #endif
 	{
 #if U2_RETAIL

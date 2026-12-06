@@ -18,6 +18,9 @@
 
 
 #ifndef NAMES_ONLY
+#ifndef RETAIL_LAYOUT
+#define RETAIL_LAYOUT(x) static_assert( x, "the retail layout: " #x )
+#endif
 
 
 class LEGEND_API ADynamicBlockingVolume : public ABlockingVolume
@@ -32,7 +35,7 @@ public:
 class LEGEND_API ABreakableItem : public ADecoration
 {
 public:
-    class UMesh* BrokenMesh GCC_PACK(4);
+    class UMesh* BrokenMesh;
     class UStaticMesh* BrokenStaticMesh;
     class USound* BreakSound;
     class AParticleGenerator* BreakParticleEffectsRefs[6];

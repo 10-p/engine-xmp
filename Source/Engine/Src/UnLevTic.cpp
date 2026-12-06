@@ -850,11 +850,13 @@ UBOOL AActor::IsNetRelevantFor( APlayerController* RealViewer, AActor* Viewer, F
 	unguard;
 }
 
+// (CE Engine.dll 0x10435d90) The owner and the instigator see the actor only with bAlwaysRelevantToOwner and
+// bAlwaysRelevantToInstigator.
 UBOOL AActor::RecurseIsNetRelevantFor( APlayerController* RealViewer, AActor* Viewer, FVector SrcLocation )
 {
 	guard(AActor::RecurseIsNetRelevantFor);
 
-	if( bAlwaysRelevant || IsOwnedBy(Viewer) || IsOwnedBy(RealViewer) || this==Viewer || Viewer==Instigator || RealViewer->bAllActorsRelevant )
+	if( bAlwaysRelevant || (bAlwaysRelevantToOwner && (IsOwnedBy(Viewer) || IsOwnedBy(RealViewer))) || this==Viewer || (bAlwaysRelevantToInstigator && Viewer==Instigator) || RealViewer->bAllActorsRelevant )
 #endif
 		return 1;
 	else if( AmbientSound 
@@ -971,13 +973,15 @@ UBOOL APawn::IsNetRelevantFor( APlayerController* RealViewer, AActor* Viewer, FV
 	unguardSlow;
 }
 
+// (CE Engine.dll 0x10436250) The owner and the instigator see the pawn only with bAlwaysRelevantToOwner and
+// bAlwaysRelevantToInstigator.
 UBOOL APawn::RecurseIsNetRelevantFor( APlayerController* RealViewer, AActor* Viewer, FVector SrcLocation )
 {
 	guardSlow(APawn::RecurseIsNetRelevantFor);
 
 	if ( (NetRelevancyTime == Level->TimeSeconds) && (RealViewer == LastRealViewer) && (Viewer == LastViewer) )
 		return bCachedRelevant;
-	if( bAlwaysRelevant || IsOwnedBy(Viewer) || IsOwnedBy(RealViewer) || this==Viewer || Viewer==Instigator || RealViewer->bAllActorsRelevant )
+	if( bAlwaysRelevant || (bAlwaysRelevantToOwner && (IsOwnedBy(Viewer) || IsOwnedBy(RealViewer))) || this==Viewer || (bAlwaysRelevantToInstigator && Viewer==Instigator) || RealViewer->bAllActorsRelevant )
 		return CacheNetRelevancy(true,RealViewer,Viewer);
 	if( AmbientSound 
 			&& ((Location-Viewer->Location).SizeSquared() < Square(GAudioMaxRadiusMultiplier*SoundRadius)) )

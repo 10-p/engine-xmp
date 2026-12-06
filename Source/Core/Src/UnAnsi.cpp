@@ -721,6 +721,42 @@ CORE_API INT appStrnicmp( const TCHAR* A, const TCHAR* B, INT Count )
 	return strnicmp( A, B, Count );
 #endif
 }
+#if !U2_RETAIL
+
+// (CE Core.dll 0x1012f910: the C runtime's _wcstoui64)
+CORE_API QWORD appStrtoq( const TCHAR* Start, TCHAR** End, INT Base )
+{
+#if UNICODE
+	return _wcstoui64( Start, End, Base );
+#else
+	return strtoull( Start, End, Base );
+#endif
+}
+
+// (CE Core.dll 0x1012f930) Num written in Base (digits 0-9 then a-z), in a static buffer.
+CORE_API TCHAR* appQtoa( QWORD Num, INT Base )
+{
+	static TCHAR Buffer[30];
+	appMemzero( Buffer, sizeof(Buffer) );
+#if UNICODE
+	return _ui64tow( Num, Buffer, Base );
+#else
+	// _ui64toa's digits, which the C library here does not have.
+	TCHAR Digits[64];
+	INT Count = 0;
+	do
+	{
+		INT Digit = (INT)(Num % Base);
+		Digits[Count++] = Digit<10 ? '0'+Digit : 'a'+Digit-10;
+		Num /= Base;
+	} while( Num );
+	for( INT i=0; i<Count; i++ )
+		Buffer[i] = Digits[Count-1-i];
+	Buffer[Count] = 0;
+	return Buffer;
+#endif
+}
+#endif
 
 /*-----------------------------------------------------------------------------
 	Sorting.

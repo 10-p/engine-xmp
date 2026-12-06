@@ -517,6 +517,9 @@ UComponent* ImportComponent( FString Name, UObject* Outer, FString* Overrides, U
 //------------------------------------------------------------------------------
 void UComponent::Import( SectionData Section )
 {
+#if !U2_RETAIL
+	// (CE UI.dll 0x10004552)
+#endif
 	guard(UComponent::Import);
 
 	PARSE_LIST_BEGIN(Exec)
@@ -565,6 +568,9 @@ void UComponent::Import( SectionData Section )
 		PARSE(LockAlphaPct)		if(NEXT_TOKEN_BOOL) Lock(LOCK_AlphaPct);
 		PARSE(LockAlignment)	if(NEXT_TOKEN_BOOL) Lock(LOCK_Alignment);
 		PARSE(LockSendEvent)	if(NEXT_TOKEN_BOOL) Lock(LOCK_SendEvent);
+#if !U2_RETAIL
+		PARSE(LockEnabled)		if(NEXT_TOKEN_BOOL) Lock(LOCK_Enabled);
+#endif
 		//not implemented yet.
 		PARSE(LockX)			if(NEXT_TOKEN_BOOL) Lock(LOCK_X);
 		PARSE(LockY)			if(NEXT_TOKEN_BOOL) Lock(LOCK_Y);
@@ -586,6 +592,14 @@ void UComponent::Import( SectionData Section )
 		AddAccessor(NEXT_TOKEN_ACTIONEVENT(OnEnabled));
 
 	PARSE_LIST_END
+#if !U2_RETAIL
+
+	PARSE_LIST_BEGIN(OnDisabled)
+
+		AddAccessor(NEXT_TOKEN_ACTIONEVENT(OnDisabled));
+
+	PARSE_LIST_END
+#endif
 
 	// Mouse support.
 	PARSE_LIST_BEGIN(MouseEnter)
@@ -617,6 +631,15 @@ void UComponent::Import( SectionData Section )
 		SetMouseClickEvent( GetGMouse(), NEXT_TOKEN_ACTIONEVENT(MouseClick) );
 
 	PARSE_LIST_END
+#if !U2_RETAIL
+
+	// A double click sends the event of a click that follows another one within a quarter second.
+	PARSE_LIST_BEGIN(MouseDblClick)
+
+		SetMouseClickEvent( GetGMouse(), new DblClickEvent( NEXT_TOKEN_ACTIONEVENT(None) ) );
+
+	PARSE_LIST_END
+#endif
 
 	unguard;
 }
@@ -966,6 +989,9 @@ void UAnimatedImageComponent::Import( SectionData Section )
 //------------------------------------------------------------------------------
 void UTextComponentBase::Import( SectionData Section )
 {
+#if !U2_RETAIL
+	// (CE UI.dll 0x10004197)
+#endif
 	guard(UTextComponentBase::Import);
 
 	Super::Import( Section );
@@ -974,6 +1000,9 @@ void UTextComponentBase::Import( SectionData Section )
 
 		PARSE(Font)			SetFont( NEXT_TOKEN_OBJ(UFont) );
 		PARSE(LocalizedFont)SetFont( NEXT_TOKEN_OBJ_LOCALIZED(UFont) );
+#if !U2_RETAIL
+		PARSE(FontAccess)	AddAccessor( NEXT_TOKEN_ACTIONEVENT(Font) );
+#endif
 
 	END_PARSE
 
@@ -983,6 +1012,9 @@ void UTextComponentBase::Import( SectionData Section )
 //------------------------------------------------------------------------------
 void ULabel::Import( SectionData Section )
 {
+#if !U2_RETAIL
+	// (CE UI.dll 0x10002608)
+#endif
 	guard(ULabel::Import);
 
 	Super::Import( Section );
@@ -995,6 +1027,15 @@ void ULabel::Import( SectionData Section )
 		PARSE(Access)		AddAccessor( NEXT_TOKEN_ACTIONEVENT(Label) );
 		PARSE(Accessor)		AddAccessor( NEXT_TOKEN_ACTIONEVENT(Label) );
 		PARSE(FloatAccess)	AddAccessor( NEXT_TOKEN_ACTIONEVENT(LabelFloatAccess) );
+#if !U2_RETAIL
+
+		// A label whose size and text both come from accessors keeps its size.
+		if( (AccessFlags & (ACCESSOR_Size|ACCESSOR_Width|ACCESSOR_Height)) && (AccessFlags & (ACCESSOR_Label|ACCESSOR_LabelFloatAccess)) )
+			bAutoSize = false;
+
+		PARSE(AutoSize)		bAutoSize = NEXT_TOKEN_BOOL;
+		PARSE(ColorCodes)	bColorCodes = NEXT_TOKEN_BOOL;
+#endif
 
 	END_PARSE
 
@@ -1257,6 +1298,7 @@ void UFrame::Import( SectionData Section )
 }
 
 //------------------------------------------------------------------------------
+#if U2_RETAIL
 void UScrollFrame::Import( SectionData Section )
 {
 	guard(UScrollFrame::Import);
@@ -1281,10 +1323,78 @@ void UScrollFrame::Import( SectionData Section )
 
 	unguard;
 }
+#else
+// (CE UI.dll 0x100060be) The controls' placement is read before Init builds them; NoControls hides the scroll bars
+// and disables the handles, ScrollBarsOnly disables the handles.
+void UScrollFrame::Import( SectionData Section )
+{
+	guard(UScrollFrame::Import);
+
+	BEGIN_PARSE
+
+		PARSE(PushOutControls)	bPushOutControls = NEXT_TOKEN_BOOL;
+		PARSE(PullInControls)	bPushOutControls = !(NEXT_TOKEN_BOOL);
+
+	END_PARSE
+
+	Init();
+	SetMouse( GetGMouse() );
+	SetConsole( GetGConsole() );
+
+	PARSE_LIST_BEGIN(Item)
+
+		AddItem( ImportComponent( NEXT_TOKEN, PARENT, Overrides ) );
+
+	PARSE_LIST_END
+
+	BEGIN_PARSE
+
+		PARSE(FrameLocation)	{ DECLARE_NEXT_TOKEN_FLOAT(X);		DECLARE_NEXT_TOKEN_FLOAT(Y);		SetFrameLocation(FPoint(X,Y));			}
+		PARSE(FrameSize)		{ DECLARE_NEXT_TOKEN_FLOAT(Width);	DECLARE_NEXT_TOKEN_FLOAT(Height);	SetFrameSize(FDimension(Width,Height));	}
+		PARSE(MinSize)			{ DECLARE_NEXT_TOKEN_FLOAT(Width);	DECLARE_NEXT_TOKEN_FLOAT(Height);	MinSize = FDimension(Width,Height);		}
+		PARSE(MoveHandleImage)	MoveHandle->Image = NEXT_TOKEN_IMAGE;
+		PARSE(SizeHandleImage)	SizeHandle->Image = NEXT_TOKEN_IMAGE;
+		PARSE(ControlStyle)
+		{
+			DECLARE_NEXT_TOKEN_ENUM(ERenderStyle,Style);
+			SBVertical->SetStyle(Style);
+			SBHorizontal->SetStyle(Style);
+			SizeHandle->SetStyle(Style);
+			MoveHandle->SetStyle(Style);
+		}
+		PARSE(NoControls)
+		{
+			if( NEXT_TOKEN_BOOL )
+			{
+				SBVertical->SetVisibility(false);	SBVertical->Lock(LOCK_Visibility);
+				SBHorizontal->SetVisibility(false);	SBHorizontal->Lock(LOCK_Visibility);
+				SizeHandle->SetEnabled(false);		SizeHandle->Lock(LOCK_Enabled);
+				MoveHandle->SetEnabled(false);		MoveHandle->Lock(LOCK_Enabled);
+			}
+		}
+		PARSE(ScrollBarsOnly)
+		{
+			if( NEXT_TOKEN_BOOL )
+			{
+				SizeHandle->SetEnabled(false);		SizeHandle->Lock(LOCK_Enabled);
+				MoveHandle->SetEnabled(false);		MoveHandle->Lock(LOCK_Enabled);
+			}
+		}
+
+	END_PARSE
+
+	Super::Import( Section );
+
+	unguard;
+}
+#endif
 
 //------------------------------------------------------------------------------
 void USelector::Import( SectionData Section )
 {
+#if !U2_RETAIL
+	// (CE UI.dll 0x1000625d)
+#endif
 	guard(USelector::Import);
 
 	SetMouse( GetGMouse() );
@@ -1338,6 +1448,9 @@ void USelector::Import( SectionData Section )
 	BEGIN_PARSE
 
 		PARSE(Current)		SelectItem( NEXT_TOKEN_LOCALIZED );
+#if !U2_RETAIL
+		PARSE(RefreshOnEnabled)	bRefreshOnEnabled = NEXT_TOKEN_BOOL;
+#endif
 
 	END_PARSE
 
@@ -1377,6 +1490,9 @@ void USlider::Import( SectionData Section )
 //------------------------------------------------------------------------------
 void UScrollBar::Import( SectionData Section )
 {
+#if !U2_RETAIL
+	// (CE UI.dll 0x1000101e) EnableScrollWheel listens to the keys (the mouse wheel).
+#endif
 	guard(UScrollBar::Import);
 
 	Super::Import( Section );
@@ -1404,6 +1520,10 @@ void UScrollBar::Import( SectionData Section )
 		PARSE(DownButtonDown)	DownButtonDown	= NEXT_TOKEN_IMAGE;
 		PARSE(BackgroundImage)	BackgroundImage	= NEXT_TOKEN_IMAGE;
 		PARSE(SliderImage)		SliderImage		= NEXT_TOKEN_IMAGE;
+#if !U2_RETAIL
+
+		PARSE(EnableScrollWheel)	if( NEXT_TOKEN_BOOL ) SetConsole( GetGConsole() );
+#endif
 
 	END_PARSE
 
@@ -1513,6 +1633,9 @@ void UTimedTextArea::Import( SectionData Section )
 //------------------------------------------------------------------------------
 void UTextField::Import( SectionData Section )
 {
+#if !U2_RETAIL
+	// (CE UI.dll 0x1000291e)
+#endif
 	guard(UTextField::Import);
 
 	Super::Import( Section );
@@ -1529,11 +1652,20 @@ void UTextField::Import( SectionData Section )
 		PARSE(Postfix)			Postfix = NEXT_TOKEN_LOCALIZED;
 		PARSE(Persistent)		bPersistent = NEXT_TOKEN_BOOL;
 		PARSE(AutoSelect)		bAutoSelect = NEXT_TOKEN_BOOL;
+#if !U2_RETAIL
+		PARSE(AutoSet)			bAutoSet = NEXT_TOKEN_BOOL;
+#endif
 		PARSE(DeselectOnEnter)	bDeselectOnEnter = NEXT_TOKEN_BOOL;
 		PARSE(GreedyFocus)		bGreedyFocus = NEXT_TOKEN_BOOL;
+#if !U2_RETAIL
+		PARSE(EditCurrent)		bEditCurrent = NEXT_TOKEN_BOOL;
+#endif
 		PARSE(TextColor)		TextColor = NEXT_TOKEN_COLOR;
 		PARSE(InitialText)		LastStr = NEXT_TOKEN_LOCALIZED;
 		PARSE(Cursor)			SetCursor( ImportComponent( NEXT_TOKEN, PARENT, Overrides ) );
+#if !U2_RETAIL
+		PARSE(Group)			Group = DynamicCast<UContainer>(GetEventScopeTable().FindRef(NEXT_TOKEN));
+#endif
 		PARSE(EnterEvent)		AddAccessor( NEXT_TOKEN_ACTIONEVENT(TextFieldEnterEvent) );
 		PARSE(EscapeEvent)		AddAccessor( NEXT_TOKEN_ACTIONEVENT(TextFieldEscapeEvent) );
 
@@ -1813,3 +1945,350 @@ void UCredits::Import( SectionData Section )
 
 	unguard;
 }
+#if !U2_RETAIL
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10007fae)
+void UComponentHandle::Import( SectionData Section )
+{
+	guard(UComponentHandle::Import);
+
+	Init();
+
+	BEGIN_PARSE
+
+		PARSE(Target)	Target = GetEventScopeTable().FindRef( NEXT_TOKEN );
+
+	END_PARSE
+
+	Super::Import( Section );
+
+	SetMouse( GetGMouse() );
+
+	PARSE_LIST_BEGIN(OnUpdate)
+
+		AddAccessor( NEXT_TOKEN_ACTIONEVENT(OnUpdateComponent) );
+
+	PARSE_LIST_END
+
+	unguard;
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x1000924b)
+void UResizeHandle::Import( SectionData Section )
+{
+	guard(UResizeHandle::Import);
+
+	Super::Import( Section );
+
+	BEGIN_PARSE
+
+		PARSE(MinSize)	MinSize = NEXT_TOKEN_FLOAT;
+
+	END_PARSE
+
+	unguard;
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10004bd8)
+void USplitter::Import( SectionData Section )
+{
+	guard(USplitter::Import);
+
+	Super::Import( Section );
+
+	BEGIN_PARSE
+
+		PARSE(MinSize)	MinSize = NEXT_TOKEN_FLOAT;
+
+	END_PARSE
+
+	unguard;
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10007ab3) The two components are Left and Right of an upright splitter, Top and Bottom of
+// a lying one.
+void UDividedContainer::Import( SectionData Section )
+{
+	guard(UDividedContainer::Import);
+
+	BEGIN_PARSE
+
+		PARSE(Horizontal)		bVertical = !(NEXT_TOKEN_BOOL);
+		PARSE(Vertical)			bVertical = NEXT_TOKEN_BOOL;
+		PARSE(SplitterSize)		SplitterSize = NEXT_TOKEN_FLOAT;
+		PARSE(SplitterWidth)	SplitterSize = NEXT_TOKEN_FLOAT;
+		PARSE(SplitterHeight)	SplitterSize = NEXT_TOKEN_FLOAT;
+
+	END_PARSE
+
+	UComponent* A=NULL;
+	BEGIN_PARSE
+
+		PARSE(Left)		A = ImportComponent( NEXT_TOKEN, PARENT, Overrides );
+		PARSE(Top)		A = ImportComponent( NEXT_TOKEN, PARENT, Overrides );
+
+	END_PARSE
+	if( !A )
+		appErrorf( TEXT("DividedContainer: Missing %s component!"), bVertical ? TEXT("Left") : TEXT("Top") );
+
+	UComponent* B=NULL;
+	BEGIN_PARSE
+
+		PARSE(Right)	B = ImportComponent( NEXT_TOKEN, PARENT, Overrides );
+		PARSE(Bottom)	B = ImportComponent( NEXT_TOKEN, PARENT, Overrides );
+
+	END_PARSE
+	if( !B )
+		appErrorf( TEXT("DividedContainer: Missing %s component!"), bVertical ? TEXT("Right") : TEXT("Bottom") );
+
+	SetComponents( A, B );
+
+	BEGIN_PARSE
+
+		PARSE(SplitterImage)	Splitter->Image = NEXT_TOKEN_IMAGE;
+
+	END_PARSE
+
+	Super::Import( Section );
+
+	unguard;
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x100087fb)
+void UListContainer::Import( SectionData Section )
+{
+	guard(UListContainer::Import);
+
+	BEGIN_PARSE
+
+		PARSE(FixedSpacing)		FixedSpacing = NEXT_TOKEN_FLOAT;
+		PARSE(Range)			{ DECLARE_NEXT_TOKEN_INT(Start); DECLARE_NEXT_TOKEN_INT(End); SetRange(Start,End); }
+		PARSE(ListItemSelect)	{ SetMouse( GetGMouse() ); AddAccessor( NEXT_TOKEN_ACTIONEVENT(ListItemSelect) ); }
+
+	END_PARSE
+
+	Super::Import( Section );
+
+	unguard;
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x100049d0)
+void UImageComponentHS::Import( SectionData Section )
+{
+	guard(UImageComponentHS::Import);
+
+	Super::Import( Section );
+
+	BEGIN_PARSE
+
+		PARSE(LeftAmt)	LeftAmt = NEXT_TOKEN_FLOAT;
+		PARSE(RightAmt)	RightAmt = NEXT_TOKEN_FLOAT;
+
+	END_PARSE
+
+	unguard;
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x100080c6)
+void UImageComponentVS::Import( SectionData Section )
+{
+	guard(UImageComponentVS::Import);
+
+	Super::Import( Section );
+
+	BEGIN_PARSE
+
+		PARSE(TopAmt)		TopAmt = NEXT_TOKEN_FLOAT;
+		PARSE(BottomAmt)	BottomAmt = NEXT_TOKEN_FLOAT;
+
+	END_PARSE
+
+	unguard;
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10009813)
+void UImageComponentNC::Import( SectionData Section )
+{
+	guard(UImageComponentNC::Import);
+
+	BEGIN_PARSE
+
+		PARSE(Clip)	bClip = NEXT_TOKEN_BOOL;
+
+	END_PARSE
+
+	Super::Import( Section );
+
+	unguard;
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10001e9c)
+void URadarMgr::Import( SectionData Section )
+{
+	guard(URadarMgr::Import);
+
+	BEGIN_PARSE
+
+		PARSE(Radius)	Radius = NEXT_TOKEN_FLOAT;
+
+	END_PARSE
+
+	Super::Import( Section );
+
+	unguard;
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x100036fc) A Header line: its text, then optionally its header, item and divider templates (the
+// list's own when empty), its width (0: the text's), its least width and its number format.
+void UMultiColumnList::Import( SectionData Section )
+{
+	guard(UMultiColumnList::Import);
+
+	BEGIN_PARSE
+
+		PARSE(HeaderBuffer)		HeaderBuffer = NEXT_TOKEN_FLOAT;
+		PARSE(HeaderSpacing)	HeaderSpacing = NEXT_TOKEN_FLOAT;
+		PARSE(HeaderHeight)		{ HeaderHeight = NEXT_TOKEN_FLOAT; ItemHeight = HeaderHeight; }
+		PARSE(ItemHeight)		ItemHeight = NEXT_TOKEN_FLOAT;
+		PARSE(Selection)		Selection = NEXT_TOKEN_INT;
+		PARSE(ItemData)			AddAccessor( NEXT_TOKEN_ACTIONEVENT(MultiColumnListItemData) );
+		PARSE(NumItems)			AddAccessor( NEXT_TOKEN_ACTIONEVENT(MultiColumnListNumItems) );
+		PARSE(SetSelf)			{ UMultiColumnList* Self=this; NEXT_TOKEN_ACTIONEVENT(None)->OnEvent(&Self); }
+
+	END_PARSE
+
+	Super::Import( Section );
+	SetConsole( GetGConsole() );
+
+	BEGIN_PARSE
+
+		PARSE(SaveConfig)		bSaveConfig = NEXT_TOKEN_BOOL;
+
+	END_PARSE
+
+	if( bSaveConfig )
+	{
+		FDimension D = GetSize();
+		GConfig->GetFloat( *GetName(), TEXT("Width"), D.Width, TEXT("UI.ini") );
+		GConfig->GetFloat( *GetName(), TEXT("Height"), D.Height, TEXT("UI.ini") );
+		SetSize( D );
+	}
+
+	BEGIN_PARSE
+
+		PARSE(Highlight)		SetHighlight( ImportComponent( NEXT_TOKEN, PARENT, Overrides ) );
+
+	END_PARSE
+
+	FString DefHeaderTemplate(TEXT(""));
+	FString DefItemTemplate(TEXT(""));
+	FString DefDividerTemplate(TEXT(""));
+	BEGIN_PARSE
+
+		PARSE(HeaderTemplate)	DefHeaderTemplate = NEXT_TOKEN;
+		PARSE(ItemTemplate)		DefItemTemplate = NEXT_TOKEN;
+		PARSE(DividerTemplate)	DefDividerTemplate = NEXT_TOKEN;
+
+	END_PARSE
+
+	PARSE_LIST_BEGIN(Header)
+
+		DECLARE_NEXT_TOKEN_LOCALIZED(Text);
+		DECLARE_NEXT_TOKEN_OPTX(HeaderTemplate,TEXT(""));
+		DECLARE_NEXT_TOKEN_OPTX(ItemTemplate,TEXT(""));
+		DECLARE_NEXT_TOKEN_OPTX(DividerTemplate,TEXT(""));
+		DECLARE_NEXT_TOKEN_FLOAT_OPTX(Width,0.f);
+		DECLARE_NEXT_TOKEN_FLOAT_OPTX(MinWidth,16.f);
+		DECLARE_NEXT_TOKEN_LOCALIZED_OPTX(Format,TEXT(""));
+		AddHeader
+		(
+			Text,
+			HeaderTemplate!=TEXT("") ? HeaderTemplate : DefHeaderTemplate,
+			ItemTemplate!=TEXT("") ? ItemTemplate : DefItemTemplate,
+			DividerTemplate!=TEXT("") ? DividerTemplate : DefDividerTemplate,
+			Width,
+			MinWidth,
+			Format
+		);
+
+	PARSE_LIST_END
+
+	// The sort order: UI.ini's with bSaveConfig, else the section's.
+	SectionData SortSection = bSaveConfig ? GConfig->GetSectionPrivate( *GetName(), 0, 1, TEXT("UI.ini") ) : NULL;
+	if( !SortSection )
+		SortSection = Section;
+	{
+		TArray<FColumnInfo> OldColumns = Columns;
+		UBOOL bFirst = true;
+		SectionData Section = SortSection;
+
+		PARSE_LIST_BEGIN(SortOrder)
+
+			if( bFirst )
+			{
+				bFirst = false;
+				Columns.Empty();
+			}
+			DECLARE_NEXT_TOKEN_INT(Column);
+			DECLARE_NEXT_TOKEN_INT_OPTX(Order,0);
+			if( Column<0 || Column>=OldColumns.Num() )
+				debugf( NAME_Warning, TEXT("(%s)UMultiColumnList::Import: SortOrder: Index out of bounds, ignored. [%d]"), *GetFullName(), Column );
+			else
+			{
+				FColumnInfo* Info = new(Columns) FColumnInfo;
+				Info->Header = Column;
+				Info->Offset = OldColumns(Column).Offset;
+				Info->SortOrder = Order;
+				Info->bNumeric = OldColumns(Column).bNumeric;
+			}
+
+		PARSE_LIST_END
+	}
+
+	PARSE_LIST_BEGIN(SortEvent)
+
+		DECLARE_NEXT_TOKEN(EventName);
+		FString ObjStr = TEXT("Root");
+		FString EventStr = EventName;
+		EventName.Split( TEXT("."), &ObjStr, &EventStr );
+		UComponent* C = GetEventScopeTable().FindRef(ObjStr);
+		uiEvent Event = GetEvent(EventStr);
+		if( !C )
+			debugf( NAME_Warning, TEXT("(%s)UMultiColumnList::Import SortEvent - Scope not found: %s"), *GetFullName(), *ObjStr );
+		else
+			C->RegisterEvent( Event, this );
+
+	PARSE_LIST_END
+
+	PARSE_LIST_BEGIN(Key)
+
+		DECLARE_NEXT_TOKEN_ENUM(EInputKey,Key);
+		AddKeyEvent( Key, NEXT_TOKEN_ACTIONEVENT(None) );
+
+	PARSE_LIST_END
+
+	PARSE_LIST_BEGIN(DblClick)
+
+		AddAccessor( NEXT_TOKEN_ACTIONEVENT(MultiColumnListDblClick) );
+
+	PARSE_LIST_END
+
+	PARSE_LIST_BEGIN(SelectAccess)
+
+		AddAccessor( NEXT_TOKEN_ACTIONEVENT(MultiColumnListSelect) );
+
+	PARSE_LIST_END
+
+	unguard;
+}
+#endif

@@ -222,17 +222,26 @@ UBOOL UALAudioSubsystem::Init()
 
 #if DYNAMIC_BIND
 	guard(DynamicBinding);
-	// Find DLL's.
+	// Find DLL's. (Where every package is a DLL, Core's appGetDllHandle loads OpenAL as the stock DLL does; a static
+	// link asks for the system's library by its own name.)
 	DLLHandle = NULL;
 	if( !UseDefaultDriver )
 	{
+#if __STATIC_LINK
 		DLLHandle = appGetSystemDllHandle( AL_DLL );
+#else
+		DLLHandle = appGetDllHandle( AL_DLL );
+#endif
 		if( !DLLHandle )
 			debugf( NAME_Init, TEXT("Couldn't locate %s - trying default next."), AL_DLL );
 	}
 	if( !DLLHandle )
 	{
+#if __STATIC_LINK
 		DLLHandle = appGetSystemDllHandle( AL_DEFAULT_DLL );
+#else
+		DLLHandle = appGetDllHandle( AL_DEFAULT_DLL );
+#endif
 		if( !DLLHandle )
 		{
 			debugf( NAME_Init, TEXT("Couldn't locate %s - giving up."), AL_DEFAULT_DLL );
@@ -433,6 +442,7 @@ UViewport* UALAudioSubsystem::GetViewport()
 //
 // UALAudioSubsystem::RegisterSound
 //
+// (CE ALAudio.dll 0x10007050) A stream's first BUFFERS_PER_STREAM chunks are queued at once, with no length check.
 void UALAudioSubsystem::RegisterSound(USound* Sound)
 {
 	guard(UALAudioSubsystem::RegisterSound);
@@ -458,9 +468,6 @@ void UALAudioSubsystem::RegisterSound(USound* Sound)
 				return;
 			}
 
-			if ( ov_pcm_total(OggFile, -1) < STREAM_CHUNKSIZE * BUFFERS_PER_STREAM )
-				debugf( NAME_Error, TEXT("Sound is too short for streaming: %s"), *Sound->Filename );
-			
 			vorbis_info *VorbisInfo = ov_info(OggFile, -1);
 
 			Sound->Duration		= ov_time_total(OggFile, -1);
@@ -565,6 +572,7 @@ void UALAudioSubsystem::RegisterSound(USound* Sound)
 //
 // UALAudioSubsystem::UnregisterSound
 //
+// (CE ALAudio.dll 0x10007580)
 void UALAudioSubsystem::UnregisterSound(USound* Sound)
 {
 	guard(UALAudioSubsystem::UnregisterSound);
@@ -576,7 +584,7 @@ void UALAudioSubsystem::UnregisterSound(USound* Sound)
 	alError(TEXT(""),false);
 	if( Sound->Handle )
 	{
-		debugf( NAME_DevSound, TEXT("Unregister sound: %s"), Sound->GetPathName() );
+		debugf( NAME_DevSound, TEXT("Unregister sound: %s handle: %d"), Sound->GetPathName(), Sound->Handle );
 		INT i = Sound->Handle - 1;
 		if ( Sound->Flags & SF_Streaming )
 		{
@@ -851,6 +859,33 @@ UBOOL UALAudioSubsystem::StopSound( AActor* Actor, USound* Sound )
 }
 	
 
+// (CE ALAudio.dll 0x10006260) Pauses the playing sounds, the music too when bPauseMusic.
+void UALAudioSubsystem::PauseAudio( UBOOL bPauseMusic )
+{
+	for( INT i=0; i<Sources.Num(); i++ )
+	{
+		if( Sources(i).Id && (bPauseMusic || !(Sources(i).Flags & SF_Music)) )
+		{
+			Sources(i).Paused = 1;
+			alSourcePause( Sources(i).Source );
+		}
+	}
+}
+
+// (CE ALAudio.dll 0x100062e0) Plays on what PauseAudio paused.
+void UALAudioSubsystem::UnPauseAudio()
+{
+	for( INT i=0; i<Sources.Num(); i++ )
+	{
+		if( Sources(i).Id )
+		{
+			Sources(i).Paused = 0;
+			if( Sources(i).Started )
+				alSourcePlay( Sources(i).Source );
+		}
+	}
+}
+
 void UALAudioSubsystem::NoteDestroy(AActor* Actor)
 {
 	guard(UALAudioSubsystem::NoteDestroy);
@@ -873,11 +908,15 @@ void UALAudioSubsystem::NoteDestroy(AActor* Actor)
 }
 
 
+// (CE ALAudio.dll 0x100079b0) Music needs a free stream.
 INT UALAudioSubsystem::PlayMusic( FString Song, FLOAT FadeInTime )
 {
 	guard(UALAudioSubsystem::PlayMusic);
 
 	if (bMusicLocked)
+		return 0;
+
+	if( !NumStreamsAvailable() )
 		return 0;
 	
 	// Start music.
@@ -915,10 +954,14 @@ INT UALAudioSubsystem::PlayMusic( FString Song, FLOAT FadeInTime )
 }
 
 
+// (CE ALAudio.dll 0x10005e90) Locked music stops only when the game exits.
 UBOOL UALAudioSubsystem::StopMusic( INT SongHandle, FLOAT FadeOutTime )
 {
 	guard(UALAudioSubsystem::StopMusic);
 	
+	if( bMusicLocked && !GIsRequestingExit )
+		return 0;
+
 	// Stop music.
 	SongHandle--;
 	if( (SongHandle < Sources.Num()) && (SongHandle >= 0) && Sources(SongHandle).Sound )
@@ -939,6 +982,7 @@ UBOOL UALAudioSubsystem::StopMusic( INT SongHandle, FLOAT FadeOutTime )
 }
 
 
+// (CE ALAudio.dll 0x10006000) No song waits for the volume either.
 INT UALAudioSubsystem::StopAllMusic( FLOAT FadeOutTime )
 {
 	guard(UALAudioSubsystem::StopAllMusic);
@@ -947,6 +991,7 @@ INT UALAudioSubsystem::StopAllMusic( FLOAT FadeOutTime )
 	for (INT i=0; i<Sources.Num(); i++)
 		if ( Sources(i).Flags & SF_Music )
 				StopMusic(i+1, FadeOutTime);
+	PendingSong = TEXT("");
 	return 0;
 	unguard;
 }
@@ -1376,33 +1421,19 @@ void UALAudioSubsystem::Update( FSceneNode* SceneNode )
 }
 
 
+// (CE ALAudio.dll 0x10007d90) PAUSESOUNDS and UNPAUSESOUNDS through PauseAudio and UnPauseAudio.
 UBOOL UALAudioSubsystem::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 {
 	guard(UALAudioSubsystem::Exec);
 	const TCHAR*	Str = Cmd;
 	if(ParseCommand(&Str,TEXT("PAUSESOUNDS")))
 	{
-		for(INT i=0; i<Sources.Num(); i++)
-		{
-			if(Sources(i).Id)
-			{
-				Sources(i).Paused = 1;
-				alSourcePause( Sources(i).Source );
-			}
-		}
+		PauseAudio( 1 );
 		return 1;
 	}
 	else if(ParseCommand(&Str,TEXT("UNPAUSESOUNDS")))
 	{
-		for(INT i=0; i<Sources.Num(); i++)
-		{
-			if(Sources(i).Id)
-			{
-				Sources(i).Paused = 0;
-				if (Sources(i).Started)
-					alSourcePlay( Sources(i).Source );
-			}
-		}
+		UnPauseAudio();
 		return 1;
 	}
 	else if( ParseCommand(&Cmd,TEXT("STOPSOUNDS")) )
@@ -1521,13 +1552,14 @@ void UALAudioSubsystem::SetVolumes()
 }
 
 
+// (CE ALAudio.dll 0x10006360) Locked music stops when the game exits.
 void UALAudioSubsystem::StopSound( INT i )
 {
 	guard(UALAudioSubsystem::StopSound);
 
 	if( Sources(i).Id != 0 )
 	{
-		if ( bMusicLocked && Sources(i).Flags & SF_Music )
+		if ( bMusicLocked && !GIsRequestingExit && Sources(i).Flags & SF_Music )
 			return;
 
 		GStats.DWORDStats(ALAudioStats.STATS_StoppedSounds)++;
@@ -1579,6 +1611,16 @@ INT UALAudioSubsystem::GetNewStream()
 	appErrorf(TEXT("More than %i streams in use"), MAX_AUDIOSTREAMS );
 	return -1;
 	unguard;
+}
+
+// (CE ALAudio.dll 0x100064f0) The streams no sound holds.
+INT UALAudioSubsystem::NumStreamsAvailable()
+{
+	INT Count = 0;
+	for( INT i=0; i<Streams.Num(); i++ )
+		if( Streams(i).Id == 0 )
+			Count++;
+	return Count;
 }
 
 

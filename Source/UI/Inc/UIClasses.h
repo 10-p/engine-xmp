@@ -18,15 +18,19 @@
 
 
 #ifndef NAMES_ONLY
+#ifndef RETAIL_LAYOUT
+#define RETAIL_LAYOUT(x) static_assert( x, "the retail layout: " #x )
+#endif
 
 
 class UI_API UTexUIhook : public UTexModifier
 {
 public:
-    FStringNoInit ComponentName GCC_PACK(4);
+    FStringNoInit ComponentName;
     BITFIELD bRelative:1 GCC_PACK(4);
     BITFIELD bPan:1;
     BITFIELD bScale:1;
+    BITFIELD bRotate:1;
     FComponentHandle C GCC_PACK(4);
     FRectangle Ri;
     FRectangle Rf;
@@ -40,17 +44,20 @@ public:
 class UI_API UUIConsole : public UConsole
 {
 public:
-    FStringNoInit Filename GCC_PACK(4);
+    FStringNoInit Filename;
     FLOAT ScaleX;
     FLOAT ScaleY;
     FLOAT OffsetX;
     FLOAT OffsetY;
-    BITFIELD bShift:1 GCC_PACK(4);
+    BITFIELD SerializationEnabled:1 GCC_PACK(4);
+    BITFIELD bShift:1;
     BITFIELD bCtrl:1;
     BITFIELD bAlt:1;
     BITFIELD bHideUI:1;
     BITFIELD bRendering:1;
     FStringNoInit LastLevelAction GCC_PACK(4);
+    FStringNoInit LastURL;
+    FStringNoInit ProgressMessage[4];
     INT FrameIndex;
     FComponentHandle Root;
     TArrayNoInit<class UUIHelper*> Helpers;
@@ -64,6 +71,8 @@ public:
     DECLARE_FUNCTION(execGetPlayerOwner);
     DECLARE_FUNCTION(execGetUIConsole);
     DECLARE_FUNCTION(execGetConsole);
+    DECLARE_FUNCTION(execThrowKeyEvent);
+    DECLARE_FUNCTION(execThrowKeyType);
     DECLARE_FUNCTION(execRemoveKeyEventListener);
     DECLARE_FUNCTION(execAddKeyEventListener);
     DECLARE_FUNCTION(execRemoveKeyListener);
@@ -101,6 +110,53 @@ public:
     #include "UUIHelper.h"
 };
 
+#define UCONST_PauseKey_Objectives 777
+#define UCONST_Pause_withDrawKey 278
+#define UCONST_PauseKey 314
+
+// >>> script structs declared from the game's layout dump (tools/msvcabi/retail-structs.py)
+// UI.CodeMonkey.TFontAlias
+struct FTFontAlias
+{
+    FString Alias;
+    class UFont* Font;
+};
+RETAIL_LAYOUT( sizeof(FTFontAlias)==16 );
+RETAIL_LAYOUT( __builtin_offsetof(FTFontAlias,Alias)==0 );
+RETAIL_LAYOUT( __builtin_offsetof(FTFontAlias,Font)==12 );
+// <<<
+class UI_API UCodeMonkey : public UUIHelper
+{
+public:
+    FStringNoInit ApplySettingsText;
+    FStringNoInit EngineVersion;
+    FStringNoInit PendingRes;
+    FStringNoInit PendingBPP;
+    BITFIELD bPendingDetail:1 GCC_PACK(4);
+    BITFIELD bNoShadowUpdate:1;
+    BITFIELD bPendingUpdateShadow:1;
+    BITFIELD bPendingSuperUpdateShadow:1;
+    BITFIELD bNoResetMenus:1;
+    BITFIELD bLastHUDState:1;
+    BITFIELD bLockHUDState:1;
+    BITFIELD ScrollSelectClass:1;
+    BITFIELD ScrollSelectTeam:1;
+    TArrayNoInit<FTFontAlias> MessageFonts GCC_PACK(4);
+    TArrayNoInit<FString> FontAliases;
+    FStringNoInit CustomBindings[48];
+    FPoint RadarTeammateLocs[32];
+    INT RadarTeammateCount;
+    TArrayNoInit<FString> GameTypes;
+    FStringNoInit SelectedGameType;
+    TArrayNoInit<FString> MapList;
+    FStringNoInit SelectedMap;
+    BITFIELD bUseAllMaps:1 GCC_PACK(4);
+    BYTE MasterDetail GCC_PACK(4);
+    DECLARE_FUNCTION(execGetKeys);
+    DECLARE_CLASS(UCodeMonkey,UUIHelper,0|CLASS_Config,UI)
+    NO_DEFAULT_CONSTRUCTOR(UCodeMonkey)
+};
+
 #endif
 
 AUTOGENERATE_FUNCTION(UUIConsole,-1,execTimedMessage);
@@ -111,6 +167,8 @@ AUTOGENERATE_FUNCTION(UUIConsole,-1,execGetTimeSeconds);
 AUTOGENERATE_FUNCTION(UUIConsole,-1,execGetPlayerOwner);
 AUTOGENERATE_FUNCTION(UUIConsole,-1,execGetUIConsole);
 AUTOGENERATE_FUNCTION(UUIConsole,-1,execGetConsole);
+AUTOGENERATE_FUNCTION(UUIConsole,-1,execThrowKeyEvent);
+AUTOGENERATE_FUNCTION(UUIConsole,-1,execThrowKeyType);
 AUTOGENERATE_FUNCTION(UUIConsole,-1,execRemoveKeyEventListener);
 AUTOGENERATE_FUNCTION(UUIConsole,-1,execAddKeyEventListener);
 AUTOGENERATE_FUNCTION(UUIConsole,-1,execRemoveKeyListener);
@@ -130,6 +188,7 @@ AUTOGENERATE_FUNCTION(UUIConsole,-1,execUnRegisterRenderListener);
 AUTOGENERATE_FUNCTION(UUIConsole,-1,execRegisterRenderListener);
 AUTOGENERATE_FUNCTION(UUIConsole,-1,execAddWatch);
 AUTOGENERATE_FUNCTION(UUIConsole,-1,execGetInstance);
+AUTOGENERATE_FUNCTION(UCodeMonkey,-1,execGetKeys);
 AUTOGENERATE_FUNCTION(UUIHelper,-1,execConsoleCommand);
 AUTOGENERATE_FUNCTION(UUIHelper,-1,execGetClient);
 AUTOGENERATE_FUNCTION(UUIHelper,-1,execGetTimeSeconds);
@@ -152,12 +211,15 @@ AUTOGENERATE_FUNCTION(UUIHelper,-1,execGetConsole);
 
 DECLARE_NATIVE_TYPE(UI,UUIConsole);
 DECLARE_NATIVE_TYPE(UI,UTexUIhook);
+DECLARE_NATIVE_TYPE(UI,UCodeMonkey);
 DECLARE_NATIVE_TYPE(UI,UUIHelper);
 
 #define AUTO_INITIALIZE_REGISTRANTS_UI \
 	UUIConsole::StaticClass(); \
 	GNativeLookupFuncs[Lookup++] = &FindUIUUIConsoleNative; \
 	UTexUIhook::StaticClass(); \
+	UCodeMonkey::StaticClass(); \
+	GNativeLookupFuncs[Lookup++] = &FindUIUCodeMonkeyNative; \
 	UUIHelper::StaticClass(); \
 	GNativeLookupFuncs[Lookup++] = &FindUIUUIHelperNative; \
 
@@ -174,6 +236,8 @@ NATIVE_INFO(UUIConsole) GUIUUIConsoleNatives[] =
 	MAP_NATIVE(UUIConsole,execGetPlayerOwner)
 	MAP_NATIVE(UUIConsole,execGetUIConsole)
 	MAP_NATIVE(UUIConsole,execGetConsole)
+	MAP_NATIVE(UUIConsole,execThrowKeyEvent)
+	MAP_NATIVE(UUIConsole,execThrowKeyType)
 	MAP_NATIVE(UUIConsole,execRemoveKeyEventListener)
 	MAP_NATIVE(UUIConsole,execAddKeyEventListener)
 	MAP_NATIVE(UUIConsole,execRemoveKeyListener)
@@ -197,6 +261,13 @@ NATIVE_INFO(UUIConsole) GUIUUIConsoleNatives[] =
 };
 IMPLEMENT_NATIVE_HANDLER(UI,UUIConsole);
 
+NATIVE_INFO(UCodeMonkey) GUIUCodeMonkeyNatives[] = 
+{ 
+	MAP_NATIVE(UCodeMonkey,execGetKeys)
+	{NULL,NULL}
+};
+IMPLEMENT_NATIVE_HANDLER(UI,UCodeMonkey);
+
 NATIVE_INFO(UUIHelper) GUIUUIHelperNatives[] = 
 { 
 	MAP_NATIVE(UUIHelper,execConsoleCommand)
@@ -215,5 +286,6 @@ IMPLEMENT_NATIVE_HANDLER(UI,UUIHelper);
 #ifdef VERIFY_CLASS_SIZES
 VERIFY_CLASS_SIZE_NODIE(UUIConsole)
 VERIFY_CLASS_SIZE_NODIE(UTexUIhook)
+VERIFY_CLASS_SIZE_NODIE(UCodeMonkey)
 VERIFY_CLASS_SIZE_NODIE(UUIHelper)
 #endif // VERIFY_CLASS_SIZES

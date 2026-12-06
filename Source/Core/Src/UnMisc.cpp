@@ -1680,6 +1680,25 @@ UBOOL appCreateBitmap( const TCHAR* Pattern, INT Width, INT Height, DWORD* Data,
 /*-----------------------------------------------------------------------------
 	Files.
 -----------------------------------------------------------------------------*/
+#if !U2_RETAIL
+
+// (CE Core.dll 0x1015e470) Whether the package file Filename has the GUID Guid.
+CORE_API UBOOL appCheckPackageFileGUID( const TCHAR* Filename, const FGuid* Guid )
+{
+	guard(appCheckPackageFileGUID);
+	FArchive* Ar = GFileManager->CreateFileReader( Filename, 0, GError );
+	if( !Ar )
+		return 0;
+	FPackageFileSummary Summary;
+	*Ar << Summary;
+	Ar->Close();
+	delete Ar;
+	if( Summary.Tag==PACKAGE_FILE_TAG && Summary.Guid==*Guid )
+		return 1;
+	return 0;
+	unguard;
+}
+#endif
 
 //
 // Find a file.

@@ -106,6 +106,8 @@ class ENGINE_API UAudioSubsystem : public USubsystem
 	virtual void UnregisterSound( USound* Sound )=0;
 	virtual UBOOL PlaySound( AActor* Actor, INT Id, USound* Sound, FVector Location, FLOAT Volume, FLOAT Radius, FLOAT Pitch, INT Flags, FLOAT FadeDuration, FLOAT Priority = 0.f )=0;
 	virtual UBOOL StopSound( AActor* Actor, USound* Sound )=0;
+	virtual void PauseAudio( UBOOL bPauseMusic )=0;
+	virtual void UnPauseAudio()=0;
 
 	virtual INT PlayMusic( FString Song, FLOAT FadeInTime )=0;
 	virtual UBOOL StopMusic( INT SongHandle, FLOAT FadeOutTime )=0;

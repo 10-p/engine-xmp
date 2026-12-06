@@ -96,19 +96,35 @@ enum AccessorMasks
 	ACCESSOR_B				=BIT(10),
 	ACCESSOR_Enabled		=BIT(11),
 	ACCESSOR_OnEnabled		=BIT(12),
+#if U2_RETAIL
 	ACCESSOR_MouseEnter		=BIT(13),
 	ACCESSOR_MouseExit		=BIT(14),
 	ACCESSOR_MousePress		=BIT(15),
 	ACCESSOR_MouseRelease	=BIT(16),
 	ACCESSOR_MouseClick		=BIT(17),
 #define MAX_BIT_COMPONENT		(18)
+#else
+	ACCESSOR_OnDisabled		=BIT(13),
+	ACCESSOR_MouseEnter		=BIT(14),
+	ACCESSOR_MouseExit		=BIT(15),
+	ACCESSOR_MousePress		=BIT(16),
+	ACCESSOR_MouseRelease	=BIT(17),
+	ACCESSOR_MouseClick		=BIT(18),
+#define MAX_BIT_COMPONENT		(19)
+#endif
 
 	//Additional bases
 #define MAX_BIT_CONTAINER					(MAX_BIT_COMPONENT+0)
 #define MAX_BIT_FIXEDSIZECONTAINER			(MAX_BIT_CONTAINER+0)
 #define MAX_BIT_REALCOMPONENT				(MAX_BIT_COMPONENT+0)
 #define MAX_BIT_IMAGECOMPONENTBASE			(MAX_BIT_REALCOMPONENT+0)
+#if U2_RETAIL
 #define MAX_BIT_TEXTCOMPONENTBASE			(MAX_BIT_REALCOMPONENT+0)
+#else
+	//TextComponentBase
+	ACCESSOR_Font						=BIT(MAX_BIT_REALCOMPONENT+0),
+#define MAX_BIT_TEXTCOMPONENTBASE			(MAX_BIT_REALCOMPONENT+1)
+#endif
 #if !U2_RETAIL
 	ACCESSOR_State						=BIT(MAX_BIT_CONTAINER+0),
 #endif
@@ -221,6 +237,26 @@ enum AccessorMasks
 	//TextArea
 	ACCESSOR_TextAreaAccess				=BIT(MAX_BIT_FIXEDSIZECONTAINER+0),
 #define MAX_BIT_TEXTAREA					(MAX_BIT_FIXEDSIZECONTAINER+1)
+#if !U2_RETAIL
+
+	//ListContainer
+	ACCESSOR_ListGetComponent			=BIT(MAX_BIT_CONTAINER+0),
+	ACCESSOR_ListNumItems				=BIT(MAX_BIT_CONTAINER+1),
+	ACCESSOR_ListPreRender				=BIT(MAX_BIT_CONTAINER+2),
+	ACCESSOR_ListItemSelect				=BIT(MAX_BIT_CONTAINER+3),
+#define MAX_BIT_LISTCONTAINER				(MAX_BIT_CONTAINER+4)
+
+	//MultiColumnList
+	ACCESSOR_MultiColumnListItemData	=BIT(MAX_BIT_FIXEDSIZECONTAINER+0),
+	ACCESSOR_MultiColumnListNumItems	=BIT(MAX_BIT_FIXEDSIZECONTAINER+1),
+	ACCESSOR_MultiColumnListDblClick	=BIT(MAX_BIT_FIXEDSIZECONTAINER+2),
+	ACCESSOR_MultiColumnListSelect		=BIT(MAX_BIT_FIXEDSIZECONTAINER+3),
+#define MAX_BIT_MULTICOLUMNLIST				(MAX_BIT_FIXEDSIZECONTAINER+4)
+
+	//ComponentHandle
+	ACCESSOR_OnUpdateComponent			=BIT(MAX_BIT_IMAGECOMPONENT+0),
+#define MAX_BIT_COMPONENTHANDLE				(MAX_BIT_IMAGECOMPONENT+1)
+#endif
 };
 
 
@@ -252,6 +288,7 @@ public:
 typedef TArray<uiName> uiPath;	// Chain of uiNames identifying a componet's location to another.
 FString UI_API GetPathString( uiPath Path );
 
+#if U2_RETAIL
 class UI_API FNameTable
 {
 public:
@@ -372,6 +409,267 @@ private:
 	TArray<_WORD> Indices;
 	TArray<_WORD> TransientIndices;
 };
+#else
+// An entry of the name table's directory: a name's index, ordered by the name's text.
+struct FDirEntry
+{
+	INT Index;
+	FDirEntry(){}
+	FDirEntry( INT InIndex ): Index(InIndex){}
+	UBOOL operator==( const FDirEntry& Other ) const;
+	UBOOL operator>( const FDirEntry& Other ) const;
+};
+
+// A binary search tree kept in an array: node i has the smaller nodes under 2i+1 and the others under 2i+2, and
+// an empty slot holds EMPTY_SLOT. It is rebuilt balanced when its nodes fill less than half of the array.
+// T is four bytes.
+template< class T > class TTreeArray : public TArray<T>
+{
+public:
+	enum { EMPTY_SLOT=0xffffffff };
+	INT Count;	// nodes in use.
+	TTreeArray(): Count(0){}
+	T* Find( const T& Item )
+	{
+		return Find( Item, (T*)this->GetData(), 0 );
+	}
+	T* Insert( const T& Item )
+	{
+		check(*(DWORD*)&Item!=EMPTY_SLOT);
+		T* Result = InsertAt( Item, (T*)this->GetData(), 0 );
+		if( (FLOAT)Count/this->ArrayNum < 0.5f )
+		{
+			Balance();
+			return Find( Item, (T*)this->GetData(), 0 );
+		}
+		return Result;
+	}
+private:
+	struct FOut
+	{
+		TArray<T>* Array;
+		INT Index;
+	};
+	T* Find( const T& Item, T* Nodes, INT i )
+	{
+		while( i<this->ArrayNum )
+		{
+			if( *(DWORD*)&Nodes[i]==EMPTY_SLOT )
+				return NULL;
+			if( Nodes[i]==Item )
+				return &Nodes[i];
+			i = (Nodes[i]>Item) ? 2*i+1 : 2*i+2;
+		}
+		return NULL;
+	}
+	T* InsertAt( const T& Item, T* Nodes, INT i )
+	{
+		while( i<this->ArrayNum && *(DWORD*)&Nodes[i]!=EMPTY_SLOT )
+			i = (Nodes[i]>Item) ? 2*i+1 : 2*i+2;
+		return Place( Item, i );
+	}
+	T* Place( const T& Item, INT i )
+	{
+		INT OldNum = this->ArrayNum;
+		if( i+1>OldNum )
+		{
+			this->Add( i+1-OldNum );
+			for( INT j=OldNum; j<this->ArrayNum; j++ )
+				*(DWORD*)&(*this)(j) = EMPTY_SLOT;
+		}
+		(*this)(i) = Item;
+		Count++;
+		return &(*this)(i);
+	}
+	void InOrder( FOut& Out, T* Nodes, INT i )
+	{
+		while( i<this->ArrayNum && *(DWORD*)&Nodes[i]!=EMPTY_SLOT )
+		{
+			InOrder( Out, Nodes, 2*i+1 );
+			(*Out.Array)(Out.Index++) = Nodes[i];
+			i = 2*i+2;
+		}
+	}
+	void Build( T* Items, T* Nodes, INT n )
+	{
+		while( n )
+		{
+			INT Mid = n/2;
+			InsertAt( Items[Mid], Nodes, 0 );
+			Build( Items, Nodes, Mid );
+			Items += Mid+1;
+			n -= Mid+1;
+		}
+	}
+	void Balance()
+	{
+		TArray<T> Sorted( Count );
+		Sorted.Add( Count-Sorted.Num() );
+		FOut Out;
+		Out.Array = &Sorted;
+		Out.Index = 0;
+		InOrder( Out, (T*)this->GetData(), 0 );
+		INT NewNum=0;
+		for( INT Bit=1; Count; Count>>=1, Bit<<=1 )
+			NewNum += Bit;
+		this->Add( NewNum-this->ArrayNum );
+		for( INT i=0; i<this->ArrayNum; i++ )
+			*(DWORD*)&(*this)(i) = EMPTY_SLOT;
+		Build( (T*)Sorted.GetData(), (T*)this->GetData(), Sorted.Num() );
+	}
+};
+
+class UI_API FNameTable
+{
+public:
+	FNameTable():Names(),Indices(){}
+	static FNameTable* GetInstance()
+	{
+		// Fix ARL: Memory leak!!
+		static FNameTable* StaticNameTable = new FNameTable();
+		return StaticNameTable;
+	}
+	// (CE UI.dll 0x1000964c)
+	uiName FindName(FString Name)
+	{
+		guard(FNameTable::FindName);
+		NOTE(debugf(TEXT("(%d)FNameTable::FindName( %s )"),this,*Name));
+		// Strip off subscript.
+		static TCHAR BaseName[1024];	// Fix ARL: Probably doesn't need to be this big.
+		appStrcpy( BaseName, *Name );
+		TCHAR* End = BaseName + appStrlen(BaseName);
+		checkSlow(*End==0);
+		while( End>BaseName && appIsDigit(End[-1]) )
+			End--;
+		INT Sub = appAtoi(End);
+		*End = 0;
+		NOTE(debugf(TEXT("   looking for %s%d"),BaseName,Sub));
+		const FDirEntry* Entry = FindExisting(BaseName);
+		if( Entry )
+		{
+			_WORD i = Entry->Index;
+			if( Sub<=Indices(i) )
+				return uiName(i,Sub);
+		}
+		return uiName::None();
+		unguard;
+	}
+	// (CE UI.dll 0x10006dde) The directory's entry of a name, or NULL: the name is added for the search (the
+	// directory compares indices of names) and taken out again.
+	const FDirEntry* FindExisting(const TCHAR* Name)
+	{
+		guard(FNameTable::FindExisting);
+		FDirEntry Key(Names.Num());
+		new(Names)FString(Name);
+		const FDirEntry* Entry = Dir.Find(Key);
+		Names.Pop();
+		return Entry;
+		unguard;
+	}
+	// (CE UI.dll 0x10008b61)
+	uiName CreateName(const TCHAR* Name)
+	{
+		guard(FNameTable::CreateName);
+		NOTE(debugf(TEXT("(%d)FNameTable::CreateName( %s )"),this,Name));
+		const FDirEntry* Entry = FindExisting(Name);
+		if( Entry )
+		{
+			_WORD i = Entry->Index;
+			Indices(i)++;
+			if(Indices(i) & UI_TransientMask)
+				appErrorf(TEXT("FNameTable: Capacity exceeded for name %s!"),*(Names(i)));
+			return uiName(i,Indices(i));
+		}
+		// not found, add a new entry.
+		_WORD n=Names.Num();
+		new(Names)FString(Name);
+		Dir.Insert(FDirEntry(n));
+		Indices.AddZeroed();	//NOTE[aleiby]: The first element of one or the other of these will never get used, but too bad... we need to keep the array sizes in sync with each other.
+		TransientIndices.AddItem(UI_TransientMask);
+		if(Names.Num()==MAXINT) appErrorf(TEXT("FNameTable: Name entry overflow!"));
+		return uiName(n,Indices(n));
+		unguard;
+	}
+	// (CE UI.dll 0x10003bca)
+	uiName CreateTransientName(const TCHAR* Name)
+	{
+		guard(FNameTable::CreateTransientName);
+		const FDirEntry* Entry = FindExisting(Name);
+		if( Entry )
+		{
+			_WORD i = Entry->Index;
+			TransientIndices(i)++;
+			if(TransientIndices(i)==0)
+				TransientIndices(i)=UI_TransientMask;
+			return uiName(i,TransientIndices(i));
+		}
+		// not found, add a new entry.
+		_WORD n=Names.Num();
+		new(Names)FString(Name);
+		Dir.Insert(FDirEntry(n));
+		Indices.AddZeroed();	//NOTE[aleiby]: The first element of one or the other of these will never get used, but too bad... we need to keep the array sizes in sync with each other.
+		TransientIndices.AddItem(UI_TransientMask);
+		if(Names.Num()==MAXINT) appErrorf(TEXT("FNameTable: Name entry overflow!"));
+		return uiName(n,TransientIndices(n));
+		unguard;
+	}
+	// (CE UI.dll 0x10003445)
+	FString GetName(uiName Name)
+	{
+		guard(FNameTable::GetName);
+		if(Name.iName<Names.Num())
+			return FString::Printf(TEXT("%s%d"),*Names(Name.iName),(DWORD)Name.iSub);
+		return FString(TEXT("Unknown"));
+		unguard;
+	}
+	// (CE UI.dll 0x10003c5b)
+	void Serialize(FArchive& Ar)
+	{
+		Ar << Names << Indices;
+
+		if( Ar.IsLoading() )
+		{
+			for(INT i=0;i<Names.Num();i++)
+				Dir.Insert(FDirEntry(i));
+			TransientIndices.Empty();
+			TransientIndices.Add(Indices.Num());
+			for(INT i=0;i<TransientIndices.Num();i++)
+				TransientIndices(i)=UI_TransientMask;
+		}
+	}
+	// (CE UI.dll 0x1000a80d)
+	UBOOL NameIsEqual( INT A, INT B ) const
+	{
+		return Names(A)==Names(B);
+	}
+	// (CE UI.dll 0x10002919)
+	UBOOL NameIsGreater( INT A, INT B ) const
+	{
+		return Names(A)>Names(B);
+	}
+	// (CE UI.dll 0x10004b1a)
+	void DumpItem( INT i ) const
+	{
+		GLog->Logf(TEXT("%d: %s"),i,*Names(i));
+	}
+private:
+	TArray<FString> Names;
+	TArray<_WORD> Indices;
+	TArray<_WORD> TransientIndices;
+	TTreeArray<FDirEntry> Dir;
+};
+
+// (CE UI.dll 0x100a33e0)
+inline UBOOL FDirEntry::operator==( const FDirEntry& Other ) const
+{
+	return FNameTable::GetInstance()->NameIsEqual(Index,Other.Index);
+}
+// (CE UI.dll 0x100a33a0)
+inline UBOOL FDirEntry::operator>( const FDirEntry& Other ) const
+{
+	return FNameTable::GetInstance()->NameIsGreater(Index,Other.Index);
+}
+#endif
 
 
 /*-----------------------------------------------------------------------------
@@ -399,12 +697,22 @@ template< class T > T* DynamicCast( UComponent* A )
 	return (A && A->IsA(T::StaticClass())) ? (T*)A : NULL;
 }
 
+#if U2_RETAIL
 template< class T > T* DynamicCastChecked( UComponent* A )
 {
 	T* C = DynamicCast<T>(A);
 	if(!C) appErrorf(TEXT("DynamicCastChecked of %s to %s failed!"),A?*A->GetName():TEXT("NULL"),T::StaticClass()->GetName());
 	return C;
 }
+#else
+// (CE UI.dll 0x100c3c20, for UTextField)
+template< class T > T* DynamicCastChecked( UComponent* A )
+{
+	if( !A || !A->IsA(T::StaticClass()) )
+		appErrorf(TEXT("Cast of %s to %s failed"),A?*A->GetFullName():TEXT("NULL"),T::StaticClass()->GetName());
+	return (T*)A;
+}
+#endif
 
 
 /*-----------------------------------------------------------------------------
@@ -489,6 +797,9 @@ struct KeyEventParms
 struct MouseNotifyParms
 {
 	UMouseCursor* Mouse;
+#if !U2_RETAIL
+	UComponent* Component;	// the component a click is sent for (UComponent::MouseClick_Release).
+#endif
 	UBOOL bHandled;	// ReturnValue
 };
 
@@ -562,6 +873,8 @@ struct UI_API FSTRUCT_Transition
 #if U2_RETAIL
 #include "Retail/UIClasses.h"
 #else
+// CodeMonkey's script struct, declared by the class header: the DLL exports its copy, assignment and destructor.
+struct UI_API FTFontAlias;
 #include "UIClasses.h"
 #endif
 #include "UIComponents.h"

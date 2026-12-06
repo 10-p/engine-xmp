@@ -22,14 +22,9 @@ AUTOGENERATE_NAME(Show)
 AUTOGENERATE_NAME(Hide)
 
 #ifndef NAMES_ONLY
-
-
-class U2_API ATeamMeshActor : public AStaticMeshActor
-{
-public:
-    DECLARE_CLASS(ATeamMeshActor,AStaticMeshActor,0,U2)
-    NO_DEFAULT_CONSTRUCTOR(ATeamMeshActor)
-};
+#ifndef RETAIL_LAYOUT
+#define RETAIL_LAYOUT(x) static_assert( x, "the retail layout: " #x )
+#endif
 
 enum EFireAnimState
 {
@@ -52,21 +47,24 @@ enum ESurfaceType
 class U2_API AU2Pawn : public APawn
 {
 public:
-    FLOAT StaminaMax GCC_PACK(4);
+    FLOAT StaminaMax;
     FLOAT StaminaRechargeRate;
     FLOAT Stamina;
     BITFIELD bCanSprint:1 GCC_PACK(4);
     FLOAT SprintRatio GCC_PACK(4);
     FLOAT SprintCost;
-    BITFIELD bSprinting:1 GCC_PACK(4);
-    BITFIELD bCanDoubleJump:1;
+    BITFIELD bCanDoubleJump:1 GCC_PACK(4);
     FLOAT JumpJetZ GCC_PACK(4);
     FLOAT JumpJetCost;
     FLOAT JumpJetDuration;
     class USound* JumpJetThrustSound;
-    BITFIELD bDoubleJumping:1 GCC_PACK(4);
-    FLOAT DoubleJumpStartSecs GCC_PACK(4);
-    FLOAT SkillMax;
+    class USound* JumpJetFailedSound;
+    FLOAT JumpJetTimer;
+    FLOAT DelayJumpJetTimer;
+    FLOAT DelayJumpJetTime;
+    FLOAT JumpJetAfterDodgeCost;
+    BITFIELD bDodged:1 GCC_PACK(4);
+    FLOAT SkillMax GCC_PACK(4);
     FLOAT SkillRechargeRate;
     FLOAT SkillTeamEnergyCost;
     FLOAT Skill;
@@ -99,8 +97,16 @@ public:
     BITFIELD bLastDamageWasHeadshot:1 GCC_PACK(4);
     FLOAT MaxPlayerIDDistance GCC_PACK(4);
     FStringNoInit ReviveMsg;
-    FLOAT DeployProtectionTime;
-    BYTE FireState;
+    FStringNoInit ReviveFailedMsg;
+    BITFIELD UseDeployProtection:1 GCC_PACK(4);
+    FLOAT DeployProtectionTime GCC_PACK(4);
+    FLOAT FallingShrinkRate;
+    FLOAT CarcassCollisionRadius;
+    FLOAT CarcassCollisionHeight;
+    FVector CarcassPrePivot;
+    class AUseProxy* CarcassUseProxy;
+    BITFIELD bReducedCylinder:1 GCC_PACK(4);
+    BYTE FireState GCC_PACK(4);
     BYTE CurrentDir;
     FName MantleAnim GCC_PACK(4);
     class AParticleGenerator* JumpJetEffect;
@@ -137,8 +143,18 @@ public:
     FLOAT TimeBetweenFootSteps;
     FLOAT NextFootStepTime;
     FLOAT LastLandTime;
+    FLOAT GutBlowAppreciationSeconds;
+    class AController* GutBlower;
     DECLARE_CLASS(AU2Pawn,APawn,0|CLASS_Config,U2)
     #include "AU2Pawn.h"
+};
+
+
+class U2_API ATeamMeshActor : public AStaticMeshActor
+{
+public:
+    DECLARE_CLASS(ATeamMeshActor,AStaticMeshActor,0,U2)
+    NO_DEFAULT_CONSTRUCTOR(ATeamMeshActor)
 };
 
 
@@ -146,14 +162,12 @@ class U2_API ADeploySpinner : public AMover
 {
 public:
     DECLARE_CLASS(ADeploySpinner,AMover,0,U2)
-    NO_DEFAULT_CONSTRUCTOR(ADeploySpinner)
-};
-
-struct U2_API FWeaponInfo
-{
-    FStringNoInit WeaponName;
-    BYTE Priority;
-    class AWeapon* Weapon GCC_PACK(4);
+	void InitExecution()
+	{
+		Role = ROLE_Authority;
+		RemoteRole = ROLE_None;
+		Super::InitExecution();
+	}
 };
 
 
@@ -163,44 +177,60 @@ struct AU2PlayerController_eventMantleEnd_Parms
 struct AU2PlayerController_eventMantleBegin_Parms
 {
 };
+// >>> script structs declared from the game's layout dump (tools/msvcabi/retail-structs.py)
+// U2.U2PlayerController.WeaponInfo
+struct FWeaponInfo
+{
+    FString WeaponName;
+    BYTE Priority;
+    class AWeapon* Weapon;
+};
+RETAIL_LAYOUT( sizeof(FWeaponInfo)==20 );
+RETAIL_LAYOUT( __builtin_offsetof(FWeaponInfo,WeaponName)==0 );
+RETAIL_LAYOUT( __builtin_offsetof(FWeaponInfo,Priority)==12 );
+RETAIL_LAYOUT( __builtin_offsetof(FWeaponInfo,Weapon)==16 );
+// <<<
 class U2_API AU2PlayerController : public APlayerController
 {
 public:
-    TArrayNoInit<FWeaponInfo> WeaponOrder1 GCC_PACK(4);
+    TArrayNoInit<FWeaponInfo> WeaponOrder1;
     TArrayNoInit<FWeaponInfo> WeaponOrder2;
     TArrayNoInit<FWeaponInfo> WeaponOrder3;
     TArrayNoInit<FWeaponInfo> WeaponOrder4;
     TArrayNoInit<FWeaponInfo> WeaponOrder5;
-    BYTE UIAlpha;
-    FLOAT AmmoFlashTime GCC_PACK(4);
+    FLOAT AmmoFlashTime;
     FLOAT WoundedDelaySeconds;
     FLOAT WoundedTime;
     class ADeploymentPoint* RespawnPoint;
     FLOAT NextDeployTime;
+    class USound* DeployLockedInSound;
     FLOAT LastGestureTime;
-    class UFont* MessageFont;
     class USound* SaySound;
     class USound* TeamSaySound;
-    class UClass* VM_MedicMsg;
-    class UClass* VM_RepairsMsg;
-    class UClass* VM_SuppliesMsg;
-    class UClass* VM_HackerMsg;
-    class UClass* VM_OffenseMsg;
-    class UClass* VM_BackupMsg;
-    class UClass* VM_DefenseMsg;
-    class UClass* VM_FollowMsg;
-    class UClass* VM_BaseMsg;
-    class UClass* VM_GeneratorMsg;
-    class UClass* VM_ArtifactMsg;
-    class UClass* VM_AllClearMsg;
-    class UClass* VM_ThanksMsg;
-    class UClass* VM_SorryMsg;
-    class UClass* VM_NoProblemMsg;
-    class UClass* VM_AcknowledgedMsg;
     class UMaterial* UseProjectorMaterial;
     class UMaterial* UseHighlightMaterial;
     FLOAT LastPlayerFragTime;
     INT MonsterKills;
+    FRotator GameOverRotationRate;
+    FLOAT GameOverRotationPitch;
+    FLOAT GameOverCameraDist;
+    class USound* GameOverSound;
+    FLOAT RadarZoomPct;
+    FLOAT RadarZoomIncr;
+    FLOAT RadarZoomMin;
+    FLOAT RadarZoomMax;
+    FLOAT MinDeployPitch;
+    FLOAT MaxDeployPitch;
+    class AHackEffect* HackFX;
+    class UClass* HackEffect;
+    FLOAT TimeRemainingCautionTime;
+    FLOAT TimeRemainingDangerTime;
+    FColor TimeRemainingNeutralColor;
+    FColor TimeRemainingCautionColor;
+    FColor TimeRemainingDangerColor;
+    FColor ConsumerClassColorLow;
+    FColor ConsumerClassColorMed;
+    FColor ConsumerClassColorHigh;
     void eventMantleEnd()
     {
         ProcessEvent(FindFunctionChecked(U2_MantleEnd),NULL);
@@ -213,32 +243,28 @@ public:
     #include "AU2PlayerController.h"
 };
 
-struct U2_API FHolderInfoT
-{
-    class UClass* Class;
-    BITFIELD bHasArtifact:1 GCC_PACK(4);
-};
-
 #define UCONST_MaxHolders 4
 
 class U2_API AIconNode : public ABreakableItem
 {
 public:
-    INT TeamIndex GCC_PACK(4);
-    FHolderInfoT HolderInfo[4];
+    INT TeamIndex;
+    class UClass* HolderClasses[4];
+    INT ArtifactIDs[4];
     class AArtifactHolder* Holders[4];
     FVector HolderLocOffsets[4];
     FRotator HolderRotOffsets[4];
     FLOAT TouchingHeight;
     FLOAT TouchingRadius;
-    class ACollisionProxy* TouchingCollisionProxy;
+    class AIconNodeTouchProxy* TouchProxy;
     TArrayNoInit<class UStaticMesh*> ExtraStaticMeshes;
     TArrayNoInit<FVector> ExtraMeshLocations;
     class USound* ArtifactStolenSound;
     class USound* ArtifactDeniedSound;
     class USound* IconNodeShutdownSound;
     class USound* IconNodeActivateSound;
-    BITFIELD bShutdown:1 GCC_PACK(4);
+    INT ServerHolderChanges;
+    INT ClientHolderChanges;
     DECLARE_CLASS(AIconNode,ABreakableItem,0,U2)
 	virtual void PostBeginPlay();
 	void SetupExtraMeshes();
@@ -246,15 +272,27 @@ public:
 
 #define UCONST_MaxTeams 4
 
+// >>> script structs declared from the game's layout dump (tools/msvcabi/retail-structs.py)
+// U2.HackTrigger.UserInfoT
+struct FUserInfoT
+{
+    BITFIELD bUsing:1;
+    class AController* C;
+    FLOAT Progress;
+};
+RETAIL_LAYOUT( sizeof(FUserInfoT)==12 );
+RETAIL_LAYOUT( __builtin_offsetof(FUserInfoT,C)==4 );
+RETAIL_LAYOUT( __builtin_offsetof(FUserInfoT,Progress)==8 );
+// <<<
 class U2_API AHackTrigger : public AActor
 {
 public:
-    BITFIELD bKeepProgress:1 GCC_PACK(4);
-    BITFIELD bIgnoreAlreadyHacked:1;
+    BITFIELD bIgnoreAlreadyHacked:1 GCC_PACK(4);
     BITFIELD bTriggerTeam:1;
     FLOAT TotalHackSeconds GCC_PACK(4);
     FStringNoInit Description;
     FLOAT DecayRate;
+    FLOAT RehackDelay;
     INT Team;
     class USound* HackStartSound;
     class USound* HackAmbientSound;
@@ -263,23 +301,32 @@ public:
     class UClass* HackGainedMessage;
     class UClass* HackLostMessage;
     FLOAT TeamProgress[4];
-    TArrayNoInit<class AController*> Users;
-    TArrayNoInit<FLOAT> UserProgress;
+    TArrayNoInit<FUserInfoT> Users;
+    FLOAT LastHackedTime;
+    FName RepEvent;
+    FStringNoInit ReplicatedActorID;
     DECLARE_CLASS(AHackTrigger,AActor,0,U2)
     NO_DEFAULT_CONSTRUCTOR(AHackTrigger)
+};
+
+
+class U2_API AEnergySource : public AHackTrigger
+{
+public:
+    FLOAT EnergyRateBase;
+    FLOAT EnergyRatePerPlayer;
+    DECLARE_CLASS(AEnergySource,AHackTrigger,0,U2)
+	virtual void PostBeginPlay();
 };
 
 
 class U2_API ADeploymentPoint : public AHackTrigger
 {
 public:
-    class AActor* Camera GCC_PACK(4);
-    INT SpawnerCount;
+    class AActor* Camera;
     FVector SpawnerLocationOffset;
     class ADeploymentPoint* nextDeploymentPoint;
-    TArrayNoInit<class APlayerStart*> Spawners;
-    TArrayNoInit<FLOAT> LastSpawnTimes;
-    TArrayNoInit<INT> FailedSpawnAttempts;
+    class ALandmark* NearestLandmark;
     TArrayNoInit<class AParticleGenerator*> SpawnEffectClasses;
     class AParticleGenerator* SpawnEffect;
     FLOAT SpawnEffectsDelay;
@@ -290,15 +337,20 @@ public:
     INT BaseRepSkinIndex;
     TArrayNoInit<class UMaterial*> BaseTeamSkins;
     class ATeamMeshActor* Base;
-    FLOAT SpinLeadInTime;
     class ADeploySpinner* Wings;
     BITFIELD bSpinning:1 GCC_PACK(4);
-    BITFIELD ServerSpawnEffectRequest:1;
-    BITFIELD ClientSpawnEffectRequest:1;
+    FLOAT SpinLeadInTime GCC_PACK(4);
+    INT ServerSpawnEffectRequest;
+    INT ClientSpawnEffectRequest;
+    INT NumPlayersSpawned;
+    INT NumSpawnWaves;
+    BITFIELD bDebugMode:1 GCC_PACK(4);
+    class ADeployProxy* StartSpot GCC_PACK(4);
+    INT DeployRingCount;
+    INT SpawnAttemptsPerDeployRing;
     DECLARE_CLASS(ADeploymentPoint,AHackTrigger,0,U2)
+	virtual void PostLoad();
 	virtual void PostBeginPlay();
-	virtual void PostEditChange();
-	void SetupPlayerStarts();
 	void SetupExtraMeshes();
 };
 
@@ -342,8 +394,323 @@ public:
     #include "UWeaponPanel.h"
 };
 
+
+// >>> script structs declared from the game's layout dump (tools/msvcabi/retail-structs.py)
+// U2.BrowserMonkey.PlayerEntry
+struct FPlayerEntry
+{
+    FString Name;
+    FLOAT Ping;
+    FLOAT Score;
+    FLOAT Index;
+};
+RETAIL_LAYOUT( sizeof(FPlayerEntry)==24 );
+RETAIL_LAYOUT( __builtin_offsetof(FPlayerEntry,Name)==0 );
+RETAIL_LAYOUT( __builtin_offsetof(FPlayerEntry,Ping)==12 );
+RETAIL_LAYOUT( __builtin_offsetof(FPlayerEntry,Score)==16 );
+RETAIL_LAYOUT( __builtin_offsetof(FPlayerEntry,Index)==20 );
+// U2.BrowserMonkey.ServerEntry
+struct FServerEntry
+{
+    FString Favorite;
+    FString Passworded;
+    FString Listen;
+    FString Name;
+    FLOAT Ping;
+    FString Map;
+    FLOAT Players;
+    FLOAT MaxPlayers;
+    FString IP;
+    FLOAT Port;
+    FLOAT QueryPort;
+    FLOAT Index;
+};
+RETAIL_LAYOUT( sizeof(FServerEntry)==96 );
+RETAIL_LAYOUT( __builtin_offsetof(FServerEntry,Favorite)==0 );
+RETAIL_LAYOUT( __builtin_offsetof(FServerEntry,Passworded)==12 );
+RETAIL_LAYOUT( __builtin_offsetof(FServerEntry,Listen)==24 );
+RETAIL_LAYOUT( __builtin_offsetof(FServerEntry,Name)==36 );
+RETAIL_LAYOUT( __builtin_offsetof(FServerEntry,Ping)==48 );
+RETAIL_LAYOUT( __builtin_offsetof(FServerEntry,Map)==52 );
+RETAIL_LAYOUT( __builtin_offsetof(FServerEntry,Players)==64 );
+RETAIL_LAYOUT( __builtin_offsetof(FServerEntry,MaxPlayers)==68 );
+RETAIL_LAYOUT( __builtin_offsetof(FServerEntry,IP)==72 );
+RETAIL_LAYOUT( __builtin_offsetof(FServerEntry,Port)==84 );
+RETAIL_LAYOUT( __builtin_offsetof(FServerEntry,QueryPort)==88 );
+RETAIL_LAYOUT( __builtin_offsetof(FServerEntry,Index)==92 );
+// <<<
+class U2_API UBrowserMonkey : public UUIHelper
+{
+public:
+    BITFIELD ShowEmptyServers:1 GCC_PACK(4);
+    BITFIELD ShowFullServers:1;
+    BITFIELD ShowPasswordedServers:1;
+    BITFIELD ShowListenServers:1;
+    BITFIELD ShowTimedOutServers:1;
+    INT NumServersPingedPerSecond GCC_PACK(4);
+    BITFIELD bRequestedNewServerList:1 GCC_PACK(4);
+    BITFIELD bLockConnection:1;
+    BITFIELD bVirginBrowser:1;
+    class AMasterServerClient* MSC GCC_PACK(4);
+    INT ServerIndex;
+    INT SelectedFavorite;
+    INT LastPinged;
+    TArrayNoInit<FServerEntry> Servers;
+    TArrayNoInit<FServerEntry> PendingServers;
+    TArrayNoInit<FKeyValuePair> ServerInfo;
+    TArrayNoInit<FPlayerEntry> Players;
+    TArrayNoInit<FKeyValuePair> PlayerInfo;
+    TArrayNoInit<FPlayerResponseLine> PlayerResponseLines;
+    TArrayNoInit<FServerEntry> Favorites;
+    DECLARE_FUNCTION(execFindPendingServer);
+    DECLARE_FUNCTION(execFindServer);
+    DECLARE_FUNCTION(execGetFavoriteData);
+    DECLARE_FUNCTION(execGetPlayerInfoData);
+    DECLARE_FUNCTION(execGetPlayerData);
+    DECLARE_FUNCTION(execGetServerInfoData);
+    DECLARE_FUNCTION(execGetServerData);
+    DECLARE_CLASS(UBrowserMonkey,UUIHelper,0|CLASS_Config,U2)
+	INT FindServer(FLOAT ServerID)
+	{
+		for (INT i=0; i<Servers.Num(); i++)
+			if (Servers(i).Index == ServerID)
+				return i;
+		return -1;
+	}
+	INT FindPendingServer(FLOAT ServerID)
+	{
+		for (INT i=0; i<PendingServers.Num(); i++)
+			if (PendingServers(i).Index == ServerID)
+				return i;
+		return -1;
+	}
+};
+
+
+// >>> script structs declared from the game's layout dump (tools/msvcabi/retail-structs.py)
+// U2.NetMonkey.GameOverScore
+struct FGameOverScore
+{
+    FLOAT TeamRank;
+    FString Team;
+    FString Name;
+    FLOAT Score;
+    class APlayerReplicationInfo* PRI;
+};
+RETAIL_LAYOUT( sizeof(FGameOverScore)==36 );
+RETAIL_LAYOUT( __builtin_offsetof(FGameOverScore,TeamRank)==0 );
+RETAIL_LAYOUT( __builtin_offsetof(FGameOverScore,Team)==4 );
+RETAIL_LAYOUT( __builtin_offsetof(FGameOverScore,Name)==16 );
+RETAIL_LAYOUT( __builtin_offsetof(FGameOverScore,Score)==28 );
+RETAIL_LAYOUT( __builtin_offsetof(FGameOverScore,PRI)==32 );
+// U2.NetMonkey.KickEntry
+struct FKickEntry
+{
+    FString Name;
+    FLOAT Score;
+    FString Time;
+    FLOAT Ping;
+    class APlayerReplicationInfo* PRI;
+};
+RETAIL_LAYOUT( sizeof(FKickEntry)==36 );
+RETAIL_LAYOUT( __builtin_offsetof(FKickEntry,Name)==0 );
+RETAIL_LAYOUT( __builtin_offsetof(FKickEntry,Score)==12 );
+RETAIL_LAYOUT( __builtin_offsetof(FKickEntry,Time)==16 );
+RETAIL_LAYOUT( __builtin_offsetof(FKickEntry,Ping)==28 );
+RETAIL_LAYOUT( __builtin_offsetof(FKickEntry,PRI)==32 );
+// U2.NetMonkey.MutatorEntry
+struct FMutatorEntry
+{
+    FString Enabled;
+    FString Package;
+    FString Name;
+    FString Desc;
+};
+RETAIL_LAYOUT( sizeof(FMutatorEntry)==48 );
+RETAIL_LAYOUT( __builtin_offsetof(FMutatorEntry,Enabled)==0 );
+RETAIL_LAYOUT( __builtin_offsetof(FMutatorEntry,Package)==12 );
+RETAIL_LAYOUT( __builtin_offsetof(FMutatorEntry,Name)==24 );
+RETAIL_LAYOUT( __builtin_offsetof(FMutatorEntry,Desc)==36 );
+// U2.NetMonkey.PlayerEntryLAN
+struct FPlayerEntryLAN
+{
+    FString Name;
+    FLOAT Ping;
+    FLOAT Score;
+    FLOAT Index;
+};
+RETAIL_LAYOUT( sizeof(FPlayerEntryLAN)==24 );
+RETAIL_LAYOUT( __builtin_offsetof(FPlayerEntryLAN,Name)==0 );
+RETAIL_LAYOUT( __builtin_offsetof(FPlayerEntryLAN,Ping)==12 );
+RETAIL_LAYOUT( __builtin_offsetof(FPlayerEntryLAN,Score)==16 );
+RETAIL_LAYOUT( __builtin_offsetof(FPlayerEntryLAN,Index)==20 );
+// U2.NetMonkey.RelevantActorEntry
+struct FRelevantActorEntry
+{
+    FLOAT Index;
+    FString Actor;
+};
+RETAIL_LAYOUT( sizeof(FRelevantActorEntry)==16 );
+RETAIL_LAYOUT( __builtin_offsetof(FRelevantActorEntry,Index)==0 );
+RETAIL_LAYOUT( __builtin_offsetof(FRelevantActorEntry,Actor)==4 );
+// U2.NetMonkey.ServerEntryLAN
+struct FServerEntryLAN
+{
+    FString Favorite;
+    FString Passworded;
+    FString Listen;
+    FString Name;
+    FLOAT Ping;
+    FString Map;
+    FLOAT Players;
+    FLOAT MaxPlayers;
+    FString IP;
+    FLOAT Port;
+    FLOAT QueryPort;
+    FLOAT Index;
+};
+RETAIL_LAYOUT( sizeof(FServerEntryLAN)==96 );
+RETAIL_LAYOUT( __builtin_offsetof(FServerEntryLAN,Favorite)==0 );
+RETAIL_LAYOUT( __builtin_offsetof(FServerEntryLAN,Passworded)==12 );
+RETAIL_LAYOUT( __builtin_offsetof(FServerEntryLAN,Listen)==24 );
+RETAIL_LAYOUT( __builtin_offsetof(FServerEntryLAN,Name)==36 );
+RETAIL_LAYOUT( __builtin_offsetof(FServerEntryLAN,Ping)==48 );
+RETAIL_LAYOUT( __builtin_offsetof(FServerEntryLAN,Map)==52 );
+RETAIL_LAYOUT( __builtin_offsetof(FServerEntryLAN,Players)==64 );
+RETAIL_LAYOUT( __builtin_offsetof(FServerEntryLAN,MaxPlayers)==68 );
+RETAIL_LAYOUT( __builtin_offsetof(FServerEntryLAN,IP)==72 );
+RETAIL_LAYOUT( __builtin_offsetof(FServerEntryLAN,Port)==84 );
+RETAIL_LAYOUT( __builtin_offsetof(FServerEntryLAN,QueryPort)==88 );
+RETAIL_LAYOUT( __builtin_offsetof(FServerEntryLAN,Index)==92 );
+// U2.NetMonkey.TeamEntry
+struct FTeamEntry
+{
+    FString Name;
+    INT IconIndex;
+    FLOAT Score;
+    FLOAT Ping;
+    FString PlayTime;
+    BITFIELD bHasArtifact:1;
+    INT ArtifactIndex;
+    class APlayerReplicationInfo* PRI;
+};
+RETAIL_LAYOUT( sizeof(FTeamEntry)==48 );
+RETAIL_LAYOUT( __builtin_offsetof(FTeamEntry,Name)==0 );
+RETAIL_LAYOUT( __builtin_offsetof(FTeamEntry,IconIndex)==12 );
+RETAIL_LAYOUT( __builtin_offsetof(FTeamEntry,Score)==16 );
+RETAIL_LAYOUT( __builtin_offsetof(FTeamEntry,Ping)==20 );
+RETAIL_LAYOUT( __builtin_offsetof(FTeamEntry,PlayTime)==24 );
+RETAIL_LAYOUT( __builtin_offsetof(FTeamEntry,ArtifactIndex)==40 );
+RETAIL_LAYOUT( __builtin_offsetof(FTeamEntry,PRI)==44 );
+// <<<
+class U2_API UNetMonkey : public UUIHelper
+{
+public:
+    BITFIELD bPasswordCanceled:1 GCC_PACK(4);
+    BITFIELD bKickBan:1;
+    BITFIELD bListen:1;
+    FStringNoInit GamePassword GCC_PACK(4);
+    TArrayNoInit<FString> MapList;
+    FStringNoInit SelectedMap;
+    BITFIELD bShowAllMaps:1 GCC_PACK(4);
+    class AMapList* ML GCC_PACK(4);
+    TArrayNoInit<FTeamEntry> TeamRed;
+    TArrayNoInit<FTeamEntry> TeamBlue;
+    FLOAT NextUpdateTime;
+    FStringNoInit RedString;
+    FStringNoInit BlueString;
+    TArrayNoInit<FGameOverScore> GameOver_Scores;
+    FStringNoInit GameOver_MapName;
+    TArrayNoInit<FRelevantActorEntry> RelevantActors;
+    class AMasterServerClient* MSC;
+    class ALANQueryClient* LQC;
+    INT ServerIndex;
+    FStringNoInit MutatorEnabledString;
+    FStringNoInit MutatorDisabledString;
+    FStringNoInit NoMutatorsString;
+    TArrayNoInit<FString> MutatorList;
+    TArrayNoInit<FServerEntryLAN> Servers;
+    TArrayNoInit<FKeyValuePair> ServerInfo;
+    TArrayNoInit<FPlayerEntryLAN> Players;
+    TArrayNoInit<FKeyValuePair> PlayerInfo;
+    TArrayNoInit<FPlayerResponseLine> PlayerResponseLines;
+    TArrayNoInit<FServerEntryLAN> Favorites;
+    TArrayNoInit<FMutatorEntry> Mutators;
+    TArrayNoInit<FKickEntry> KickPlayers;
+    DECLARE_FUNCTION(execGetGameOverScoreData);
+    DECLARE_FUNCTION(execGetOutLoss);
+    DECLARE_FUNCTION(execGetInLoss);
+    DECLARE_FUNCTION(execGetPing);
+    DECLARE_FUNCTION(execFindServer);
+    DECLARE_FUNCTION(execGetKickPlayerData);
+    DECLARE_FUNCTION(execGetMutatorData);
+    DECLARE_FUNCTION(execGetFavoriteData);
+    DECLARE_FUNCTION(execGetRelevantActorData);
+    DECLARE_FUNCTION(execGetPlayerInfoData);
+    DECLARE_FUNCTION(execGetPlayerData);
+    DECLARE_FUNCTION(execGetServerInfoData);
+    DECLARE_FUNCTION(execGetServerData);
+    DECLARE_CLASS(UNetMonkey,UUIHelper,0|CLASS_Config,U2)
+	INT FindServer(FLOAT ServerID)
+	{
+		for (INT i=0; i<Servers.Num(); i++)
+			if (Servers(i).Index == ServerID)
+				return i;
+		return -1;
+	}
+};
+
+#define UCONST_TotalScores 44
+
+// >>> script structs declared from the game's layout dump (tools/msvcabi/retail-structs.py)
+// U2.ScoreMonkey.ScoreInfoT
+struct FScoreInfoT
+{
+    FString ScoreGroup;
+    FString ScoreType;
+    FLOAT PlayerScore;
+    FString MVPName;
+    FLOAT MVPScore;
+};
+RETAIL_LAYOUT( sizeof(FScoreInfoT)==44 );
+RETAIL_LAYOUT( __builtin_offsetof(FScoreInfoT,ScoreGroup)==0 );
+RETAIL_LAYOUT( __builtin_offsetof(FScoreInfoT,ScoreType)==12 );
+RETAIL_LAYOUT( __builtin_offsetof(FScoreInfoT,PlayerScore)==24 );
+RETAIL_LAYOUT( __builtin_offsetof(FScoreInfoT,MVPName)==28 );
+RETAIL_LAYOUT( __builtin_offsetof(FScoreInfoT,MVPScore)==40 );
+// <<<
+class U2_API UScoreMonkey : public UUIHelper
+{
+public:
+    FScoreInfoT ScoreData[44];
+    DECLARE_FUNCTION(execGetScoreStatData);
+    DECLARE_CLASS(UScoreMonkey,UUIHelper,0,U2)
+    NO_DEFAULT_CONSTRUCTOR(UScoreMonkey)
+};
+
 #endif
 
+AUTOGENERATE_FUNCTION(UBrowserMonkey,-1,execFindPendingServer);
+AUTOGENERATE_FUNCTION(UBrowserMonkey,-1,execFindServer);
+AUTOGENERATE_FUNCTION(UBrowserMonkey,-1,execGetFavoriteData);
+AUTOGENERATE_FUNCTION(UBrowserMonkey,-1,execGetPlayerInfoData);
+AUTOGENERATE_FUNCTION(UBrowserMonkey,-1,execGetPlayerData);
+AUTOGENERATE_FUNCTION(UBrowserMonkey,-1,execGetServerInfoData);
+AUTOGENERATE_FUNCTION(UBrowserMonkey,-1,execGetServerData);
+AUTOGENERATE_FUNCTION(UNetMonkey,-1,execGetGameOverScoreData);
+AUTOGENERATE_FUNCTION(UNetMonkey,-1,execGetOutLoss);
+AUTOGENERATE_FUNCTION(UNetMonkey,-1,execGetInLoss);
+AUTOGENERATE_FUNCTION(UNetMonkey,-1,execGetPing);
+AUTOGENERATE_FUNCTION(UNetMonkey,-1,execFindServer);
+AUTOGENERATE_FUNCTION(UNetMonkey,-1,execGetKickPlayerData);
+AUTOGENERATE_FUNCTION(UNetMonkey,-1,execGetMutatorData);
+AUTOGENERATE_FUNCTION(UNetMonkey,-1,execGetFavoriteData);
+AUTOGENERATE_FUNCTION(UNetMonkey,-1,execGetRelevantActorData);
+AUTOGENERATE_FUNCTION(UNetMonkey,-1,execGetPlayerInfoData);
+AUTOGENERATE_FUNCTION(UNetMonkey,-1,execGetPlayerData);
+AUTOGENERATE_FUNCTION(UNetMonkey,-1,execGetServerInfoData);
+AUTOGENERATE_FUNCTION(UNetMonkey,-1,execGetServerData);
+AUTOGENERATE_FUNCTION(UScoreMonkey,-1,execGetScoreStatData);
 
 #ifndef NAMES_ONLY
 #undef AUTOGENERATE_NAME
@@ -359,37 +726,91 @@ public:
 #define U2_NATIVE_DEFS
 
 DECLARE_NATIVE_TYPE(U2,UWeaponPanel);
+DECLARE_NATIVE_TYPE(U2,UBrowserMonkey);
+DECLARE_NATIVE_TYPE(U2,UNetMonkey);
+DECLARE_NATIVE_TYPE(U2,UScoreMonkey);
 DECLARE_NATIVE_TYPE(U2,AHackTrigger);
 DECLARE_NATIVE_TYPE(U2,ATeamMeshActor);
 DECLARE_NATIVE_TYPE(U2,ADeploySpinner);
 DECLARE_NATIVE_TYPE(U2,AU2PlayerController);
 DECLARE_NATIVE_TYPE(U2,AU2Pawn);
 DECLARE_NATIVE_TYPE(U2,AIconNode);
+DECLARE_NATIVE_TYPE(U2,AEnergySource);
 DECLARE_NATIVE_TYPE(U2,ADeploymentPoint);
 
 #define AUTO_INITIALIZE_REGISTRANTS_U2 \
 	UWeaponPanel::StaticClass(); \
+	UBrowserMonkey::StaticClass(); \
+	GNativeLookupFuncs[Lookup++] = &FindU2UBrowserMonkeyNative; \
+	UNetMonkey::StaticClass(); \
+	GNativeLookupFuncs[Lookup++] = &FindU2UNetMonkeyNative; \
+	UScoreMonkey::StaticClass(); \
+	GNativeLookupFuncs[Lookup++] = &FindU2UScoreMonkeyNative; \
 	AHackTrigger::StaticClass(); \
 	ATeamMeshActor::StaticClass(); \
 	ADeploySpinner::StaticClass(); \
 	AU2PlayerController::StaticClass(); \
 	AU2Pawn::StaticClass(); \
 	AIconNode::StaticClass(); \
+	AEnergySource::StaticClass(); \
 	ADeploymentPoint::StaticClass(); \
 
 #endif // U2_NATIVE_DEFS
 
 #ifdef NATIVES_ONLY
+NATIVE_INFO(UBrowserMonkey) GU2UBrowserMonkeyNatives[] = 
+{ 
+	MAP_NATIVE(UBrowserMonkey,execFindPendingServer)
+	MAP_NATIVE(UBrowserMonkey,execFindServer)
+	MAP_NATIVE(UBrowserMonkey,execGetFavoriteData)
+	MAP_NATIVE(UBrowserMonkey,execGetPlayerInfoData)
+	MAP_NATIVE(UBrowserMonkey,execGetPlayerData)
+	MAP_NATIVE(UBrowserMonkey,execGetServerInfoData)
+	MAP_NATIVE(UBrowserMonkey,execGetServerData)
+	{NULL,NULL}
+};
+IMPLEMENT_NATIVE_HANDLER(U2,UBrowserMonkey);
+
+NATIVE_INFO(UNetMonkey) GU2UNetMonkeyNatives[] = 
+{ 
+	MAP_NATIVE(UNetMonkey,execGetGameOverScoreData)
+	MAP_NATIVE(UNetMonkey,execGetOutLoss)
+	MAP_NATIVE(UNetMonkey,execGetInLoss)
+	MAP_NATIVE(UNetMonkey,execGetPing)
+	MAP_NATIVE(UNetMonkey,execFindServer)
+	MAP_NATIVE(UNetMonkey,execGetKickPlayerData)
+	MAP_NATIVE(UNetMonkey,execGetMutatorData)
+	MAP_NATIVE(UNetMonkey,execGetFavoriteData)
+	MAP_NATIVE(UNetMonkey,execGetRelevantActorData)
+	MAP_NATIVE(UNetMonkey,execGetPlayerInfoData)
+	MAP_NATIVE(UNetMonkey,execGetPlayerData)
+	MAP_NATIVE(UNetMonkey,execGetServerInfoData)
+	MAP_NATIVE(UNetMonkey,execGetServerData)
+	{NULL,NULL}
+};
+IMPLEMENT_NATIVE_HANDLER(U2,UNetMonkey);
+
+NATIVE_INFO(UScoreMonkey) GU2UScoreMonkeyNatives[] = 
+{ 
+	MAP_NATIVE(UScoreMonkey,execGetScoreStatData)
+	{NULL,NULL}
+};
+IMPLEMENT_NATIVE_HANDLER(U2,UScoreMonkey);
+
 #endif // NATIVES_ONLY
 #endif // __STATIC_LINK
 
 #ifdef VERIFY_CLASS_SIZES
 VERIFY_CLASS_SIZE_NODIE(UWeaponPanel)
+VERIFY_CLASS_SIZE_NODIE(UBrowserMonkey)
+VERIFY_CLASS_SIZE_NODIE(UNetMonkey)
+VERIFY_CLASS_SIZE_NODIE(UScoreMonkey)
 VERIFY_CLASS_SIZE_NODIE(AHackTrigger)
 VERIFY_CLASS_SIZE_NODIE(ATeamMeshActor)
 VERIFY_CLASS_SIZE_NODIE(ADeploySpinner)
 VERIFY_CLASS_SIZE_NODIE(AU2PlayerController)
 VERIFY_CLASS_SIZE_NODIE(AU2Pawn)
 VERIFY_CLASS_SIZE_NODIE(AIconNode)
+VERIFY_CLASS_SIZE_NODIE(AEnergySource)
 VERIFY_CLASS_SIZE_NODIE(ADeploymentPoint)
 #endif // VERIFY_CLASS_SIZES

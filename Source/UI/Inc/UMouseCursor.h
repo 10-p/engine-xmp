@@ -81,6 +81,11 @@ void UI_CALLBACK MousePress_Event( void* Parms );
 void UI_CALLBACK MouseRelease_Event( void* Parms );
 
 virtual void MouseAction();
+#if !U2_RETAIL
+
+// (A mouse cursor made enabled takes its input actions first.)
+void SetEnabledI( UBOOL bEnabled );
+#endif
 
 
 #if MOUSECURSOR_PARTICLESYSTEMS

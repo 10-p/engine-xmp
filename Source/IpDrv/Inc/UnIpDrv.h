@@ -235,7 +235,11 @@ inline int getlocalhostaddr( FOutputDevice& Out, in_addr &HostAddr )
 		HOSTENT* HostEnt = gethostbyname( appToAnsi(HostName) );
 		if( HostEnt==NULL )
 		{
+#if U2_RETAIL
 			Out.Logf( TEXT("gethostbyname failed (%s)"), SocketError() );
+#else
+			Out.Logf( TEXT("gethostbyname failed (%s) ... can't get local IP."), SocketError() );	// (CE IpDrv.dll 0x10703400)
+#endif
 		}
 		else if( HostEnt->h_addrtype!=PF_INET )
 		{
@@ -294,6 +298,27 @@ inline in_addr getlocalbindaddr( FOutputDevice& Out )
 #if U2_RETAIL
 #include "Retail/IpDrvClasses.h"
 #else
+// IpDrv's exported script structs, which the class header's exporter does not write (IpDrv.dll exports their members).
+struct IPDRV_API FMD5UpdateData
+{
+    FString Guid;
+    FString MD5;
+    INT Revision;
+    friend IPDRV_API FArchive& operator<<(FArchive& Ar,FMD5UpdateData& MyMD5UpdateData)
+    {
+        return Ar << MyMD5UpdateData.Guid << MyMD5UpdateData.MD5 << MyMD5UpdateData.Revision;
+    }
+};
+struct IPDRV_API FQueryData
+{
+    FString Key;
+    FString Value;
+    BYTE QueryType;
+    friend IPDRV_API FArchive& operator<<(FArchive& Ar,FQueryData& MyQueryData)
+    {
+        return Ar << MyQueryData.Key << MyQueryData.Value << MyQueryData.QueryType;
+    }
+};
 #include "IpDrvClasses.h"
 #endif
 #include "HTTPDownload.h"

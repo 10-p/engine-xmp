@@ -1152,6 +1152,9 @@ UChannel* UNetConnection::CreateChannel( EChannelType ChType, UBOOL bOpenedLocal
 // Poll the connection.
 // If it is timed out, close it.
 //
+#if !U2_RETAIL
+// (CE Engine.dll 0x1054b670)
+#endif
 void UNetConnection::Tick()
 {
 	guard(UNetConnection::Tick);
@@ -1262,6 +1265,15 @@ void UNetConnection::Tick()
 			FLOAT ModifiedLag = BestLag + 1.2 * PktLoss;
 			if ( Actor->myHUD )
 			Actor->myHUD->bBadConnectionAlert = !InternalAck && ((ModifiedLag>0.8 || CurrentNetSpeed * (1 - PktLoss)<2000) && ActorChannels.FindRef(Actor)) || InPackets < 2;
+		}
+#endif
+#if !U2_RETAIL
+		// The player controller says whether its connection is bad (lag and loss, or too few packets).
+		if( Actor )
+		{
+			FLOAT PktLoss = ::Max(InLoss, OutLoss) * 0.01f;
+			FLOAT ModifiedLag = BestLag + 1.2 * PktLoss;
+			Actor->bBadConnectionAlert = (!InternalAck && ((ModifiedLag>0.8 || CurrentNetSpeed * (1 - PktLoss)<2000) && ActorChannels.FindRef(Actor))) || InPackets < 2;
 		}
 #endif
 		// Init counters.

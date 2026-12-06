@@ -22,6 +22,7 @@
 	if( Ar.IsLoading() ) \
 		c = (c##Index>=0) ? DynamicCastChecked<type>(Components(c##Index)) : NULL; \
 
+#if U2_RETAIL
 #define SERIALIZE_PATHED_COMPONENT(type,c) \
 	struct c##Fixup{ static void UI_CALLBACK Fixup( FArchive& Ar, void* _owner ){ \
 		guard(c##Fixup); \
@@ -37,6 +38,27 @@
 		unguard }}; \
 	((FArchiveUI&)Ar).NeedsFixup(this,c##Fixup::Fixup); \
 
+#else
+// A component pointer saved as the component's path from the root: saving checks it is set, loading finds the
+// component by its path and checks its class (ctype).
+#define SERIALIZE_PATHED_COMPONENT(type,c) SERIALIZE_PATHED_COMPONENT_EX(type,c,UComponent)
+#define SERIALIZE_PATHED_COMPONENT_EX(type,c,ctype) \
+	struct c##Fixup{ static void UI_CALLBACK Fixup( FArchive& Ar, void* _owner ){ \
+		guard(c##Fixup); \
+		type* owner = (type*)_owner; \
+		uiPath Path; \
+		if( Ar.IsSaving() ){ \
+			if(!owner->c) appErrorf(TEXT("Attempt to serialize NULL pathed component!")); \
+			Path = owner->c->GetFullPath(); } \
+		Ar << Path; \
+		if( Ar.IsLoading() ){ \
+			owner->c = DynamicCast<ctype>(GetGConsole()->Root->GetComponent(Path)); \
+			if(!owner->c) appErrorf(TEXT("Component<") TEXT(#ctype) TEXT("> not found! (%s)"),*GetPathString(Path)); } \
+		unguard }}; \
+	if( Ar.IsSaving() ) check((c)!=NULL); \
+	((FArchiveUI&)Ar).NeedsFixup(this,c##Fixup::Fixup); \
+
+#endif
 #define SERIALIZE_MOUSE(type) \
 	struct type##MouseFixup{ static void UI_CALLBACK Fixup( FArchive& Ar, void* _owner ){ \
 		guard(type##MouseFixup); \

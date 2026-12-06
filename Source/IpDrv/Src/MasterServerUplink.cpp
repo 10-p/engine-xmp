@@ -251,6 +251,7 @@ public:
 		unguard;
 	}
 
+	// (CE IpDrv.dll 0x10713d20) With the master server's ini commands MTS_UpdateOption and MTS_CheckOption.
 	void OnDataReceived()
 	{
 		guard(FMasterServerUplinkLink::OnDataReceived);
@@ -449,6 +450,26 @@ public:
 
 								GE->SaveMD5Database();
 							}
+						}
+						break;
+					case MTS_UpdateOption:
+						{
+							// The master server sets an ini value of this server.
+							FString Section, Key, Value;
+							INT Unused;
+							*ArRecv << Section << Key << Value << Unused;
+							GConfig->SetString( *Section, *Key, *Value );
+						}
+						break;
+					case MTS_CheckOption:
+						{
+							// The master server asks for an ini value of this server.
+							FString Section, Key, Value;
+							*ArRecv << Section << Key;
+							GConfig->GetString( *Section, *Key, Value );
+							BYTE Reply = STM_CheckOptionReply;
+							*ArSend << Reply << Section << Key << Value;
+							ArSend->Flush();
 						}
 						break;
 					default:

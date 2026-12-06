@@ -318,10 +318,18 @@ void UTcpNetDriver::LowLevelDestroy()
 	// Close the socket.
 	if( Socket )
 	{
+#if U2_RETAIL
 		if( closesocket(Socket) )
 			debugf( NAME_Exit, TEXT("WinSock closesocket error (%i)"), WSAGetLastError() );
 		Socket=NULL;
 		debugf( NAME_Exit, TEXT("WinSock shut down") );
+#else
+		// (CE IpDrv.dll 0x10718620)
+		if( closesocket(Socket) )
+			debugf( NAME_Exit, TEXT("TcpNetDriver: Socket close error (%i)"), WSAGetLastError() );
+		Socket=NULL;
+		debugf( NAME_Exit, TEXT("Socket shut down") );
+#endif
 	}
 
 	unguard;
@@ -341,7 +349,11 @@ UBOOL UTcpNetDriver::InitBase( UBOOL Connect, FNetworkNotify* InNotify, FURL& UR
 	if( Socket == INVALID_SOCKET )
 	{
 		Socket = 0;
+#if U2_RETAIL
 		Error = FString::Printf( TEXT("WinSock: socket failed (%i)"), SocketError() );
+#else
+		Error = FString::Printf( TEXT("TcpNetDriver: socket failed (%i)"), SocketError() );	// (CE IpDrv.dll 0x10718e30)
+#endif
 		return 0;
 	}
 	UBOOL TrueBuffer=1;

@@ -19,6 +19,11 @@ UHTTPDownload::UHTTPDownload()
 	ServerSocket = INVALID_SOCKET;
 	ResolveInfo = NULL;
 	HTTPState = HTTP_Initialized;
+#if !U2_RETAIL
+	// (CE IpDrv.dll 0x10704d80) The sockets may not be up yet when a download starts.
+	FString Error;
+	InitSockets( Error );
+#endif
 	unguard;
 }
 void UHTTPDownload::Serialize( FArchive& Ar )
@@ -43,7 +48,13 @@ static FString FormatFilename( const TCHAR* InFilename )
 	FString Result;
 	for( INT i=0;InFilename[i];i++ )
 	{
+#if U2_RETAIL
 		if( (InFilename[i]>='a'&&InFilename[i]<='z') || (InFilename[i]>='A'&&InFilename[i]<='Z') || (InFilename[i]>='0'&&InFilename[i]<='9') )
+#else
+		// (CE IpDrv.dll 0x10702790) URL characters stay as they are.
+		TCHAR c = InFilename[i];
+		if( (c>='a'&&c<='z') || (c>='A'&&c<='Z') || (c>='0'&&c<='9') || c=='/' || c=='?' || c=='&' || c=='.' || c=='=' || c=='-' )
+#endif
 			Result = Result + FString::Printf(TEXT("%c"),InFilename[i]);
 		else
 			Result = Result + FString::Printf(TEXT("%%%02x"),InFilename[i]);
@@ -129,7 +140,9 @@ void UHTTPDownload::Tick(void)
 				HTTPState  = HTTP_Closed;
 				return;
 			}
+#if U2_RETAIL
 			SetSocketLinger( ServerSocket );
+#endif
 			LocalAddr.sin_family      = AF_INET;
 			LocalAddr.sin_addr        = getlocalbindaddr( *GLog );
 			if( !bindnextport( ServerSocket, &LocalAddr, 20, 1 ) )
@@ -141,7 +154,17 @@ void UHTTPDownload::Tick(void)
 			}
 			SetNonBlocking( ServerSocket );
 			INT err = connect( ServerSocket, (SOCKADDR*) &ServerAddr, sizeof(ServerAddr) );
+#if U2_RETAIL
 			if ( err == SOCKET_ERROR && WSAGetLastError() != WSAEWOULDBLOCK )
+#else
+			// (CE IpDrv.dll 0x10703dd0) No linger on the socket; a connection still in progress is no error.
+			INT ConnectError = err == SOCKET_ERROR ? WSAGetLastError() : 0;
+#if __WINSOCK__
+			if ( err == SOCKET_ERROR && ConnectError != WSAEINPROGRESS && ConnectError != WSAEWOULDBLOCK )
+#else
+			if ( err == SOCKET_ERROR && ConnectError != EINPROGRESS && ConnectError != EWOULDBLOCK )
+#endif
+#endif
 			{
 				debugf( NAME_DevNet, TEXT("HTTPDownload: connect() failed") );
 				DownloadError( LocalizeError( TEXT("ConnectionFailed"), TEXT("Engine") ) );

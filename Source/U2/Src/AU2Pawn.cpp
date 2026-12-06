@@ -1,5 +1,4 @@
 #include "U2.h"
-#include "FLineManager.h"
 
 //!! fix excessive use of Cast<AU2PlayerController>(Controller) (see also TRYINGTOMANTLE macro)
 
@@ -13,25 +12,19 @@ const FLOAT LandedReachUpFudgeFactor		= 8.0f;					// used to handle mantling imm
 const FLOAT MantleDestZFudgeFactor			= 5.0f;					// make CC go a bit above height of ledge before ending mantling
 const FLOAT TraceLenFudgeFactor				= 5.0f;					// trace a little further than strictly necessary (5.0 should be fine)
 
-//const FLOAT TraceStartFudgeFactor			= 0.01f;				// mdf-tbr:
-static INT MantleKey = -1;											// mdf-tbr -- debugging
-
 #define TRYINGTOMANTLE (Cast<AU2PlayerController>(Controller) && Cast<AU2PlayerController>(Controller)->TryingToMantle())
 
 //-----------------------------------------------------------------------------
 // mantling support
 //-----------------------------------------------------------------------------
 
-void AU2Pawn::MantleBegin( const FCheckResult& HitLedge, UBOOL bStanding )
+void AU2Pawn::MantleBegin( const FCheckResult& HitLedge, UBOOL bStanding )	// (CE U2.dll 0x10004750)
 {
 	MantleDestination = HitLedge.Location;
 	MantleDestination.Z += CollisionHeight + MantleDestZFudgeFactor;
 
 	// determine mantle height for synching animation (Note: CC's generally float above ground by ~4.6 units?)
 	MantleHeight = (  bStanding ? HitLedge.Location.Z - (Location.Z-CollisionHeight) : 9999.0f );
-
-	if( MantleDebugLevel >= 2 )
-		debugf( TEXT("%0.3f MANTLEDEBUG: Mantle begin (bStanding: %d) (hit: %s ledge height: %f units (%f, HitFloor Actor: %s)"), TIMESECONDS, bStanding, HitLedge.Actor->GetName(), MantleHeight, HitLedge.Location.Z );
 
 	bMantling = true;
 	setPhysics( PHYS_Flying );
@@ -40,43 +33,18 @@ void AU2Pawn::MantleBegin( const FCheckResult& HitLedge, UBOOL bStanding )
 
 //-----------------------------------------------------------------------------
 
-void AU2Pawn::MantleEnd()
+void AU2Pawn::MantleEnd()	// (CE U2.dll 0x10004890)
 {
-	if( MantleDebugLevel >= 2 && TRYINGTOMANTLE )
-		debugf( TEXT("%0.3f MANTLEDEBUG: MantleEnd"), TIMESECONDS );
-
 	bMantling = false;
 	if( Physics == PHYS_Flying )
-	{
-		if( MantleDebugLevel >= 2 && TRYINGTOMANTLE )
-			debugf( TEXT("%0.3f MANTLEDEBUG: MantleEnd setting physics to PHYS_Falling"), TIMESECONDS );
 		setPhysics( PHYS_Falling );
-	}
 	if( Cast<AU2PlayerController>(Controller) )
 		Cast<AU2PlayerController>(Controller)->eventMantleEnd();
 }
 
 //-----------------------------------------------------------------------------
 
-static void ShowTrace( APawn* P, const FVector& TraceStart, const FVector& TraceEnd, UBOOL bMantling, UBOOL bStanding )
-{
-	FPlane Color;
-
-	if( bMantling )
-	{
-	 	Color = bStanding ? COLOR_BLUE : COLOR_GREEN;
-	}
-	else
-	{
-	 	Color = bStanding ? COLOR_WHITE : COLOR_RED;
-	}
-
- 	FLineManager::GetInstance()->AddArrow( MantleKey, TraceStart, TraceEnd, Color, Color );
-}
-
-//-----------------------------------------------------------------------------
-
-UBOOL AU2Pawn::ActorFits( const FVector& Destination )
+UBOOL AU2Pawn::ActorFits( const FVector& Destination )	// (CE U2.dll 0x10004060)
 {
 	UBOOL bFits = false;
 	
@@ -87,11 +55,6 @@ UBOOL AU2Pawn::ActorFits( const FVector& Destination )
 	{
 		// mdf-tbd: also check that actor will be able to move vertically up?
 		bFits = true;
-	}
-	else
-	{
-		if( MantleDebugLevel >= 3 && TRYINGTOMANTLE )
-			debugf( TEXT("%0.3f MANTLEDEBUG: Couldn't set location to mantle location"), TIMESECONDS );
 	}
 					
 	// restore saved location (1=don't actually encroach actors, 0=don't check for fit)
@@ -115,12 +78,9 @@ void AU2Pawn::GetBaseHandsInfo( const FVector& BaseLocation, const FRotator& Bas
 
 //-----------------------------------------------------------------------------
 
-UBOOL AU2Pawn::FindMantleSpot( FCheckResult& Hit, const FVector& Start, const FVector& End )
+UBOOL AU2Pawn::FindMantleSpot( FCheckResult& Hit, const FVector& Start, const FVector& End )	// (CE U2.dll 0x10004210)
 {
 	GetLevel()->SingleLineCheck( Hit, 0, End, Start, MantleTraceFlags );
-
-	if( MantleDebugLevel >= 3 && TRYINGTOMANTLE )
-		debugf( TEXT("%0.3f MANTLEDEBUG: Hit Actor: %s (Normal.Z: %f)"), TIMESECONDS, Hit.Actor ? Hit.Actor->GetName() : TEXT("None"), Hit.Actor ? Hit.Normal.Z : 0.0 );
 
 	return( Hit.Actor != NULL &&
 			Hit.Actor->bCanMantle &&
@@ -135,13 +95,9 @@ UBOOL AU2Pawn::FindMantleSpot( FCheckResult& Hit, const FVector& Start, const FV
 // Standing -- is there a ledge within reach?
 
 //mdf-tbi: UBOOL AU2Pawn::TryToReachLedge( const FVector& HandsLocation, BaseHandsLocation )
-UBOOL AU2Pawn::TryToReachLedge( const FVector& HandsLocation )
+UBOOL AU2Pawn::TryToReachLedge( const FVector& HandsLocation )	// (CE U2.dll 0x10004980)
 {
 	UBOOL bFoundLedge = false;
-	FLOAT TraceLen = -32.0f;
-
-	if( MantleDebugLevel >= 3 && TRYINGTOMANTLE )
-		debugf( TEXT("%0.3f MANTLEDEBUG: HandsLocation: %f,%f,%f"), TIMESECONDS, HandsLocation.X, HandsLocation.Y, HandsLocation.Z );
 
 	// make sure start point not in geometry (end point can be in geometry)
 	if( GetLevel()->Model->PointRegion( GetLevel()->GetLevelInfo(), HandsLocation ).ZoneNumber != 0 )
@@ -149,15 +105,12 @@ UBOOL AU2Pawn::TryToReachLedge( const FVector& HandsLocation )
 		// start point is in the level
 
 		// trace from hands position down but not far enough to hit ledge that is jumpable from base of CC
-		TraceLen = 2*CollisionHeight + MantleHandsUpwardReach - UCONST_MAXJUMPHEIGHT + TraceLenFudgeFactor;
+		FLOAT TraceLen = 2*CollisionHeight + MantleHandsUpwardReach - UCONST_MAXJUMPHEIGHT + TraceLenFudgeFactor;
    
    		// see if we hit an appropriate ledge
    		FCheckResult Hit(1.0f);
 		if( FindMantleSpot( Hit, HandsLocation, HandsLocation - TraceLen * FVector(0,0,1) ) )
    		{
-			if( MantleDebugLevel >= 2 && TRYINGTOMANTLE )
-				debugf( TEXT("%0.3f MANTLEDEBUG: Hit Actor: %s (Normal.Z: %f)"), TIMESECONDS, Hit.Actor ? Hit.Actor->GetName() : TEXT("None"), Hit.Actor ? Hit.Normal.Z : 0.0 );
-
    			// make sure player can fit at that location
    			if( ActorFits( Hit.Location+CollisionHeight*FVector(0,0,1) ) )
    			{
@@ -183,14 +136,6 @@ UBOOL AU2Pawn::TryToReachLedge( const FVector& HandsLocation )
    			}
    		}
    	}
-   	else
-   	{
-		if( MantleDebugLevel >= 3 && TRYINGTOMANTLE )
-			debugf( TEXT("%0.3f MANTLEDEBUG: HandsLocation not in level or not in same zone as player: %f,%f,%f"), TIMESECONDS, HandsLocation.X, HandsLocation.Y, HandsLocation.Z );
-   	}
-
-	if( MantleDebugLevel >= 1 && TRYINGTOMANTLE )
-		ShowTrace( this, HandsLocation, HandsLocation - TraceLen * FVector(0,0,1), bFoundLedge, true );
 	
 	return bFoundLedge;
 }
@@ -198,7 +143,7 @@ UBOOL AU2Pawn::TryToReachLedge( const FVector& HandsLocation )
 //-----------------------------------------------------------------------------
 // Falling (up or down) -- is there a ledge within reach?
 
-UBOOL AU2Pawn::TryToCatchLedge( const FVector& TraceStart, const FVector& TraceEnd )
+UBOOL AU2Pawn::TryToCatchLedge( const FVector& TraceStart, const FVector& TraceEnd )	// (CE U2.dll 0x10004c00)
 {
 	UBOOL bFoundLedge = false;
 
@@ -219,9 +164,6 @@ UBOOL AU2Pawn::TryToCatchLedge( const FVector& TraceStart, const FVector& TraceE
 				if( (Velocity.Z  < 0.0f && VSize > MaxFallingMantleSpeed) ||
 					(Velocity.Z >= 0.0f && VSize > MaxRisingMantleSpeed) )
 				{
-					if( MantleDebugLevel >= 2 )
-						debugf( TEXT("%0.3f MANTLEDEBUG: found ledge but player %s too fast!"), TIMESECONDS, Velocity.Z < 0.0f ? TEXT("falling") : TEXT("rising") );
-						
 					if( Velocity.Z < 0.0f )
 					{
 						// too fast but let script code know mantle almost happened
@@ -252,8 +194,6 @@ UBOOL AU2Pawn::TryToCatchLedge( const FVector& TraceStart, const FVector& TraceE
 					NewLocation.Z = Hit.Location.Z - (CollisionHeight + MantleHandsUpwardReach);
 		
 					// try to place an appropriate distance away from the mantle destination (1=don't actually encroach actors, 0=check for fit)
-					//ADDACTOR( this, COLOR_GREY );
-					
 		   			if( GetLevel()->FarMoveActor( this, NewLocation, 1, 0 ) )
 		   			{
 	   					// try to cozy the actor up to the ledge as much as possible (otherwise
@@ -280,14 +220,10 @@ UBOOL AU2Pawn::TryToCatchLedge( const FVector& TraceStart, const FVector& TraceE
 	   	   				MantleBegin( Hit, false );
 	   	   				bFoundLedge	= true;
 		   			}
-					//ADDACTOR( this, COLOR_PINK );
 		   		}
 			}
 		}
 	}
-
-	if( MantleDebugLevel >= 1 && TRYINGTOMANTLE )
-		ShowTrace( this, TraceStart, TraceEnd, bFoundLedge, false );
 	
 	return bFoundLedge;
 }
@@ -377,15 +313,9 @@ void AU2Pawn::CheckForLedge( UBOOL bStanding, const FVector& OldLocation, const 
 //-----------------------------------------------------------------------------
 // Caller can check bMantling to determine if this results in mantling.
 
-void AU2Pawn::MantleCheck( UBOOL bStanding, const FVector& OldLocation, const FRotator& OldRotation )
+void AU2Pawn::MantleCheck( UBOOL bStanding, const FVector& OldLocation, const FRotator& OldRotation )	// (CE U2.dll 0x100056f0)
 {
 	guard(AU2Pawn::MantleCheck);
-
-	if( MantleDebugLevel >= 1 && TRYINGTOMANTLE )
-	{
-		if( MantleKey == -1 )
-			MantleKey = FLineManager::GetInstance()->AllocateLineList();
-	}
 
 	// make sure mantling not blocked out
 	if( TIMESECONDS >= NextCheckMantleTime )
@@ -397,8 +327,6 @@ void AU2Pawn::MantleCheck( UBOOL bStanding, const FVector& OldLocation, const FR
 			(bStanding || (PhysicsVolume && !PhysicsVolume->bWaterVolume) ) )	// standing or not in a water zone
 		{
 			// see if there is an appropriate ledge in front of the player
-			if( MantleDebugLevel >= 2 && TRYINGTOMANTLE )
-				debugf( TEXT("%0.3f MANTLEDEBUG: checking for ledge!"), TIMESECONDS );
 			CheckForLedge( bStanding, OldLocation, OldRotation );
 		}
 	}
@@ -408,12 +336,11 @@ void AU2Pawn::MantleCheck( UBOOL bStanding, const FVector& OldLocation, const FR
 
 //-----------------------------------------------------------------------------
 
-void AU2Pawn::setPhysics( BYTE NewPhysics, AActor *NewFloor, FVector NewFloorV )
+// A living pawn stops mantling when it leaves flying, checks for a ledge when it jumps or lands, and its jump jet's
+// thrust ends with any change of physics.
+void AU2Pawn::setPhysics( BYTE NewPhysics, AActor *NewFloor, FVector NewFloorV )	// (CE U2.dll 0x10005830)
 {
 	BYTE OldPhysics	= Physics;
-
-	if( MantleDebugLevel >= 2 && TRYINGTOMANTLE )
-		debugf( TEXT("%0.3f MANTLEDEBUG: setPhysics -- OldPhysics: %d  NewPhysics: %d  Velocity.Z: %0.3f Location.Z: %0.3f"), TIMESECONDS, OldPhysics, NewPhysics, Velocity.Z, Location.Z );
 
 	Super::setPhysics( NewPhysics, NewFloor );
 
@@ -422,40 +349,34 @@ void AU2Pawn::setPhysics( BYTE NewPhysics, AActor *NewFloor, FVector NewFloorV )
 		if( bMantling && NewPhysics != PHYS_Flying )
 		{
 			// abort mantling since physics no longer appropriate
-			if( MantleDebugLevel >= 2 && TRYINGTOMANTLE )
-				debugf( TEXT("%0.3f MANTLEDEBUG: mantle end because physics no longer phys_flying"), TIMESECONDS);
 			MantleEnd();
 		}
 
 		if( OldPhysics == PHYS_Walking && NewPhysics == PHYS_Falling && Velocity.Z>0 )
 		{
 			// jumping -- check for mantling situation
-			if( MantleDebugLevel >= 2 && TRYINGTOMANTLE )
-				debugf( TEXT("%0.3f MANTLEDEBUG: doing jumping mantle check Location.Z=%0.3f"), TIMESECONDS, Location.Z );
 			MantleCheck( true );
 		}
 
 		else if( OldPhysics == PHYS_Falling && NewPhysics == PHYS_Walking && Velocity.Z<0 )
 		{
 			// NOTE: Pawn's Z location is generally somewhat lower on landing vs standing
-			if( MantleDebugLevel >= 2 && TRYINGTOMANTLE )
-				debugf( TEXT("%0.3f MANTLEDEBUG: doing landed mantle check Location.Z=%0.3f"), TIMESECONDS, Location.Z );
 			MantleCheck( true );
 		}
+
+		JumpJetTimer = 0;
 	}
 }
 
 //-----------------------------------------------------------------------------
 
-void AU2Pawn::physFlying( FLOAT deltaTime, INT Iterations )
+void AU2Pawn::physFlying( FLOAT deltaTime, INT Iterations )	// (CE U2.dll 0x100059c0)
 {		
 	if( bMantling )
 	{
 		if( !TRYINGTOMANTLE )
 		{
 			// player no longer trying to mantle
-			if( MantleDebugLevel >= 2 && TRYINGTOMANTLE )
-				debugf( TEXT("%0.3f MANTLEDEBUG: mantle end because player no longer trying to mantle"), TIMESECONDS );
 		 	MantleEnd();
 		}
 		else
@@ -467,25 +388,11 @@ void AU2Pawn::physFlying( FLOAT deltaTime, INT Iterations )
 			// see if vertical limit reached or player stuck
 			UBOOL bEndMantle = false;
 			if( Location.Z >= MantleDestination.Z && (Location - MantleDestination).Size2D() < 5.0f )
-			{
 				bEndMantle = true;
-				if( MantleDebugLevel >= 2 )
-					debugf( TEXT("%0.3f MANTLEDEBUG: mantle end because destination reached"), TIMESECONDS );
-			}
 			else if( (Location.Z - MantleDestination.Z) > CollisionRadius )
-			{
 				bEndMantle = true;
-				if( MantleDebugLevel >= 2 )
-					debugf( TEXT("%0.3f MANTLEDEBUG: mantle end because got too high!"), TIMESECONDS );
-			}
 			if( (Location - OldLocation).Size() < 0.001f )
-			{
 				bEndMantle = true;
-				if( MantleDebugLevel >= 2 )
-					debugf( TEXT("%0.3f MANTLEDEBUG: mantle end because stuck"), TIMESECONDS );
-				if( MantleDebugLevel >= 3 )
-					ADDACTOR( this,  COLOR_RED );
-			}
 			
 			if( bEndMantle )
 			{
@@ -501,50 +408,30 @@ void AU2Pawn::physFlying( FLOAT deltaTime, INT Iterations )
 
 //-----------------------------------------------------------------------------
 
-void AU2Pawn::physFalling( FLOAT deltaTime, INT Iterations )
+// A living pawn's jump jet thrusts upwards once its delay has run out, for what is left of its time; then the
+// falling, and a check for a ledge while still falling.
+void AU2Pawn::physFalling( FLOAT deltaTime, INT Iterations )	// (CE U2.dll 0x10005bc0)
 {
 	guard(AU2Pawn::physFalling);
 
 	FVector  OldLocation = Location;
 	FRotator OldRotation = Rotation;
 
-	//ADDACTOR( this, COLOR_MAGENTA );
-
-	if( bDoubleJumping )
+	if( Health > 0 )
 	{
-		if( JumpJetDuration <= 0.1 )
+		DelayJumpJetTimer -= deltaTime;
+		if( DelayJumpJetTimer <= 0.0f && JumpJetTimer > 0.0f )
 		{
-			Velocity.Z += JumpJetZ;
-			bDoubleJumping = false;
-		}
-		else
-		{
-			if( Level->TimeSeconds - DoubleJumpStartSecs < JumpJetDuration )
-			{
-				//==================== For taking Owner.Mass into account =============
-				// the 0.001 is to convert the mass to a reasonable number, 1- inverts it
-				//	Velocity.Z += (Thrust * DeltaTime)*(1-(Owner.Mass*0.001));
-				Velocity.Z += (JumpJetZ * deltaTime / JumpJetDuration);		//!! * Iterations
-			}
-			else
-			{
-				bDoubleJumping = false;
-			}
+			Velocity.Z += JumpJetZ / JumpJetDuration * Min( deltaTime, JumpJetTimer );
+			JumpJetTimer -= deltaTime;
 		}
 	}
 
 	Super::physFalling( deltaTime, Iterations );
 
 	// NOTE: physics might have changed in call to Super, e.g. if Pawn landed, so make sure still falling
-	if( Health > 0 )
-	{
-		if( Physics == PHYS_Falling )
-		{
-			if( MantleDebugLevel >= 2 && TRYINGTOMANTLE )
-				debugf( TEXT("%0.3f MANTLEDEBUG: doing PHYS_Falling check Location.Z=%0.3f"), TIMESECONDS, Location.Z );
-			MantleCheck( false, OldLocation, OldRotation );
-		}
-	}
+	if( Health > 0 && Physics == PHYS_Falling )
+		MantleCheck( false, OldLocation, OldRotation );
 	
 	unguard;
 }

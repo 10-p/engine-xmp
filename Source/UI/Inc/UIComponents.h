@@ -432,6 +432,12 @@ public:
 	class UScrollBar* SBVertical;
 	class UScrollBar* SBHorizontal;
 	class UResizeHandleSE* SizeHandle;
+#if !U2_RETAIL
+	class UMoveHandle* MoveHandle;
+	FDimension MinSize;
+	BITFIELD bClampToFrame:1 GCC_PACK(4);	// no bigger than the frame's contents.
+	BITFIELD bPushOutControls:1;			// scroll bars and handles outside of the frame's area.
+#endif
 	DECLARE_UI_CLASS(UScrollFrame,UFixedSizeContainer)
 	//overrides
 	void Serialize( FArchive &Ar );
@@ -442,12 +448,19 @@ public:
 	//interface
 	virtual void Init();
 	virtual void SetMouse( UMouseCursor* M );	// !!must call Init first!!
+#if !U2_RETAIL
+	virtual void SetConsole( UUIConsole* C );
+#endif
 	virtual void AddItem( UComponent* C );
 	//frame redirects
 	void		SetFrameLocation( const FPoint& P );
 	FPoint		GetFrameLocation();
 	void		SetFrameSize( const FDimension& D );
 	FDimension	GetFrameSize();
+#if !U2_RETAIL
+	void		UpdateScrollBarV();
+	void		UpdateScrollBarH();
+#endif
 private:
 	//ScrollBar hooks
 	void UI_CALLBACK OnGetValueV(void*);
@@ -463,6 +476,11 @@ private:
 	DEFAULT_PROPERTIES
 	{
 		SUPER_PROPS
+#if !U2_RETAIL
+		MinSize=FDimension(160,48);
+		bClampToFrame=true;
+		bPushOutControls=true;
+#endif
 	}
 };
 
@@ -529,10 +547,16 @@ public:
 	//
 	virtual void	Init();
 	virtual void	SetMouse( UMouseCursor* M );	// !!must call Init first!!
+#if !U2_RETAIL
+	virtual void	SetConsole( UUIConsole* C );
+#endif
 	//
 private:
 	void UI_CALLBACK OnUpClick(void*){ ScrollUp(); }
 	void UI_CALLBACK OnDownClick(void*){ ScrollDown(); }
+#if !U2_RETAIL
+	void UI_CALLBACK KeyEvent( void* Parms );
+#endif
 public:
 	//
 	INT GetIntValue(){ return GetValue(); }
@@ -543,6 +567,9 @@ public:
 	void SetSizeI( const FDimension& D );
 	void Update(UPDATE_DEF);
 	void Import( SectionData Section );
+#if !U2_RETAIL
+	UBOOL IsEnabledI();
+#endif
 protected:
 	//Horizontal/Vertical switch functions
 	virtual void	SetPos( UComponent* C, FLOAT Pos );
@@ -556,14 +583,22 @@ protected:
 		Super::Serialize(Ar);
 		SERIALIZE_BOOL(bVertical)
 		Ar << Value << _Min << _Max << _Range << ScrollAmt << PageAmt << RepeatDelay << RepeatRate;
+#if U2_RETAIL
 //!!ARL		Ar << UpButtonUp << UpButtonDown << DownButtonUp << DownButtonDown << BackgroundImage << SliderImage;
+#else
+		Ar << UpButtonUp << UpButtonDown << DownButtonUp << DownButtonDown << BackgroundImage << SliderImage;
+#endif
 	}
 
 	DEFAULT_PROPERTIES
 	{
 		SUPER_PROPS
 		bVertical=true;
+#if U2_RETAIL
 		Size=FDimension(16,16);
+#else
+		Size=FDimension(10,10);
+#endif
 		Value=0.0f;
 		_Min=0.0f;
 		_Max=100.0f;
@@ -618,7 +653,7 @@ public:
 	BITFIELD bReverseJustify:1;
 	BITFIELD bReverseOrder:1;
 #if !U2_RETAIL
-	BITFIELD bShortCircuit;
+	BITFIELD bShortCircuit:1;
 #endif
 	DECLARE_UI_CLASS(UTileContainer,UContainer)
 	//overrides
@@ -896,6 +931,9 @@ public:
 		SUPER_PROPS
 		Style=STY_Alpha;
 		DrawColor=FColor(255,255,255,255);
+#if !U2_RETAIL
+		bVisible=true;
+#endif
 		bEnabled=true;
 	}
 };
@@ -977,9 +1015,16 @@ public:
 	FStringNoInit Text;
 	FStringNoInit Format;
 	BITFIELD bWrap:1 GCC_PACK(4);	// set to true if you want text to wrap within the given size of this label.
+#if !U2_RETAIL
+	BITFIELD bAutoSize:1;			// size to the text (unless the size has an accessor).
+	BITFIELD bColorCodes:1;			// draw the text's color codes as colors.
+#endif
 	DECLARE_UI_CLASS(ULabel,UTextComponentBase)
 	//overrides
 	void SetText( const FString& NewText, UBOOL bNoUpdateSize=false );
+#if !U2_RETAIL
+	virtual void SetText( FLOAT Value, UBOOL bNoUpdateSize=false );
+#endif
 	FString GetText();
 	void Update(UPDATE_DEF);
 	void Import( SectionData Section );
@@ -990,6 +1035,9 @@ public:
 		Super::Serialize(Ar);
 		Ar << Text << Format;
 		SERIALIZE_BOOL(bWrap)
+#if !U2_RETAIL
+		SERIALIZE_BOOL(bAutoSize)
+#endif
 	}
 
 	DEFAULT_PROPERTIES
@@ -997,6 +1045,10 @@ public:
 		SUPER_PROPS
 		DrawOrder=1.0f;
 		Format=TEXT("%3.1f");
+#if !U2_RETAIL
+		bAutoSize=true;
+		bColorCodes=true;
+#endif
 	}
 };
 
@@ -1171,6 +1223,9 @@ public:
 	class UImageComponent* BottomFrameImage;
 	class UComponent* Group;	// used for grouping multiple selectors (this must be a common parent).
 	BITFIELD bHideBorders:1 GCC_PACK(4);
+#if !U2_RETAIL
+	BITFIELD bRefreshOnEnabled:1;
+#endif
 	DECLARE_UI_CLASS(USelector,UContainer)
 	//SelectorList interface
 	virtual void	AddItem( FString Item, ActionEvent* Action=NULL );
@@ -1214,6 +1269,9 @@ public:
 	//component overrides
 	FRectangle GetBoundsI();
 	FRectangle GetScreenBoundsI();
+#if !U2_RETAIL
+	void SetEnabledI( UBOOL bEnabled );
+#endif
 
 	DEFAULT_PROPERTIES
 	{
@@ -1250,6 +1308,7 @@ public:
 
 
 //------------------------------------------------------------------------------
+#if U2_RETAIL
 class UI_API UTextField : public UTextComponentBase
 {
 public:
@@ -1339,6 +1398,95 @@ public:
 		bDeselectOnEnter=true;
 	}
 };
+#else
+class UI_API UTextField : public UTextComponentBase
+{
+public:
+	FStringNoInit TypedStr;
+	FStringNoInit LastStr;
+
+	FStringNoInit Prefix;	// to TypedStr
+	FStringNoInit Postfix;	// to TypedStr
+
+	FColor TextColor;		// Color of the persistent text.
+
+	// Fix ARL: This is a bad precident to set.  This should be added to a container instead.
+	class UComponent* Cursor GCC_PACK(4);	// Set to the component you want drawn as the cursor.
+	INT CursorPos;
+	INT CursorOffset;
+
+	INT InputRangeMax;
+	INT InputRangeMin;
+	TArrayNoInit<INT> IgnoredKeys;
+
+	BITFIELD bPersistent:1 GCC_PACK(4); 	// Keep displaying text after user presses Enter?
+	BITFIELD bAutoSelect:1;					// Automatically select when enabled?
+	BITFIELD bAutoSet:1;					// Deselect(true) sends the text as Enter does.
+	BITFIELD bDeselectOnEnter:1;
+	BITFIELD bAutoSize:1;					// Set to true if you wish this component to automatically resize itself according to the size of the text.
+	BITFIELD bGreedyFocus:1;				// Don't Deselect if click on something else.
+	BITFIELD bEditCurrent:1;				// start editing from the accessor's text.
+
+	BITFIELD bHasFocus:1;
+	BITFIELD bDirtyHist:1;					// used internally to monitor new items added to the history list.
+	BITFIELD bWaitForDraw:1;				// used internally to protect us from grabbing the keystroke that enabled us.
+
+	class UComponent* Group GCC_PACK(4);	// the group selecting this field deselects the others of (GetGroup).
+
+	DECLARE_UI_CLASS(UTextField,UTextComponentBase)
+
+	//native variables.
+	typedef TDoubleLinkList<FString> HistoryNode;
+	HistoryNode* History;
+	//overrides
+	void Constructed();
+	void Destroy();
+	void Update(UPDATE_DEF);
+	void Import( SectionData Section );
+	void SetEnabledI( UBOOL bEnabled );
+	UComponent* GetComponentI( uiPath Path );
+	// (CE UI.dll 0x100056e1)
+	UContainer* GetGroup(){ return Group ? (UContainer*)Group : Super::GetGroup(); }
+	//interface
+	virtual void SetConsole( UUIConsole* C );
+	virtual void SetInputRange( INT IMin, INT IMax );
+	void UI_CALLBACK BeginType(void*);
+	virtual void Deselect( UBOOL bApply=false );
+	virtual void SetMouse( UMouseCursor* M );
+	virtual void SetCursor( UComponent* C );
+	virtual void SetCursorPosition( INT i );
+	virtual INT  GetCursorPosition();
+	virtual INT  GetSelectionLeft();
+	virtual INT  GetSelectionRight();
+	virtual INT  GetSelectionSize();
+	virtual FString GetText();
+	//mouse events
+	void UI_CALLBACK MousePress( void* Parms );
+	//key events
+	void UI_CALLBACK KeyType( void* Parms );
+	void UI_CALLBACK KeyEvent( void* Parms );
+	//helpers
+	UBOOL IsKeyIgnored( INT AsciiVal );
+	void AddIgnoredKey( INT AsciiVal );
+	void RemoveIgnoredKey( INT AsciiVal );
+	UBOOL IsPendingColor();
+
+	void Serialize( FArchive &Ar );
+
+	DEFAULT_PROPERTIES
+	{
+		SUPER_PROPS
+		InputRangeMin=32;
+		InputRangeMax=255;
+		bHasFocus=false;
+		bPersistent=false;
+		bAutoSelect=false;
+		TextColor=FColor(255,128,128,255);
+		bDirtyHist=true;
+		bDeselectOnEnter=true;
+	}
+};
+#endif
 
 
 //------------------------------------------------------------------------------
@@ -1465,7 +1613,12 @@ public:
 	void Serialize( FArchive &Ar )
 	{
 		Super::Serialize(Ar);
+#if U2_RETAIL
 //!!ARL		Ar << Image;
+#else
+		// (CE UI.dll 0x100047a0)
+		Ar << Image;
+#endif
 	}
 
 	DEFAULT_PROPERTIES
@@ -1671,7 +1824,12 @@ public:
 	void Serialize( FArchive &Ar )
 	{
 		Super::Serialize(Ar);
+#if U2_RETAIL
 //!!ARL		Ar << Check;
+#else
+		// (CE UI.dll 0x100031fc)
+		Ar << Check;
+#endif
 		SERIALIZE_BOOL(bChecked)
 	}
 
@@ -1701,7 +1859,12 @@ public:
 	void Serialize( FArchive &Ar )
 	{
 		Super::Serialize(Ar);
+#if U2_RETAIL
 //!!ARL		Ar << DownImage;
+#else
+		// (CE UI.dll 0x10008e22)
+		Ar << DownImage;
+#endif
 	}
 
 	DEFAULT_PROPERTIES
@@ -1734,8 +1897,13 @@ public:
 	{
 		Super::Serialize(Ar);
 		Ar << Index;
+#if U2_RETAIL
 //!!ARL		for(INT i=0;i<Images.Num();i++)
 //!!ARL			Ar << Images(i);
+#else
+		// (CE UI.dll 0x10004e3f)
+		Ar << Images;
+#endif
 		SERIALIZE_BOOL(bAutoResize);
 	}
 
@@ -1762,8 +1930,13 @@ public:
 	void Serialize( FArchive &Ar )
 	{
 		Super::Serialize(Ar);
+#if U2_RETAIL
 //!!ARL		for(INT i=0;i<Images.Num();i++)
 //!!ARL			Ar << Images(i);
+#else
+		// (CE UI.dll 0x10008468)
+		Ar << Images;
+#endif
 		Ar << Tween;
 	}
 
@@ -1912,10 +2085,16 @@ public:
 	virtual void UpdateComponent( UComponent* C, FDimension Delta )=0;
 
 	void Serialize( FArchive &Ar );
+#if !U2_RETAIL
+	void Import( SectionData Section );
+#endif
 
 	DEFAULT_PROPERTIES
 	{
 		SUPER_PROPS
+#if !U2_RETAIL
+		DrawOrder=-999.f;
+#endif
 	}
 };
 //------------------------------------------------------------------------------
@@ -1923,7 +2102,9 @@ class UI_API UMoveHandle : public UComponentHandle
 {
 public:
 	DECLARE_UI_CLASS(UMoveHandle,UComponentHandle)
+#if U2_RETAIL
 	void Update(UPDATE_DEF);
+#endif
 	void UpdateComponent( UComponent* C, FDimension Delta );
 	DEFAULT_PROPERTIES
 	{
@@ -1935,7 +2116,19 @@ public:
 class UI_API UResizeHandle : public UComponentHandle
 {
 public:
+#if !U2_RETAIL
+	FLOAT MinSize;	// the smallest size the handle resizes its target to.
+#endif
 	DECLARE_UI_ABSTRACT_CLASS(UResizeHandle,UComponentHandle)
+#if !U2_RETAIL
+	void Import( SectionData Section );
+	// (CE UI.dll 0x10006f0a)
+	void Serialize( FArchive &Ar )
+	{
+		Super::Serialize(Ar);
+		Ar << MinSize;
+	}
+#endif
 	DEFAULT_PROPERTIES
 	{
 		SUPER_PROPS
@@ -2126,6 +2319,377 @@ public:
 		SUPER_PROPS
 	}
 };
+#if !U2_RETAIL
+
+//------------------------------------------------------------------------------
+// Description: Tiles the items of a range: the items come from its components or
+// from an accessor (ListGetComponent, ListNumItems), and a click on an item sends
+// its index (ListItemSelect).
+//------------------------------------------------------------------------------
+class UI_API UListContainer : public UContainer
+{
+public:
+	FLOAT FixedSpacing;	// height of an item.
+	INT RangeStart;		// first item shown (-1: from the first).
+	INT RangeEnd;		// last item shown (-1: to the last).
+	DECLARE_UI_CLASS(UListContainer,UContainer)
+	//overrides
+	void Update(UPDATE_DEF);
+	void Import( SectionData Section );
+	//component overrides
+	FRectangle GetBoundsI();
+	FRectangle GetScreenBoundsI();
+	//interface
+	INT NumItems();
+	UComponent* GetItem( INT i );
+	// (CE UI.dll 0x10002333)
+	void SetRange( INT Start, INT End ){ RangeStart=Start; RangeEnd=End; }
+	// (CE UI.dll 0x1000934f)
+	void SetRange( INT Count ){ RangeEnd=RangeStart+Count; }
+	// (CE UI.dll 0x10003c33)
+	void ShiftRange( INT Delta ){ RangeStart+=Delta; RangeEnd+=Delta; }
+	// (CE UI.dll 0x1000a76d)
+	void ClearRange(){ RangeStart=-1; RangeEnd=-1; }
+	// (CE UI.dll 0x10005754)
+	INT GetRange(){ return RangeEnd-RangeStart; }
+	INT GetRangeDelta( INT i );
+	UBOOL InRange( INT i );
+	//mouse support
+	void SetMouse( UMouseCursor* M );
+	void UI_CALLBACK MousePress( void* Parms );
+
+	// (CE UI.dll 0x1000a687)
+	void Serialize( FArchive &Ar )
+	{
+		Super::Serialize(Ar);
+		Ar << FixedSpacing;
+	}
+
+	DEFAULT_PROPERTIES
+	{
+		SUPER_PROPS
+		FixedSpacing=16.f;
+		RangeStart=-1;
+		RangeEnd=-1;
+	}
+};
+
+
+//------------------------------------------------------------------------------
+// Description: Two components side by side (or one above the other) with a
+// splitter between them that resizes both.
+//------------------------------------------------------------------------------
+class UI_API UDividedContainer : public UContainer
+{
+public:
+	class USplitter* Splitter;
+	BITFIELD bVertical:1 GCC_PACK(4);	// an upright splitter: the components side by side (else one above the other).
+	FLOAT SplitterSize GCC_PACK(4);
+	DECLARE_UI_CLASS(UDividedContainer,UContainer)
+	//overrides
+	void Import( SectionData Section );
+	void Serialize( FArchive &Ar );
+	//component overrides
+	FRectangle GetBoundsI();
+	//interface
+	virtual void SetComponents( UComponent* A, UComponent* B );
+	virtual void SetMouse( UMouseCursor* M );
+
+	DEFAULT_PROPERTIES
+	{
+		SUPER_PROPS
+		bVertical=true;
+		SplitterSize=4.f;
+	}
+};
+
+
+//------------------------------------------------------------------------------
+// Description: A list of items in columns under a row of headers: the item data
+// comes from script (ItemData, NumItems), a click on a header sorts by its column.
+//------------------------------------------------------------------------------
+class UI_API UMultiColumnList : public UScrollFrame
+{
+public:
+	// A sort column: its header's index in Headers, the offset of its field in an item, its order (0
+	// ascending, 1 descending), and whether the field is a number (else an FString).
+	struct FColumnInfo
+	{
+		INT Header;
+		INT Offset;
+		INT SortOrder;
+		UBOOL bNumeric;
+		friend FArchive &operator<<( FArchive& Ar, FColumnInfo& C )
+			{ return Ar << C.Header << C.Offset << C.SortOrder << C.bNumeric; }
+	};
+	struct FKeyEventInfo
+	{
+		EInputKey Key;
+		ActionEvent* Event;
+	};
+	class UTileContainer* Headers;
+	class UListContainer* List;
+	class UContainer* Templates;
+	class UComponent* Shaper;
+	FLOAT HeaderBuffer;
+	FLOAT HeaderSpacing;
+	FLOAT HeaderHeight;
+	FLOAT ItemHeight;
+	INT ItemSize;			// bytes of an item of ItemData.
+	BYTE* ItemData;			// transient: the items, from the ItemData accessor.
+	INT NumItemsCache;		// transient: the item count, from the NumItems accessor.
+	TArrayNoInit<FColumnInfo> Columns;	// the sort order, first column first.
+	INT Selection;
+	class UComponent* Highlight;
+	class UMouseCursor* Mouse;
+	BITFIELD bSaveConfig:1 GCC_PACK(4);	// column widths kept in UI.ini.
+	TArrayNoInit<FKeyEventInfo> KeyEvents GCC_PACK(4);
+	FLOAT LastClickTime;
+	DECLARE_UI_CLASS(UMultiColumnList,UScrollFrame)
+	//overrides
+	void Destroy();
+	void HandleEvent( uiEvent Event );
+	void Import( SectionData Section );
+	void Serialize( FArchive &Ar );
+	void Init();
+	void SetMouse( UMouseCursor* M );
+	void SetConsole( UUIConsole* C );
+	//component overrides
+	void SetSizeI( const FDimension& D );
+	//interface
+	virtual void AddKeyEvent( EInputKey Key, ActionEvent* Event );
+	virtual void AddHeader( FString Text, FString HeaderTemplate, FString ItemTemplate, FString DividerTemplate, FLOAT Width, FLOAT MinWidth, FString Format );
+	virtual void SetHighlight( UComponent* C );
+	virtual void SetSelection( INT i );
+	//helpers
+	void Resort( INT Column );
+	INT Compare( const BYTE* A, const BYTE* B );
+	void GetColumnInfo( INT ColumnIndex, INT& Offset, INT& Size );
+	//callbacks
+	void UI_CALLBACK FrameLocationModify( void* Parms );
+	void UI_CALLBACK FrameSizeModify( void* Parms );
+	void UI_CALLBACK KeyEvent( void* Parms );
+	void UI_CALLBACK ListGetComponent( void* Parms );
+	void UI_CALLBACK ListItemSelect( void* Parms );
+	void UI_CALLBACK ListNumItems( void* Parms );
+	void UI_CALLBACK ListPreRender( void* Parms );
+	void UI_CALLBACK MouseClickHeader( void* Parms );
+	void UI_CALLBACK OnResizeHeader( void* Parms );
+
+	DEFAULT_PROPERTIES
+	{
+		SUPER_PROPS
+		Size=FDimension(640,480);
+		Location=FPoint(-320,-240);
+		bClampToFrame=false;
+		HeaderBuffer=4.f;
+		HeaderSpacing=6.f;
+		HeaderHeight=20.f;
+		ItemHeight=20.f;
+		Selection=-1;
+	}
+};
+
+
+//------------------------------------------------------------------------------
+// Description: An image drawn in three parts across its width: the left and
+// right ends unscaled (LeftAmt, RightAmt pixels of the image), the middle stretched.
+//------------------------------------------------------------------------------
+class UI_API UImageComponentHS : public UImageComponent
+{
+public:
+	FLOAT LeftAmt;
+	FLOAT RightAmt;
+	DECLARE_UI_CLASS(UImageComponentHS,UImageComponent)
+	//overrides
+	void Update(UPDATE_DEF);
+	void Import( SectionData Section );
+
+	// (CE UI.dll 0x1000a722)
+	void Serialize( FArchive &Ar )
+	{
+		Super::Serialize(Ar);
+		Ar << LeftAmt << RightAmt;
+	}
+
+	DEFAULT_PROPERTIES
+	{
+		SUPER_PROPS
+	}
+};
+
+
+//------------------------------------------------------------------------------
+// Description: An image drawn in three parts down its height: the top and bottom
+// unscaled (TopAmt, BottomAmt pixels of the image), the middle stretched.
+//------------------------------------------------------------------------------
+class UI_API UImageComponentVS : public UImageComponent
+{
+public:
+	FLOAT TopAmt;
+	FLOAT BottomAmt;
+	DECLARE_UI_CLASS(UImageComponentVS,UImageComponent)
+	//overrides
+	void Update(UPDATE_DEF);
+	void Import( SectionData Section );
+
+	// (CE UI.dll 0x100041a6)
+	void Serialize( FArchive &Ar )
+	{
+		Super::Serialize(Ar);
+		Ar << TopAmt << BottomAmt;
+	}
+
+	DEFAULT_PROPERTIES
+	{
+		SUPER_PROPS
+	}
+};
+
+
+//------------------------------------------------------------------------------
+// Description: An image that can be clipped to the frame it is in.
+//------------------------------------------------------------------------------
+class UI_API UImageComponentNC : public UImageComponent
+{
+public:
+	BITFIELD bClip:1 GCC_PACK(4);
+	DECLARE_UI_CLASS(UImageComponentNC,UImageComponent)
+	//overrides
+	void Update(UPDATE_DEF);
+	void Import( SectionData Section );
+	//interface
+	// (CE UI.dll 0x10007f40)
+	UBOOL IsClipped(){ return bClip; }
+	// (CE UI.dll 0x10004be7)
+	void SetClip( UBOOL bNewClip ){ bClip=bNewClip; }
+
+	// (CE UI.dll 0x1000a4d4)
+	void Serialize( FArchive &Ar )
+	{
+		Super::Serialize(Ar);
+		SERIALIZE_BOOL(bClip)
+	}
+
+	DEFAULT_PROPERTIES
+	{
+		SUPER_PROPS
+	}
+};
+
+
+//------------------------------------------------------------------------------
+// Description: A multi-state component with an enabled state of its own (its
+// states are not asked), that handles no events while disabled.
+//------------------------------------------------------------------------------
+class UI_API UMultiStateComponentEnabled : public UMultiStateComponent
+{
+public:
+	BITFIELD bEnabled:1 GCC_PACK(4);
+	DECLARE_UI_CLASS(UMultiStateComponentEnabled,UMultiStateComponent)
+	//overrides
+	void HandleEvent( uiEvent Event );
+	// (CE UI.dll 0x10003e7c)
+	void SetEnabledI( UBOOL bInEnabled ){ bEnabled=bInEnabled; }
+	// (CE UI.dll 0x100059e3)
+	UBOOL IsEnabledI(){ return bEnabled; }
+
+	DEFAULT_PROPERTIES
+	{
+		SUPER_PROPS
+	}
+};
+
+
+//------------------------------------------------------------------------------
+// Description: Draws the radar's blips: one image of its images for each actor of
+// the level's radar list and each actor the game replicates, placed by where the
+// actor is from the player, no farther out than Radius.
+//------------------------------------------------------------------------------
+class UI_API URadarMgr : public UMultiImageComponent
+{
+public:
+	class AActor* CurrentActor;	// transient: the actor of the blip being drawn (RadarMgrEvent).
+	FLOAT Radius;
+	DECLARE_UI_CLASS(URadarMgr,UMultiImageComponent)
+	//overrides
+	void Update(UPDATE_DEF);
+	void Import( SectionData Section );
+	// (CE UI.dll 0x10009fbb)
+	UBOOL IsEnabledI(){ return true; }
+	//helpers
+	UBOOL ComputeScreenLocation( FVector Location, FVector ViewLocation, FRotator ViewRotation, FLOAT Scale, FLOAT MapSize );
+
+	DEFAULT_PROPERTIES
+	{
+		SUPER_PROPS
+	}
+};
+
+
+//------------------------------------------------------------------------------
+// Description: A move handle that shows the name, location and size of its target.
+//------------------------------------------------------------------------------
+class UI_API UMoveHandleEd : public UMoveHandle
+{
+public:
+	DECLARE_UI_CLASS(UMoveHandleEd,UMoveHandle)
+	//overrides
+	void Update(UPDATE_DEF);
+
+	DEFAULT_PROPERTIES
+	{
+		SUPER_PROPS
+	}
+};
+
+
+//------------------------------------------------------------------------------
+// Description: The bar between the two components of a divided container:
+// dragging it resizes both, neither below MinSize.
+//------------------------------------------------------------------------------
+class UI_API USplitter : public UComponentHandle
+{
+public:
+	FLOAT MinSize;
+	class UComponent* A;
+	class UComponent* B;
+	DECLARE_UI_ABSTRACT_CLASS(USplitter,UComponentHandle)
+	//overrides
+	void Import( SectionData Section );
+	void Serialize( FArchive &Ar );
+
+	DEFAULT_PROPERTIES
+	{
+		SUPER_PROPS
+		Size=FDimension(4,4);
+		MinSize=16.f;
+		DrawOrder=-1.f;
+	}
+};
+//------------------------------------------------------------------------------
+class UI_API USplitterH : public USplitter
+{
+public:
+	DECLARE_UI_CLASS(USplitterH,USplitter)
+	void UpdateComponent( UComponent* C, FDimension Delta );
+	DEFAULT_PROPERTIES
+	{
+		SUPER_PROPS
+	}
+};
+//------------------------------------------------------------------------------
+class UI_API USplitterV : public USplitter
+{
+public:
+	DECLARE_UI_CLASS(USplitterV,USplitter)
+	void UpdateComponent( UComponent* C, FDimension Delta );
+	DEFAULT_PROPERTIES
+	{
+		SUPER_PROPS
+	}
+};
+#endif
 
 
 #if SUPPORTS_PRAGMA_PACK

@@ -986,6 +986,14 @@ UBOOL USDL2Viewport::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
         Ar.Logf( TEXT("%i"), (ColorBytes?ColorBytes:2)*8 );
         return 1;
     }
+#if !U2_RETAIL
+    else if( ParseCommand(&Cmd,TEXT("GETCOLORDEPTH")) )
+    {
+        // (CE WinDrv.dll UWindowsViewport::Exec 0x111078d0) The depth the render device is set to.
+        Ar.Log( (RenDev && RenDev->Use16bit) ? TEXT("16") : TEXT("32") );
+        return 1;
+    }
+#endif
     else if( ParseCommand(&Cmd,TEXT("GETCOLORDEPTHS")) )
     {
         Ar.Log( TEXT("32") );
@@ -1023,11 +1031,26 @@ UBOOL USDL2Viewport::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
         CmdTemp = appStrchr(Cmd,'x') ? appStrchr(Cmd,'x')+1 : appStrchr(Cmd,'X') ? appStrchr(Cmd,'X')+1 : TEXT("");
         INT BPP=appAtoi(CmdTemp);
         Cmd = CmdTemp;
+#if U2_RETAIL
         UBOOL   Fullscreen = IsFullscreen() || FullscreenOnly;
         if(appStrchr(Cmd,'w') || appStrchr(Cmd,'W'))
             Fullscreen = 0;
         else if(appStrchr(Cmd,'f') || appStrchr(Cmd,'F'))
             Fullscreen = 1;
+#else
+        // (CE WinDrv.dll UWindowsViewport::Exec 0x111078d0) The depth given is kept in the render device's settings
+        // (no depth: the one set); FULLSCREEN= picks the mode.
+        if( BPP == 16 )
+            RenDev->Use16bit = 1;
+        else if( BPP == 32 )
+            RenDev->Use16bit = 0;
+        else
+            BPP = RenDev->Use16bit ? 16 : 32;
+        RenDev->SaveConfig();
+        UBOOL   Fullscreen = IsFullscreen();
+        ParseUBOOL( Cmd, TEXT("FULLSCREEN="), Fullscreen );
+        Fullscreen = Fullscreen || FullscreenOnly;
+#endif
         if( X && Y )
         {
             INT ColorBytes = 0;
@@ -1065,6 +1088,63 @@ UBOOL USDL2Viewport::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
         }
         return 1;
     }
+#if !U2_RETAIL
+    else if( ParseCommand(&Cmd,TEXT("TEMPSETRES")) )
+    {
+        // (CE WinDrv.dll UWindowsViewport::Exec 0x111078d0) SETRES that leaves the client's saved viewport size as
+        // it was.
+        INT X=appAtoi(Cmd);
+        const TCHAR* CmdTemp = appStrchr(Cmd,'x') ? appStrchr(Cmd,'x')+1 : appStrchr(Cmd,'X') ? appStrchr(Cmd,'X')+1 : TEXT("");
+        INT Y=appAtoi(CmdTemp);
+        Cmd = CmdTemp;
+        CmdTemp = appStrchr(Cmd,'x') ? appStrchr(Cmd,'x')+1 : appStrchr(Cmd,'X') ? appStrchr(Cmd,'X')+1 : TEXT("");
+        INT BPP=appAtoi(CmdTemp);
+        Cmd = CmdTemp;
+        UBOOL   Fullscreen = IsFullscreen() || FullscreenOnly;
+        if(appStrchr(Cmd,'w') || appStrchr(Cmd,'W'))
+            Fullscreen = 0;
+        else if(appStrchr(Cmd,'f') || appStrchr(Cmd,'F'))
+            Fullscreen = 1;
+
+        USDL2Client* Client = GetOuterUSDL2Client();
+        INT SavedX = Fullscreen ? Client->FullscreenViewportX : Client->WindowedViewportX;
+        INT SavedY = Fullscreen ? Client->FullscreenViewportY : Client->WindowedViewportY;
+        if( X && Y )
+        {
+            INT ColorBytes = 0;
+            switch( BPP )
+            {
+            case 16:
+                ColorBytes = 2;
+                break;
+            case 24:
+            case 32:
+                ColorBytes = 4;
+                break;
+            }
+            INT DeviceX = X, DeviceY = Y;
+#if !defined(__EMSCRIPTEN__)
+            // Borderless fullscreen keeps the display's size.
+            if( Fullscreen && Client->BorderlessFullscreen )
+                BorderlessSize( Window, DeviceX, DeviceY );
+#endif
+            if( !RenDev->SetRes( this, DeviceX, DeviceY, Fullscreen || FullscreenOnly, ColorBytes, 0 ) )
+                EndFullscreen();
+        }
+        if( Fullscreen )
+        {
+            Client->FullscreenViewportX = SavedX;
+            Client->FullscreenViewportY = SavedY;
+        }
+        else
+        {
+            Client->WindowedViewportX = SavedX;
+            Client->WindowedViewportY = SavedY;
+        }
+        Client->SaveConfig();
+        return 1;
+    }
+#endif
 
     else if( ParseCommand(&Cmd,TEXT("SETMOUSE")) )
     {

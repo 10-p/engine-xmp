@@ -36,20 +36,24 @@ FArchive& operator<<( FArchive &Ar, ActionEvent* &A )
 #else
 			case  7: A = new WeaponEvent				(); break;
 			case  8: A = new PlayerIDEvent				(); break;
-			case  9: A = new KeyframeEvent				(); break;
+			case  9: A = new RadarMgrEvent				(); break;
+			case 10: A = new KeyframeEvent				(); break;
+			case 11: A = new ExpressionEvent			(); break;
+			case 12: A = new GameFlagEvent				(); break;
+			case 13: A = new GRIFlagEvent				(); break;
+			case 14: A = new PlayerCommandEvent			(); break;
+			case 15: A = new EventDisabler				(); break;
+			case 16: A = new EventEnabler				(); break;
+			case 17: A = new TriggerEvent				(); break;
+			case 18: A = new DblClickEvent				(); break;
+			case 19: A = new KeybindTextEvent			(); break;
 #endif
+#if U2_RETAIL
 			case 10: A = new ExpressionEvent			(); break;
 			case 11: A = new GameFlagEvent				(); break;
-#if U2_RETAIL
 			case 12: A = new PlayerCommandEvent			(); break;
 			case 13: A = new EventDisabler				(); break;
 			case 14: A = new EventEnabler				(); break;
-#else
-			case 12: A = new GRIFlagEvent				(); break;
-			case 13: A = new PlayerCommandEvent			(); break;
-			case 14: A = new EventDisabler				(); break;
-			case 15: A = new EventEnabler				(); break;
-			case 16: A = new TriggerEvent				(); break;
 #endif
 			default: appErrorf(TEXT("ActionEvent serialization: Invalid Tag! '%d'"),Tag);
 			}
@@ -74,6 +78,7 @@ UBOOL CachedEvent::NeedsUpdate()
 }
 
 // Additional EventSender implementation.
+#if U2_RETAIL
 void EventSender::OnEvent( void* Parms )
 {
 	guard(EventSender::OnEvent);
@@ -83,6 +88,18 @@ void EventSender::OnEvent( void* Parms )
 		Target->SendEvent( Event );
 	unguard;
 }
+#else
+// (CE UI.dll 0x1000608c)
+void EventSender::OnEvent( void* Parms )
+{
+	guard(EventSender::OnEvent);
+	NOTE(debugf(TEXT("EventSender::OnEvent -- Target='%s' Event='%s'"),*GetFullNameSafe(Target),*LookupEventName(Event)));
+	ActionEvent::OnEvent(Parms);
+	if( Target && Event!=EVENT_None )
+		Target->SendEvent( Event );
+	unguardf(( TEXT("(Target='%s' Event='%s')"), *(Target ? Target->GetFullName() : FString(TEXT("NA"))), *LookupEventName(Event) ));
+}
+#endif
 
 void EventSender::Serialize( FArchive &Ar )
 {
@@ -134,6 +151,7 @@ void EventEnabler::Serialize( FArchive &Ar )
 }
 
 // Additional NativeFunctionCaller implementation.
+#if U2_RETAIL
 void NativeFunctionCaller::Serialize( FArchive &Ar )
 {
 	guard(NativeFunctionCaller::Serialize);
@@ -142,6 +160,23 @@ void NativeFunctionCaller::Serialize( FArchive &Ar )
 	ActionEvent::Serialize(Ar);
 	unguard;
 }
+#else
+// (CE UI.dll 0x10003c29) The function is kept as its offset from the module of the console's package.
+void NativeFunctionCaller::Serialize( FArchive &Ar )
+{
+	guard(NativeFunctionCaller::Serialize);
+	BYTE* Base = (BYTE*)CastChecked<UPackage>(GetGConsole()->GetOuter())->DllHandle;
+	INT Offset=0;
+	if( Ar.IsSaving() )
+		Offset = (BYTE*)*(void**)&Function - Base;
+	Ar << Offset;
+	if( Ar.IsLoading() )
+		*(BYTE**)&Function = Base + Offset;
+	SERIALIZE_PATHED_COMPONENT(NativeFunctionCaller,Target);
+	ActionEvent::Serialize(Ar);
+	unguard;
+}
+#endif
 
 // Additional ConsoleCommandEvent implementation.
 void ConsoleCommandEvent::OnEvent( void* Parms )
@@ -362,7 +397,9 @@ void CutsceneTimedEvent::Tick( float DeltaTime )
 #endif
 #if WITH_FEAST
 #include "FeastExpressions.h"
+#if U2_RETAIL
 #include "StandardFeastNodes.h"
+#endif
 #include "UIFeastNodes.h"
 #else
 static FEAST::IPrsNode* ParseExpression( const char* Expression )
@@ -386,6 +423,7 @@ ExpressionEvent::ExpressionEvent( DWORD Type, FString InExpression, UComponent* 
 	strcpy(Expression,appToAnsi(*InExpression));
 	root = ParseExpression(Expression);
 }
+#if U2_RETAIL
 void ExpressionEvent::OnEvent( void* Parms )
 {
 #if WITH_FEAST
@@ -393,7 +431,6 @@ void ExpressionEvent::OnEvent( void* Parms )
 	if(Parms) EvaluateExpression( root, Result, Owner );
 	Result.AsFloat( *(FLOAT*)Parms );
 #endif
-#if U2_RETAIL
 }
 UBOOL ExpressionEvent::NeedsUpdate()
 {
@@ -404,8 +441,19 @@ UBOOL ExpressionEvent::NeedsUpdate()
 		return true;
 	}
 	return false;
+}
+#else
+// (CE UI.dll 0x10007dd3) Counts the evaluation in the UI stats.
+void ExpressionEvent::OnEvent( void* Parms )
+{
+	GStats.DWORDStats(GEngineStats.STATS_UI_NumExpressions)++;
+#if WITH_FEAST
+	DataType Result = *(FLOAT*)Parms;
+	EvaluateExpression( root, Result, Owner );
+	Result.AsFloat( *(FLOAT*)Parms );
 #endif
 }
+#endif
 void ExpressionEvent::Serialize( FArchive &Ar )
 {
 	SERIALIZE_PATHED_COMPONENT(ExpressionEvent,Owner);
@@ -553,3 +601,49 @@ void ComponentNotifyInfo::Serialize( FArchive& Ar )
 }
 
 
+#if !U2_RETAIL
+
+// Additional RadarMgrEvent implementation.
+// (CE UI.dll 0x1000614f)
+void RadarMgrEvent::OnEvent( void* Parms )
+{
+	guard(RadarMgrEvent::OnEvent);
+	ActionEvent::OnEvent(Parms);
+	if( Owner && ((URadarMgr*)Owner)->CurrentActor )
+		FInterfaceNotifyInfo(((URadarMgr*)Owner)->CurrentActor,FuncName).SendNotification(Parms);
+	unguard;
+}
+
+// (CE UI.dll 0x1000a597)
+void RadarMgrEvent::Serialize( FArchive &Ar )
+{
+	guard(RadarMgrEvent::Serialize);
+	Ar << FuncName;
+	SERIALIZE_PATHED_COMPONENT(RadarMgrEvent,Owner);
+	ActionEvent::Serialize(Ar);
+	unguard;
+}
+
+// Additional DblClickEvent implementation.
+// (CE UI.dll 0x1000884b)
+void DblClickEvent::OnEvent( void* Parms )
+{
+	ActionEvent::OnEvent(Parms);
+	if( appSeconds()-LastClickTime < 0.25f )
+	{
+		Event->OnEvent(Parms);
+		LastClickTime = 0.f;
+	}
+	else LastClickTime = appSeconds();
+}
+
+// Additional KeybindTextEvent implementation.
+// (CE UI.dll 0x10002392)
+void KeybindTextEvent::OnEvent( void* Parms )
+{
+	guard(KeybindTextEvent::OnEvent);
+	ActionEvent::OnEvent(Parms);
+	*(FString*)Parms = FString::Printf( *Format, GetGConsole()->Viewport->Input->GetBoundKey(*Binding,0) );
+	unguard;
+}
+#endif

@@ -173,12 +173,13 @@ void UClient::Serialize( FArchive& Ar )
 	unguard;
 }
 #if !U2_RETAIL
+// (CE Engine.dll 0x103f0560) The detail set's bias as the ini gives it.
 INT UClient::GetTextureLODBias (ELODSet LODSet)
 {
 	guard(UClient::GetTextureLODBias);
     check (LODSet < LODSET_MAX);
 
-    return (TextureLODSet[LODSet] - 4);
+    return TextureLODSet[LODSet];
 
 	unguard;
 }

@@ -1275,6 +1275,7 @@ UBOOL FLevelSceneNode::FilterActor(AActor* Actor)
 //	FLevelSceneNode::FilterProjector
 //
 
+#if U2_RETAIL
 UBOOL FLevelSceneNode::FilterProjector(AProjector* Actor)
 {
 	// (Stock 0x103f8900.)
@@ -1285,7 +1286,6 @@ UBOOL FLevelSceneNode::FilterProjector(AProjector* Actor)
 		return 0;
 
 	// A projector the view actor owns (at any depth of owners).
-#if U2_RETAIL
 	UBOOL	Owned = 0;
 	for( AActor* Owner = Actor; Owner; Owner = Owner->Owner )
 		if( Owner == ViewActor )
@@ -1297,20 +1297,12 @@ UBOOL FLevelSceneNode::FilterProjector(AProjector* Actor)
 	if( Owned )
 	{
 		if( Actor->bOwnerNoSee && !Viewport->Actor->bBehindView )
-#else
-	if ( Actor->IsOwnedBy(ViewActor) ? (Actor->bOwnerNoSee && !Viewport->Actor->bBehindView) : Actor->bOnlyOwnerSee )
-#endif
 			return 0;
-#if U2_RETAIL
 	}
 	else if( Actor->bOnlyOwnerSee )
-#else
-	if((Actor->bHighDetail && Actor->Level->DetailMode == DM_Low) || (Actor->bSuperHighDetail && Actor->Level->DetailMode != DM_SuperHigh))
-#endif
 		return 0;
 
 	// Legend: projectors have a visibility radius (scaled with the field of view) and a detail switch.
-#if U2_RETAIL
 	FLOAT	FovScale = appTan( Viewport->Actor->FovAngle * (PI/360.f) );
 	FLOAT	DistSquared = (Actor->Location - ViewOrigin).SizeSquared();
 
@@ -1318,9 +1310,7 @@ UBOOL FLevelSceneNode::FilterProjector(AProjector* Actor)
 		&&	(!Actor->bHighDetail || Actor->Level->bHighDetailMode) )
 	{
 		Actor->eventPreRender();
-#endif
 		return 1;
-#if U2_RETAIL
 	}
 
 	return 0;
@@ -1331,8 +1321,33 @@ UBOOL FLevelSceneNode::FilterProjector(AProjector* Actor)
 //
 void FLevelSceneNode::SetFOV( FLOAT NewFOV )
 {
-#endif
 }
+#else
+// (CE Engine.dll 0x1048e300) With a pawn to view from, a projector farther from it than its CullDistance (scaled
+// with the field of view) is not drawn.
+UBOOL FLevelSceneNode::FilterProjector(AProjector* Actor)
+{
+    if( !Actor )
+		return 1;
+
+	if(Viewport->IsWire())
+		return 0;
+
+	// A projector the view actor owns (at any depth of owners).
+	if ( Actor->IsOwnedBy(ViewActor) ? (Actor->bOwnerNoSee && !Viewport->Actor->bBehindView) : Actor->bOnlyOwnerSee )
+		return 0;
+	if((Actor->bHighDetail && Actor->Level->DetailMode == DM_Low) || (Actor->bSuperHighDetail && Actor->Level->DetailMode != DM_SuperHigh))
+		return 0;
+
+	if( Viewport->Actor->Pawn )
+	{
+		DOUBLE FovScale = appTan( Viewport->Actor->FovAngle * (PI/360.0) );
+		if( Actor->CullDistance * Actor->CullDistance < FDistSquared( Actor->Location, Viewport->Actor->Pawn->Location ) * FovScale * FovScale )
+			return 0;
+	}
+	return 1;
+}
+#endif
 
 //
 //  FLevelSceneNode::Render
@@ -2267,6 +2282,9 @@ FActorSceneNode::FActorSceneNode(UViewport* InViewport,FRenderTarget* InRenderTa
 //
 //	FActorSceneNode::Render
 //
+#if !U2_RETAIL
+// (CE Engine.dll 0x10493210)
+#endif
 void FActorSceneNode::Render(FRenderInterface* RI)
 {
 	guard(FActorSceneNode::Render);
@@ -2366,6 +2384,12 @@ void FActorSceneNode::Render(FRenderInterface* RI)
 			{
 				if(!ProjectorInfo->Projector->bProjectActor && RenderActor->Mesh)
 					continue;
+#if !U2_RETAIL
+
+				// Not on the projector owner's conglomerate.
+				if(!ProjectorInfo->Projector->bProjectActor && RenderActor->ConglomerateID && ProjectorInfo->Projector->Owner && RenderActor->ConglomerateID == ProjectorInfo->Projector->Owner)
+					continue;
+#endif
 
 				if(!ProjectorInfo->Projector->bProjectStaticMesh && RenderActor->StaticMesh)
 					continue;

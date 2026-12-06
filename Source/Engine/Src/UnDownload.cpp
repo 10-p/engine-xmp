@@ -104,6 +104,7 @@ void UDownload::DownloadError( const TCHAR* InError )
 	appStrcpy( Error, InError );
 	unguard;
 }
+#if U2_RETAIL
 void UDownload::DownloadDone()
 {
 	guard(UDownload::DownloadDone);
@@ -188,6 +189,79 @@ void UDownload::DownloadDone()
 	}
 	unguard;
 }
+#else
+// (CE Engine.dll 0x1054f8b0) A compressed file arrives as .uz2 and is decompressed by the file manager's copy; the
+// package's GUID must match the one asked for.
+void UDownload::DownloadDone()
+{
+	guard(UDownload::DownloadDone);
+	if( RecvFileAr )
+	{
+		delete RecvFileAr;
+		RecvFileAr = NULL;
+	}
+	if( SkippedFile )
+	{
+		debugf( TEXT("Skipped download of '%s'"), Info->Parent->GetName() );
+		GFileManager->Delete( TempFilename );
+		TCHAR Msg[256];
+		appSprintf( Msg, TEXT("Skipped '%s'"), Info->Parent->GetName() );
+		Connection->Driver->Notify->NotifyProgress( TEXT("Success"), Msg, 4.f );
+		Connection->Driver->Notify->NotifyReceivedFile( Connection, PackageIndex, TEXT(""), 1 );
+	}
+	else
+	{
+		TCHAR Dest[256];
+		appSprintf( Dest, TEXT("%s") PATH_SEPARATOR TEXT("%s.uxx"), *GSys->CachePath, Info->Guid.String() );
+		if( !*Error && Transfered==0 )
+			DownloadError( *FString::Printf( LocalizeError(TEXT("NetRefused"),TEXT("Engine")), Info->Parent->GetName() ) );
+		if( !*Error )
+		{
+			if( IsCompressed )
+			{
+				TCHAR CFilename[256], CFilenameUz2[256];
+				appStrcpy( CFilename, TempFilename );
+				appStrcpy( CFilenameUz2, TempFilename );
+				appStrcat( CFilenameUz2, COMPRESSED_EXTENSION );
+				appCreateTempFilename( *GSys->CachePath, TempFilename );
+				if( !GFileManager->Move( CFilenameUz2, CFilename, 1, 1, 0 ) )
+					DownloadError( LocalizeError(TEXT("NetWrite"),TEXT("Engine")) );
+				if( GFileManager->Copy( TempFilename, CFilename, 1, 1, 0, FILECOPY_Decompress, NULL ) != COPY_OK )
+					DownloadError( LocalizeError(TEXT("NetSize"),TEXT("Engine")) );
+				GFileManager->Delete( CFilenameUz2 );
+			}
+			if( !*Error )
+			{
+				if( GFileManager->FileSize(TempFilename)!=Info->FileSize )
+					DownloadError( LocalizeError(TEXT("NetSize"),TEXT("Engine")) );
+				if( !*Error && !appCheckPackageFileGUID( TempFilename, &Info->Guid ) )
+					DownloadError( *FString::Printf( LocalizeError(TEXT("PackageVersion"),TEXT("Core")), Info->Parent->GetName() ) );
+			}
+		}
+		if( !*Error && !GFileManager->Move( Dest, TempFilename ) )
+			DownloadError( LocalizeError(TEXT("NetMove"),TEXT("Engine")) );
+		if( *Error )
+		{
+			GFileManager->Delete( TempFilename );
+			Connection->Driver->Notify->NotifyReceivedFile( Connection, PackageIndex, Error, 0 );
+		}
+		else
+		{
+			// Success.
+			TCHAR Msg[256];
+			TCHAR IniName[256];
+			FConfigCacheIni CacheIni;
+			appSprintf( IniName, TEXT("%s") PATH_SEPARATOR TEXT("cache.ini"), *GSys->CachePath );
+			CacheIni.SetString( TEXT("Cache"), Info->Guid.String(), *(*Info->URL) ? *Info->URL : Info->Parent->GetName(), IniName );
+
+			appSprintf( Msg, TEXT("Received '%s'"), Info->Parent->GetName() );
+			Connection->Driver->Notify->NotifyProgress( TEXT("Success"), Msg, 4.f );
+			Connection->Driver->Notify->NotifyReceivedFile( Connection, PackageIndex, Error, 0 );
+		}
+	}
+	unguard;
+}
+#endif
 void UDownload::Destroy()
 {
 	guard(UDownload::Destroy);

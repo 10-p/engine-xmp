@@ -1085,12 +1085,26 @@ static INT GRetailDrawMoves = 0;
 #endif
 
 // Stock 0x103e6120.
+#if !U2_RETAIL
+// (CE Engine.dll 0x1047c590) Without a controller the pawn stops once its animation has finished.
+#endif
 void APawn::physWalking(FLOAT deltaTime, INT Iterations)
 {
 	guard(APawn::physWalking);
 
 	if ( !Controller )
+#if !U2_RETAIL
+	{
+		if ( !IsAnimating(0) )
+		{
+			Velocity = FVector(0.f,0.f,0.f);
+			Acceleration = FVector(0.f,0.f,0.f);
+		}
+#endif
 		return;
+#if !U2_RETAIL
+	}
+#endif
 
 	//bound acceleration
 	Velocity.Z = 0.f;
@@ -1843,6 +1857,7 @@ void AActor::stepUp(FVector GravDir, FVector DesiredDir, FVector Delta, FCheckRe
 #if U2_RETAIL
 void AActor::processHitWall( FCheckResult& Hit )
 #else
+// (CE Engine.dll 0x10478d80) A projectile hitting a vehicle touches it as well.
 void AActor::processHitWall(FVector HitNormal, AActor *HitActor)
 #endif
 {
@@ -1850,6 +1865,8 @@ void AActor::processHitWall(FVector HitNormal, AActor *HitActor)
 #if U2_RETAIL
 	if ( !Hit.Actor || Hit.Actor->IsA(APawn::StaticClass()) )
 #else
+	if( IsA(AProjectile::StaticClass()) && HitActor->IsA(ASVehicle::StaticClass()) )
+		eventTouch(HitActor);
 	if ( HitActor->IsA(APawn::StaticClass()) )
 #endif
 		return;

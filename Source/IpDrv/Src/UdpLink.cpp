@@ -91,7 +91,11 @@ void AUdpLink::execBindPort( FFrame& Stack, RESULT_DECL )
 		}
 		else Stack.Logf( TEXT("BindPort: already bound") );
 	}
+#if U2_RETAIL
 	else Stack.Logf( TEXT("BindPort: winsock failed") );
+#else
+	else Stack.Logf( TEXT("BindPort: IpDrv is not initialized") );	// (CE IpDrv.dll 0x1071a780)
+#endif
 	*(INT*)Result = 0;
 	unguard;
 }

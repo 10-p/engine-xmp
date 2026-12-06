@@ -84,7 +84,7 @@ and a package is found by its `GLoaded<Package>` symbol.
 | `UE_FPMATH_SSE` | OFF | 32-bit x86: `-msse2 -mfpmath=sse` (`native-sse`). |
 | `UE_BUNDLED_OPENAL` | ON | Linux: build OpenAL Soft (EAX on) and put `libopenal.so` and `libopenal.so.1` beside the programs; OFF loads the system's. |
 | `UE_ANDROID_ARM64_NOSIMD` | OFF | Android arm64-v8a, for the emulator only: `-march=armv8-a+nosimd` for every module (Gradle's `-Parm64NoSimd`, "Android"). |
-| `U2_GAME` | `xmp` | the game: `xmp` (Unreal II XMP: XMP's code, the `#else` branches of `U2_RETAIL`, and the projects' own file lists, `build.py --list --xmp`; the programs are `u2xmp-bin` and `ucc-bin`, which links XMP's whole Editor) or `retail` (the single-player game, `U2_RETAIL`: `unreal2-bin`). |
+| `U2_GAME` | `xmp` | the game: `xmp` (Unreal II XMP as the Community Edition 2.0 has it, build 7710: XMP's code, the `#else` branches of `U2_RETAIL`, and the projects' own file lists, `build.py --list --xmp`, with the Vehicles package; the programs are `u2xmp-bin` and `ucc-bin`, which links XMP's whole Editor) or `retail` (the single-player game, `U2_RETAIL`: `unreal2-bin`). |
 | `U2_KARMA_TRACE` | OFF | `unreal2-bin` logs every call the engine and Golem make into Karma (`-KARMATRACE=<file>`; `Source/KarmaTrace`, every reference to a traced function linked through `-Wl,--wrap`), and `karma-replay` is built: `tools/test/karma-trace`. The wine build's `Unreal2.exe` has the switch always (it detours the stock DLLs' Karma). |
 | `U2_DEPS_DIR` | `<repo>/../deps` | local checkouts of the fetched libraries (below). |
 | `KARMA_DECOMP_GIT_REPOSITORY`, `KARMA_DECOMP_GIT_TAG` | `10-p/metoolkit-karma-decomp`, a pinned commit | the recovered Karma (a branch name follows that branch). |
@@ -188,17 +188,19 @@ AXIS <name> <value>` drives an SDL virtual pad (SDL's button and axis names; axe
 XMP (`U2_GAME=xmp`):
 
 ```bash
-tools/dev/mkrun-xmp.sh xmp3239-native native      # <repo>/../run/xmp3239-native, from the game folder $U2_XMP_GAME
-cd ../run/xmp3239-native/System && ./u2xmp-bin XMP-Garden -windowed
+tools/dev/mkrun-xmp.sh xmpce-native native        # <repo>/../run/xmpce-native, from the game folder $U2_XMP_GAME
+cd ../run/xmpce-native/System && ./u2xmp-bin XMP-Garden -windowed
 ./ucc-bin verifyclasses
 ```
 
 `mkrun-xmp.sh <name> native [<build dir>] [--link]` links the game folder's content folders and `System` files (the
-source drop's game, build 3239, unless `$U2_XMP_GAME` names another, such as the Community Edition's `Game`), copies
-its inis with the native devices and the windowed start, and copies the build's programs and `libopenal.so.1` beside
-them; `msvcabi`, `prebuilt` and `swap <Dll>...` make trees of the stock-layout build, of the game's own binaries, and of
-the game's binaries with some of ours (its header). `$U2_XMP_ADDONS` names folders laid out as a game folder whose
-files go over the game's, such as the bot package (its script packages are offered to clients as `ServerPackages`).
+Community Edition's `Game`, build 7710, which XMP's code follows, unless `$U2_XMP_GAME` names another), copies its
+inis with the native devices and the windowed start, copies the build's programs and `libopenal.so.1` beside them,
+and, when the game folder has no `Packages.md5` (the packages' checksums the engine reads at start, which the
+Community Edition's installer writes), writes one with the tree's `ucc-bin mastermd5 -c '*.u'`; `msvcabi`, `prebuilt`
+and `swap <Dll>...` make trees of the stock-layout build, of the game's own binaries, and of the game's binaries with
+some of ours (its header). `$U2_XMP_ADDONS` names folders laid out as a game folder whose files go over the game's,
+such as the bot package (its script packages are offered to clients as `ServerPackages`).
 
 The retail game (`U2_GAME=retail`):
 

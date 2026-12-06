@@ -701,6 +701,19 @@ void AActor::execKWake( FFrame& Stack, RESULT_DECL )
 
     unguard;
 }
+#if !U2_RETAIL
+
+// (CE Engine.dll 0x103c4c60)
+void AActor::execKSleep( FFrame& Stack, RESULT_DECL )
+{
+	guard(AActor::execKSleep);
+	P_FINISH;
+#ifdef WITH_KARMA
+	KSleep();
+#endif
+	unguard;
+}
+#endif
 
 // Add a force to the centre of mass of this actor's body. (Retail only; stock 0x10351dd0.)
 #if U2_RETAIL

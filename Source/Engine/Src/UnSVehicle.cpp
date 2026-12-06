@@ -67,6 +67,7 @@ void ASVehicle::UpdateVehicle(FLOAT DeltaTime)
 
 // Tyre model
 // Apply wheel/drive forces to car
+// (CE Engine.dll 0x104b7bf0) Each wheel's drive force counts four times, the third and fourth wheel's eight times.
 void ASVehicle::preKarmaStep(FLOAT DeltaTime)
 {
 	guard(ASVehicle::preKarmaStep);
@@ -102,10 +103,13 @@ void ASVehicle::preKarmaStep(FLOAT DeltaTime)
 		FVector WheelCenter = l2w.TransformFVector(vw->WheelPosition);
 
 		// Apply drive force to wheel center.
+		INT DriveScale = 4;
+		if( i == 2 || i == 3 )
+			DriveScale = 8;
 		MeVector3 driveForce, meWheelCenter;
-		driveForce[0] = vw->DriveForce * vw->WheelDir.X;
-		driveForce[1] = vw->DriveForce * vw->WheelDir.Y;
-		driveForce[2] = vw->DriveForce * vw->WheelDir.Z;
+		driveForce[0] = vw->DriveForce * vw->WheelDir.X * DriveScale;
+		driveForce[1] = vw->DriveForce * vw->WheelDir.Y * DriveScale;
+		driveForce[2] = vw->DriveForce * vw->WheelDir.Z * DriveScale;
 
 		KU2MEPosition(meWheelCenter, WheelCenter);
 
@@ -129,6 +133,7 @@ void ASVehicle::preKarmaStep(FLOAT DeltaTime)
 #define GROUND_VEL_THRESH	(0.001f)
 
 // Use this to reset wheels - for if there are no contacts with ground etc.
+// (CE Engine.dll 0x104b86b0) The wheel contacts have no surface slide.
 void ASVehicle::preContactUpdate()
 {
 	guard(ASVehicle::preContactUpdate);
@@ -343,10 +348,6 @@ void ASVehicle::preContactUpdate()
 
 			// Softness (suspension)
 			MdtContactParamsSetSoftness(params, ContactSoftness);
-
-			// Slide (surface velocity)
-			MdtContactParamsSetSecondarySlide(params, vw->TrackVel * K_U2MEScale);
-			MdtContactParamsSetPrimarySlide(params, 0.0f);
 
 			// Others
 			MdtContactParamsSetRestitution(params, vw->Restitution);
@@ -623,6 +624,7 @@ void ASVehicle::TickSimulated( FLOAT DeltaSeconds )
 }
 
 // This is where we update the skeletal mesh based on the SVehicleWheel data (set in the KPerContactCallback)
+// (CE Engine.dll 0x104b7fe0) The wheel turns about its BoneAxis; a last wheel spinning wakes the body.
 void ASVehicle::physKarma(FLOAT DeltaTime)
 {
 	guard(ASVehicle::PhysKarma);
@@ -638,24 +640,28 @@ void ASVehicle::physKarma(FLOAT DeltaTime)
 
 	FMatrix l2w = LocalToWorld().RemoveScaling();
 
+	UBOOL bWake = 0;
 	for(INT i=0; i<Wheels.Num(); i++)
 	{
 		USVehicleWheel* vw = Wheels(i);
 
-		FRotator WheelRot(0.0f, 0.0f, 0.0f);
-		if(!vw->bTrackWheel)
-		{
-			vw->CurrentRotation += (vw->SpinVel * DeltaTime * 65535/(2*PI));
+		vw->CurrentRotation += (vw->SpinVel * DeltaTime * 65535/(2*PI));
 
-			FLOAT SteerRot = (vw->Steer/360.0) * 65535.0f;
+		FLOAT SteerRot = (vw->Steer/360.0) * 65535.0f;
 
-			FCoords WheelCoords = GMath.UnitCoords * FRotator(SteerRot, 0, 0) * FRotator(0, 0, vw->CurrentRotation);
-			WheelRot = WheelCoords.OrthoRotation();
-		}
+		FCoords WheelCoords;
+		if( vw->BoneAxis == AXIS_X )
+			WheelCoords = GMath.UnitCoords * FRotator(SteerRot, 0, 0) * FRotator(0, 0, vw->CurrentRotation);
+		else if( vw->BoneAxis == AXIS_Y )
+			WheelCoords = GMath.UnitCoords * FRotator(0, SteerRot, 0) * FRotator(-vw->CurrentRotation, 0, 0);
+		else if( vw->BoneAxis == AXIS_Z )
+			WheelCoords = GMath.UnitCoords * FRotator(0, 0, SteerRot) * FRotator(0, -vw->CurrentRotation, 0);
+		FRotator WheelRot = WheelCoords.OrthoRotation();
+		inst->SetBoneRotation(vw->BoneName, WheelRot, 0, 1.0f);
 
 		// We need to compensate for the actor scaling, so we move the wheel SuspOffset in world space.
 		FVector MoveBone = l2w.TransformNormal( FVector(0, 0, vw->SuspensionPosition) );
-		inst->SetBoneDirection(vw->BoneName, WheelRot, MoveBone, 1, 0);
+		inst->SetBoneDirection(vw->BoneName, FRotator(0, 0, 0), MoveBone, 1.0f, 0);
 
 		// See if we have a support bone (and valid distance) as well.
 		if( vw->SupportBoneName != NAME_None && Abs(vw->SupportPivotDistance) > 0.001f )
@@ -670,9 +676,15 @@ void ASVehicle::physKarma(FLOAT DeltaTime)
 			else
 				DefRot = FRotator(0, -Deflection, 0);
 
-			inst->SetBoneDirection( vw->SupportBoneName, DefRot, FVector(0, 0, 0), 1, 0 );
+			inst->SetBoneRotation( vw->SupportBoneName, DefRot, 0, 1.0f );
 		}
+
+		// The body wakes when the last wheel spins at a rate of 1 or more.
+		bWake = Abs( (INT)vw->SpinVel ) >= 0.01f;
 	}
+
+	if( bWake )
+		KWake();
 
 	unguard;
 }

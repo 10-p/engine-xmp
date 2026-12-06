@@ -143,6 +143,12 @@ uiEvent GetEvent( FString EventName )
 	guard(UI::GetEvent);
 	NOTE(debugf(TEXT("UI::GetEvent( %s )"), *EventName ));
 
+#if !U2_RETAIL
+	// (CE UI.dll 0x100040e8) An empty name is no event.
+	if( EventName==TEXT("") )
+		return EVENT_None;
+
+#endif
 	uiEvent* Event = GetuiEventTable().Find( EventName );
 
 	if( Event )
@@ -251,6 +257,56 @@ void UUIHelper::execConsoleCommand( FFrame& Stack, RESULT_DECL )
 // (XMP's UIHelper has six native functions here; the retail UIHelper is script only.)
 
 IMPLEMENT_CLASS(UUIHelper);
+#if !U2_RETAIL
+
+// (CE UI.dll 0x10003d96)
+UConsole* UUIHelper::GetConsole()
+{
+	return GetGConsole();
+}
+
+// (CE UI.dll 0x100074a5)
+UUIConsole* UUIHelper::GetUIConsole()
+{
+	return GetGConsole();
+}
+
+// (CE UI.dll 0x10008756)
+APlayerController* UUIHelper::GetPlayerOwner()
+{
+	return GetGConsole()->Viewport->Actor;
+}
+
+// (CE UI.dll 0x10009232)
+DOUBLE UUIHelper::GetTimeSeconds()
+{
+	return appSeconds();
+}
+
+// (CE UI.dll 0x1000926e)
+UClient* UUIHelper::GetClient()
+{
+	return GetGConsole()->Viewport->Actor->GetLevel()->Engine->Client;
+}
+
+
+//
+// CodeMonkey natives.
+//
+
+// (CE UI.dll 0x1000259a) The keys bound to a command.
+void UCodeMonkey::execGetKeys( FFrame& Stack, RESULT_DECL )
+{
+	guard(UCodeMonkey::execGetKeys);
+	P_GET_STR(Binding);
+	P_FINISH;
+	appMemzero( Result, sizeof(TArray<FString>) );
+	*(TArray<FString>*)Result = GetGConsole()->Viewport->Input->GetBoundKeys(*Binding);
+	unguardexec;
+}
+
+IMPLEMENT_CLASS(UCodeMonkey);
+#endif
 
 // Other.
 UI_API	INT					ImportIndentLevel=0;

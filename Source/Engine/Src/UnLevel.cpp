@@ -1208,6 +1208,9 @@ void ULevel::WelcomePlayer( UNetConnection* Connection, char* Optional )
 //
 // Received text on the control channel.
 //
+#if !U2_RETAIL
+// (CE Engine.dll 0x1043dc30) AUTH gives the client's CD key hash.
+#endif
 void ULevel::NotifyReceivedText( UNetConnection* Connection, const TCHAR* Text )
 {
 	guard(ULevel::NotifyReceivedText);
@@ -1269,6 +1272,13 @@ void ULevel::NotifyReceivedText( UNetConnection* Connection, const TCHAR* Text )
 #endif
 			Connection->FlushNet();
 		}
+#if !U2_RETAIL
+		else if( ParseCommand(&Text,TEXT("AUTH")) )
+		{
+			// The client's CD key hash.
+			Parse( Text, TEXT("HASH="), Connection->CDKeyHash );
+		}
+#endif
 		else if( ParseCommand(&Text,TEXT("NETSPEED")) )
 		{
 			INT Rate = appAtoi(Text);

@@ -4410,6 +4410,23 @@ void UObject::execAsc( FFrame& Stack, RESULT_DECL )
 	unguardexecSlow;
 }
 IMPLEMENT_FUNCTION( UObject, 237, execAsc );
+#if !U2_RETAIL
+
+// (CE Core.dll 0x1014a0e0) ColorCode( int i ): the text color code "^#" followed by color index i's character
+// (i+255 in the Community Edition's 16-bit TCHAR: COLORCODE_CHAR).
+void UObject::execColorCode( FFrame& Stack, RESULT_DECL )
+{
+	guardSlow(UObject::execColorCode);
+
+	P_GET_INT(i);
+	P_FINISH;
+
+	*(FString*)Result = FString::Printf( TEXT("^#%c"), COLORCODE_CHAR(i) );
+
+	unguardexecSlow;
+}
+IMPLEMENT_FUNCTION( UObject, INDEX_NONE, execColorCode );
+#endif
 
 void UObject::execSplit( FFrame& Stack, RESULT_DECL )
 {
@@ -4634,6 +4651,7 @@ void UObject::execNew( FFrame& Stack, RESULT_DECL )
 }
 IMPLEMENT_FUNCTION( UObject, EX_New, execNew );
 
+#if U2_RETAIL
 void UObject::execDelete( FFrame& Stack, RESULT_DECL )
 {
 	guardSlow(UObject::execDelete);
@@ -4647,6 +4665,25 @@ void UObject::execDelete( FFrame& Stack, RESULT_DECL )
 	//DeleteUObject();
 	unguardexecSlow;
 }
+#else
+// (CE Core.dll 0x1014a9d0) Delete( optional bool bForceNow ): bForceNow deletes the object at once.
+void UObject::execDelete( FFrame& Stack, RESULT_DECL )
+{
+	guardSlow(UObject::execDelete);
+	P_GET_UBOOL_OPTX(bForceNow,0);
+	P_FINISH;
+
+	//!!mdf-tbd: we can't delete objects immediately since these could still
+	// be in the context of a ProcessEvent etc. e.g. if an FTimerManager event
+	// results in a notified object being destroyed, the game will crash.
+	//debugf( L"Adding %s to PendingDeleteObjects", GetFullName() );
+	if( bForceNow )
+		DeleteUObject();
+	else
+		PendingDeleteObjects.AddItem( this );
+	unguardexecSlow;
+}
+#endif
 IMPLEMENT_FUNCTION( UObject, 1032, execDelete );
  
 void UObject::Constructed()
@@ -4984,6 +5021,43 @@ void UObject::execFindObject( FFrame& Stack, RESULT_DECL )
 	unguardexecSlow;
 }
 IMPLEMENT_FUNCTION( UObject, INDEX_NONE, execFindObject );
+#if !U2_RETAIL
+
+// (CE Core.dll 0x1014ade0) GetPackageContents( string PackageName ): the full names of the package's exports.
+void UObject::execGetPackageContents( FFrame& Stack, RESULT_DECL )
+{
+	guardSlow(UObject::execGetPackageContents);
+
+	P_GET_STR(PackageName);
+	P_FINISH;
+
+	if( PackageName != TEXT("") )
+	{
+		try
+		{ APP_THROWF_CATCHER
+			BeginLoad();
+			ULinkerLoad* Linker = GetPackageLinker( NULL, *PackageName, LOAD_NoFail, NULL, NULL );
+			if( !Linker )
+			{
+				debugf( NAME_Warning, TEXT("GetPackageContents: Package not found! '%s'"), *PackageName );
+				EndLoad();
+				return;
+			}
+			for( INT i=0; i<Linker->ExportMap.Num(); i++ )
+				new(*(TArray<FString>*)Result)FString( Linker->GetExportFullName(i) );
+			EndLoad();
+		}
+		catch( TCHAR* Error )
+		{
+			debugf( NAME_Warning, TEXT("GetPackageContents: Exception '%s'"), Error );
+			EndLoad();
+		}
+	}
+
+	unguardexecSlow;
+}
+IMPLEMENT_FUNCTION( UObject, INDEX_NONE, execGetPackageContents );
+#endif
 
 void UObject::execIsInState( FFrame& Stack, RESULT_DECL )
 {

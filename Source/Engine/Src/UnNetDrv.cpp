@@ -13,6 +13,9 @@
 	UPackageMapLevel implementation.
 -----------------------------------------------------------------------------*/
 
+#if !U2_RETAIL
+// (CE Engine.dll 0x10550b30) A dynamic actor is mapped only once the connection has an actor in its level.
+#endif
 UBOOL UPackageMapLevel::CanSerializeObject( UObject* Obj )
 {
 	guardSlow(UPackageMapLevel::CanSerializeObject);
@@ -20,7 +23,7 @@ UBOOL UPackageMapLevel::CanSerializeObject( UObject* Obj )
 #if U2_RETAIL	// (stock 0x1047f370: no level test)
 	if( Actor && !Actor->bStatic && !Actor->bNoDelete )
 #else
-	if( Actor && !Actor->bStatic && !Actor->bNoDelete && (Actor->XLevel == Connection->Actor->XLevel) )	// allows ParticleGenerator refs to be replicated via PackageMap.
+	if( Actor && !Actor->bStatic && !Actor->bNoDelete && Connection->Actor && (Actor->XLevel == Connection->Actor->XLevel) )	// allows ParticleGenerator refs to be replicated via PackageMap.
 #endif
 //	if( Actor && !Actor->bStatic && !Actor->bNoDelete )
 	{
@@ -31,6 +34,9 @@ UBOOL UPackageMapLevel::CanSerializeObject( UObject* Obj )
 	else return 1;
 	unguardSlow;
 }
+#if !U2_RETAIL
+// (CE Engine.dll 0x10550bc0)
+#endif
 UBOOL UPackageMapLevel::SerializeObject( FArchive& Ar, UClass* Class, UObject*& Object )
 {
 	guard(UPackageMapLevel::SerializeObject);
@@ -76,7 +82,7 @@ UBOOL UPackageMapLevel::SerializeObject( FArchive& Ar, UClass* Class, UObject*& 
 #if U2_RETAIL	// (stock 0x1047f3d0: no level test)
 		if( Actor && !Actor->bStatic && !Actor->bNoDelete )
 #else
-		if( Actor && !Actor->bStatic && !Actor->bNoDelete && (Actor->XLevel == Connection->Actor->XLevel) )	// allows ParticleGenerator refs to be replicated via PackageMap.
+		if( Actor && !Actor->bStatic && !Actor->bNoDelete && Connection->Actor && (Actor->XLevel == Connection->Actor->XLevel) )	// allows ParticleGenerator refs to be replicated via PackageMap.
 #endif
 //		if( Actor && !Actor->bStatic && !Actor->bNoDelete )
 		{

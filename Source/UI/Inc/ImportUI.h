@@ -286,6 +286,11 @@ static inline ActionEvent* GetActionEvent( DWORD Type, FString* ParseText )
 	else if( SCaps==TEXT("PLAYERID") )
 	{
 		AEvent = new PlayerIDEvent(Type,NEXT_TOKEN,GetGComponent());
+	}
+	else if( SCaps==TEXT("RADARMGR") )
+	{
+		// (CE UI.dll 0x10059a60) RadarMgr,Function: the radar manager's script function.
+		AEvent = new RadarMgrEvent(Type,NEXT_TOKEN,GetGComponent());
 #endif
 	}
 	else if( SCaps.InStr(TEXT("KEYFRAME"))==0 )
@@ -355,6 +360,13 @@ static inline ActionEvent* GetActionEvent( DWORD Type, FString* ParseText )
 	else if( SCaps==TEXT("TRIGGER") )
 	{
 		AEvent = new TriggerEvent(Type,FName(**ParseText));
+	}
+	else if( SCaps==TEXT("KEYBINDTEXT") )
+	{
+		// (CE UI.dll 0x10059a60) KeybindText,Format,Command: the format (localized) with the key bound to the command.
+		FString Format=NEXT_TOKEN_LOCALIZED;
+		FString Binding=NEXT_TOKEN;
+		AEvent = new KeybindTextEvent(Type,Format,Binding);
 #endif
 	}
 	else if( SCaps==TEXT("NULL") || SCaps==TEXT("NONE") )

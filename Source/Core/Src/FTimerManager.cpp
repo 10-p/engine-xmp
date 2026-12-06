@@ -104,6 +104,22 @@ void FTimerManager::Serialize( FArchive& Ar )
 	
 	unguard;
 }
+#if !U2_RETAIL
+
+// (CE Core.dll 0x1012ad50) Restarts the time accumulator at NewTime; every timer keeps the time it has left.
+void FTimerManager::Reset( FLOAT NewTime )
+{
+	guard(FTimerManager::Reset);
+	if( NumTimers() > 0 )
+	{
+		debugf( NAME_Warning, TEXT("FTimerManager: Reset with %d active timers!"), NumTimers() );
+		for( INT i=1; i<Timers.Num(); i++ )
+			Timers(i).RingTime = Timers(i).RingTime - GTimerAcc + NewTime;
+	}
+	GTimerAcc = NewTime;
+	unguard;
+}
+#endif
 
 void FTimerManager::Tick( FLOAT DeltaSeconds )
 {

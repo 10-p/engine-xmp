@@ -16,6 +16,12 @@ void UActorCollisionNotifier::Apply( AParticleGenerator* System, FLOAT DeltaSeco
 	{
 		PARTICLE_ITERATOR_BEGIN
 		
+#if !U2_RETAIL
+			// (CE ParticleSystems.dll 0x10046550) Only the last TraceTime seconds of a particle's life trace, when set.
+			if( TraceTime > 0.f && Particle->LifeSpan > TraceTime )
+				continue;
+
+#endif
 			FVector Dir = Radius ? (Particle->Location-Particle->LastLocation).SafeNormal()*Radius : FVector(0,0,0);
 			FCheckResult Hit(1.0f);
 			System->GetLevel()->SingleLineCheck
@@ -848,6 +854,7 @@ void UDestroyOnDamage::Destroy()
 #if U2_RETAIL
 void UDestroyOnDamage::Notify( FVector Origin, FLOAT DamageRadius, UClass* DamageType )
 #else
+// (CE ParticleSystems.dll 0x100475b0) Damage inside the box destroys every particle there, whoever's it is.
 void UDestroyOnDamage::Notify( AActor* Other, FBox& BBox )
 #endif
 {
@@ -917,17 +924,6 @@ void UDestroyOnDamage::Notify( AActor* Other, FBox& BBox )
 
 	PARTICLE_ITERATOR_END
 */
-
-	APawn* P = Cast<APawn>(Other);
-	if (!P) return;
-
-	APlayerReplicationInfo* PRI = P->PlayerReplicationInfo;
-	if (!PRI) return;
-
-	ATeamInfo* Team = PRI->Team;
-	if (!Team) return;
-
-	INT TeamIndex = Team->TeamIndex;
 #endif
 
 	AParticleGenerator* System = CastChecked<AParticleGenerator>(GetOuter());
@@ -958,21 +954,7 @@ void UDestroyOnDamage::Notify( AActor* Other, FBox& BBox )
 
 		//GTempLineBatcher->AddBox(Template->Extents, FColor(0,255,0));
 
-		AParticleGenerator* TemplateSystem = CastChecked<AParticleGenerator>(Template->GetOuter());
-
-		APawn* TemplateInstigator = TemplateSystem->Instigator;
-		if (!TemplateInstigator) continue;
-
-		APlayerReplicationInfo* TemplatePRI = TemplateInstigator->PlayerReplicationInfo;
-		if (!TemplatePRI) continue;
-
-		ATeamInfo* TemplateTeam = TemplatePRI->Team;
-		if (!TemplateTeam) continue;
-
-		INT TemplateTeamIndex = TemplateTeam->TeamIndex;
-		
-
-		if ((TemplateTeamIndex != TeamIndex) && BBox.Intersect(Template->Extents))
+		if (BBox.Intersect(Template->Extents))
 		{
 			PARTICLE_ITERATOR_BEGIN1
 /*
@@ -1939,6 +1921,17 @@ void ULocationGrouped::Apply( AParticleGenerator* System, FLOAT DeltaSeconds )
 
 	unguard;
 }
+#if !U2_RETAIL
+
+//------------------------------------------------------------------------------
+// (CE ParticleSystems.dll 0x10048cb0) A copy starts from no last location.
+UForce* ULocationGrouped::Duplicate( UObject* NewOuter )
+{
+	ULocationGrouped* NewForce = CastChecked<ULocationGrouped>( Super::Duplicate( NewOuter ) );
+	NewForce->LastLocation = FVector(0,0,0);
+	return NewForce;
+}
+#endif
 
 IMPLEMENT_CLASS(ULocationGrouped);
 
@@ -3640,7 +3633,7 @@ void UTarpCollider::Apply( AParticleGenerator* System, FLOAT DeltaSeconds )
 					// Bump up the priority on the slip forces for this particle.
 					for( INT j=0; j<TarpParticle->SlipForces.Num(); j++ )
 						TarpParticle->SlipForces(j)->Priority = GetDefault<USlipForce>()->Priority+0.5f;
-					Parent->Forces.Sort();
+					Parent->OrderedForces().Sort();
 				}
 #endif
 			}

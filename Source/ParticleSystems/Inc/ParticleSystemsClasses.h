@@ -48,12 +48,15 @@ AUTOGENERATE_NAME(AddExternalTemplate)
 AUTOGENERATE_NAME(RemoveExternalTemplate)
 
 #ifndef NAMES_ONLY
+#ifndef RETAIL_LAYOUT
+#define RETAIL_LAYOUT(x) static_assert( x, "the retail layout: " #x )
+#endif
 
 
 class PARTICLESYSTEMS_API ANewWind : public AActor
 {
 public:
-    FLOAT MaxImpulseTime GCC_PACK(4);
+    FLOAT MaxImpulseTime;
     FLOAT MinImpulseTime;
     FLOAT MaxWindspeed;
     FLOAT MinWindspeed;
@@ -73,7 +76,7 @@ public:
 class PARTICLESYSTEMS_API AParticleColliderSphere : public AActor
 {
 public:
-    FLOAT Elasticity GCC_PACK(4);
+    FLOAT Elasticity;
     BITFIELD bCollectParticleGenerators:1 GCC_PACK(4);
     TArrayNoInit<class AParticleGenerator*> AffectedSystems GCC_PACK(4);
     DECLARE_CLASS(AParticleColliderSphere,AActor,0,ParticleSystems)
@@ -84,7 +87,7 @@ public:
 class PARTICLESYSTEMS_API AParticleColliderDisc : public AActor
 {
 public:
-    FLOAT Elasticity GCC_PACK(4);
+    FLOAT Elasticity;
     BITFIELD bCollectParticleGenerators:1 GCC_PACK(4);
     TArrayNoInit<class AParticleGenerator*> AffectedSystems GCC_PACK(4);
     DECLARE_CLASS(AParticleColliderDisc,AActor,0,ParticleSystems)
@@ -185,8 +188,8 @@ struct AParticleGenerator_eventTurnOn_Parms
 class PARTICLESYSTEMS_API AParticleGenerator : public AActor
 {
 public:
-    TOrderedArrayNoInit<class UParticleTemplate*> ParticleTemplates GCC_PACK(4);
-    TOrderedArrayNoInit<class UForce*> Forces;
+    TArrayNoInit<class UParticleTemplate*> ParticleTemplates;
+    TArrayNoInit<class UForce*> Forces;
     TArrayNoInit<class UClass*> DefaultForces;
     TArrayNoInit<FName> IgnoredForces;
     FLOAT PrimeTime;
@@ -365,7 +368,7 @@ public:
 class PARTICLESYSTEMS_API AParticleBlower : public AParticleGenerator
 {
 public:
-    FLOAT Spread GCC_PACK(4);
+    FLOAT Spread;
     FLOAT MaxSpeed;
     FLOAT DestroyRadius;
     FLOAT RadiusMax;
@@ -389,7 +392,7 @@ public:
 class PARTICLESYSTEMS_API ATarpBuilder : public AParticleGenerator
 {
 public:
-    FStringNoInit Reset GCC_PACK(4);
+    FStringNoInit Reset;
     FLOAT Width;
     FLOAT Height;
     INT Columns;
@@ -406,20 +409,11 @@ public:
     #include "ATarpBuilder.h"
 };
 
-struct PARTICLESYSTEMS_API FTConnectionInfo
-{
-    FVector Start;
-    FVector End;
-    FLOAT Length;
-    class AActor* StartActor;
-    class AActor* EndActor;
-};
-
 
 class PARTICLESYSTEMS_API APulseLineGenerator : public AParticleGenerator
 {
 public:
-    class AActor* MeshOwner GCC_PACK(4);
+    class AActor* MeshOwner;
     FStringNoInit StartBone;
     FStringNoInit EndBone;
     TArrayNoInit<FTConnectionInfo> Connections;
@@ -454,7 +448,7 @@ public:
 class PARTICLESYSTEMS_API ABendiBeamGenerator : public APulseLineGenerator
 {
 public:
-    FRange MetaBeamSegLength GCC_PACK(4);
+    FRange MetaBeamSegLength;
     FRange MetaBeamWidth;
     FRange MetaBeamRefreshTime;
     DECLARE_CLASS(ABendiBeamGenerator,APulseLineGenerator,0,ParticleSystems)
@@ -465,7 +459,7 @@ public:
 class PARTICLESYSTEMS_API AParticleSkeleton : public AParticleGenerator
 {
 public:
-    class AActor* MeshOwner GCC_PACK(4);
+    class AActor* MeshOwner;
     INT NumParticles;
     FRange Rigidity;
     BITFIELD bInitialize:1 GCC_PACK(4);
@@ -481,7 +475,7 @@ public:
 class PARTICLESYSTEMS_API AParticleSalamander : public AParticleGenerator
 {
 public:
-    FLOAT Spread GCC_PACK(4);
+    FLOAT Spread;
     FRange EmisionOffset;
     FLOAT Volume;
     FLOAT ParticleTimer;
@@ -504,7 +498,7 @@ enum TriSelect
 class PARTICLESYSTEMS_API AParticleRadiator : public AParticleGenerator
 {
 public:
-    FLOAT Volume GCC_PACK(4);
+    FLOAT Volume;
     FLOAT ParticleTimer;
     FLOAT VolumeScalePct;
     FLOAT MinVolume;
@@ -559,7 +553,7 @@ public:
 class PARTICLESYSTEMS_API ABarbbieHareDesigner : public AParticleGenerator
 {
 public:
-    FLOAT Spread GCC_PACK(4);
+    FLOAT Spread;
     FLOAT Radius;
     INT NumStrands;
     FRange Length;
@@ -578,7 +572,7 @@ struct AParticleRef_eventSpawnRef_Parms
 class PARTICLESYSTEMS_API AParticleRef : public AActor
 {
 public:
-    FStringNoInit Reference GCC_PACK(4);
+    FStringNoInit Reference;
     class UClass* Type;
     BITFIELD bPreLoad:1 GCC_PACK(4);
     BITFIELD bReset:1;
@@ -602,7 +596,7 @@ struct AElectricGenerator_eventActorBreach_Parms
 class PARTICLESYSTEMS_API AElectricGenerator : public AActor
 {
 public:
-    class AActor* Source GCC_PACK(4);
+    class AActor* Source;
     BITFIELD bStartAtOrigin:1 GCC_PACK(4);
     BITFIELD bResetArcOnReuse:1;
     BITFIELD bLatchGeometry:1;
@@ -674,7 +668,7 @@ enum EDrawStyle
 class PARTICLESYSTEMS_API UParticleTemplate : public UObject
 {
 public:
-    FRange InitialSpeed GCC_PACK(4);
+    FRange InitialSpeed;
     FRange InitialLifeSpan;
     FRange StasisTime;
     class AActor* LifeSpanLimitor;
@@ -703,7 +697,7 @@ public:
 class PARTICLESYSTEMS_API USpriteParticleTemplate : public UParticleTemplate
 {
 public:
-    class UMaterial* Sprite GCC_PACK(4);
+    class UMaterial* Sprite;
     class UTextureArray* SpriteArray;
     TArrayNoInit<INT> SpriteIndices;
     INT SpriteIndex;
@@ -741,7 +735,7 @@ public:
 class PARTICLESYSTEMS_API UViewVelocityScaledParticleTemplate : public USpriteParticleTemplate
 {
 public:
-    FRange ScaleFactor GCC_PACK(4);
+    FRange ScaleFactor;
     FRange StretchOffset;
     FLOAT MaxStretch;
     DECLARE_CLASS(UViewVelocityScaledParticleTemplate,USpriteParticleTemplate,0,ParticleSystems)
@@ -761,7 +755,7 @@ public:
 class PARTICLESYSTEMS_API URotatingParticleTemplate : public USprite3DParticleTemplate
 {
 public:
-    FRange InitialAngle GCC_PACK(4);
+    FRange InitialAngle;
     DECLARE_CLASS(URotatingParticleTemplate,USprite3DParticleTemplate,0,ParticleSystems)
     #include "URotatingParticleTemplate.h"
 };
@@ -778,7 +772,7 @@ public:
 class PARTICLESYSTEMS_API UTriParticleTemplate : public UParticleTemplate
 {
 public:
-    class UMaterial* Texture GCC_PACK(4);
+    class UMaterial* Texture;
     BYTE Style;
     FRange InitialRadius GCC_PACK(4);
     FRange InitialAlpha;
@@ -793,7 +787,7 @@ public:
 class PARTICLESYSTEMS_API UTriangleParticleTemplate : public UParticleTemplate
 {
 public:
-    class UMaterial* Texture GCC_PACK(4);
+    class UMaterial* Texture;
     BYTE Style;
     FRange InitialRadius GCC_PACK(4);
     FRange InitialAlpha;
@@ -808,7 +802,7 @@ public:
 class PARTICLESYSTEMS_API UTexturedStreakParticleTemplate : public UParticleTemplate
 {
 public:
-    class UMaterial* Texture GCC_PACK(4);
+    class UMaterial* Texture;
     BYTE Style;
     FRange Length GCC_PACK(4);
     FRange WidthStart;
@@ -847,7 +841,7 @@ public:
 class PARTICLESYSTEMS_API URecursiveParticleTemplate : public UParticleTemplate
 {
 public:
-    class UClass* ParticleGeneratorClass GCC_PACK(4);
+    class UClass* ParticleGeneratorClass;
     class AParticleGenerator* ParticleGeneratorTemplate;
     FRotator AdditionalRotation;
     class AActor* Target;
@@ -886,7 +880,7 @@ public:
 class PARTICLESYSTEMS_API UActorParticleTemplate : public UParticleTemplate
 {
 public:
-    class AActor* Template GCC_PACK(4);
+    class AActor* Template;
     DECLARE_CLASS(UActorParticleTemplate,UParticleTemplate,0,ParticleSystems)
     #include "UActorParticleTemplate.h"
 };
@@ -935,7 +929,7 @@ struct UForce_eventAddTemplate_Parms
 class PARTICLESYSTEMS_API UForce : public UObject
 {
 public:
-    FLOAT Priority GCC_PACK(4);
+    FLOAT Priority;
     FName GroupName;
     BITFIELD bIterateAll:1 GCC_PACK(4);
     TArrayNoInit<class UParticleTemplate*> AffectedTemplates GCC_PACK(4);
@@ -975,7 +969,7 @@ public:
 class PARTICLESYSTEMS_API UWindForce : public UForce
 {
 public:
-    class ANewWind* Master GCC_PACK(4);
+    class ANewWind* Master;
     DECLARE_CLASS(UWindForce,UForce,0,ParticleSystems)
     #include "UWindForce.h"
 };
@@ -992,7 +986,7 @@ public:
 class PARTICLESYSTEMS_API UVariablePerParticleGravity : public UForce
 {
 public:
-    FRange StartGravity GCC_PACK(4);
+    FRange StartGravity;
     FRange EndGravity;
     FRange ChangeTime;
     DECLARE_CLASS(UVariablePerParticleGravity,UForce,0,ParticleSystems)
@@ -1043,7 +1037,7 @@ public:
 class PARTICLESYSTEMS_API USpringForce : public UForce
 {
 public:
-    FLOAT Stiffness GCC_PACK(4);
+    FLOAT Stiffness;
     FLOAT SpringLength;
     FParticleHandle ParticleA;
     FParticleHandle ParticleB;
@@ -1057,7 +1051,7 @@ public:
 class PARTICLESYSTEMS_API USlipForce : public UForce
 {
 public:
-    FRange Distance GCC_PACK(4);
+    FRange Distance;
     FParticleHandle ParticleA;
     FParticleHandle ParticleB;
     DECLARE_FUNCTION(execSetEndpoints);
@@ -1069,7 +1063,7 @@ public:
 class PARTICLESYSTEMS_API URotationGrouped : public UForce
 {
 public:
-    class AActor* RelativeActor GCC_PACK(4);
+    class AActor* RelativeActor;
     FRotator LastRotation;
     DECLARE_CLASS(URotationGrouped,UForce,0,ParticleSystems)
     #include "URotationGrouped.h"
@@ -1079,7 +1073,7 @@ public:
 class PARTICLESYSTEMS_API URotationForce : public UForce
 {
 public:
-    FRange RotationRate GCC_PACK(4);
+    FRange RotationRate;
     BYTE Phase;
     DECLARE_CLASS(URotationForce,UForce,0,ParticleSystems)
     #include "URotationForce.h"
@@ -1089,7 +1083,7 @@ public:
 class PARTICLESYSTEMS_API URigidBody : public UForce
 {
 public:
-    FLOAT Pitch GCC_PACK(4);
+    FLOAT Pitch;
     FLOAT Yaw;
     FVector Center;
     DECLARE_CLASS(URigidBody,UForce,0,ParticleSystems)
@@ -1100,7 +1094,7 @@ public:
 class PARTICLESYSTEMS_API UResizeForce : public UForce
 {
 public:
-    FRange SizeRate GCC_PACK(4);
+    FRange SizeRate;
     BYTE Phase;
     DECLARE_CLASS(UResizeForce,UForce,0,ParticleSystems)
     #include "UResizeForce.h"
@@ -1110,7 +1104,7 @@ public:
 class PARTICLESYSTEMS_API URepulsionForce : public UForce
 {
 public:
-    FLOAT Strength GCC_PACK(4);
+    FLOAT Strength;
     DECLARE_CLASS(URepulsionForce,UForce,0,ParticleSystems)
     #include "URepulsionForce.h"
 };
@@ -1119,7 +1113,7 @@ public:
 class PARTICLESYSTEMS_API UPerParticleGravity : public UForce
 {
 public:
-    FRange Gravity GCC_PACK(4);
+    FRange Gravity;
     BITFIELD bUseZoneGravity:1 GCC_PACK(4);
     DECLARE_CLASS(UPerParticleGravity,UForce,0,ParticleSystems)
     #include "UPerParticleGravity.h"
@@ -1129,7 +1123,7 @@ public:
 class PARTICLESYSTEMS_API UPerParticleFriction : public UForce
 {
 public:
-    FRange Friction GCC_PACK(4);
+    FRange Friction;
     DECLARE_CLASS(UPerParticleFriction,UForce,0,ParticleSystems)
     #include "UPerParticleFriction.h"
 };
@@ -1142,7 +1136,7 @@ struct UParticleSalamanderForce_eventAddForceTemplate_Parms
 class PARTICLESYSTEMS_API UParticleSalamanderForce : public UForce
 {
 public:
-    FLOAT Spread GCC_PACK(4);
+    FLOAT Spread;
     FRange EmisionOffset;
     FRange Volume;
     TArrayNoInit<class UParticleTemplate*> ForceTemplates;
@@ -1162,7 +1156,7 @@ public:
 class PARTICLESYSTEMS_API UOscillatingPerParticleForce : public UForce
 {
 public:
-    FRange ForceX GCC_PACK(4);
+    FRange ForceX;
     FRange ForceY;
     FRange ForceZ;
     FRange PeriodX;
@@ -1181,7 +1175,7 @@ struct UOnDestroyForce_eventAddDestroyTemplate_Parms
 class PARTICLESYSTEMS_API UOnDestroyForce : public UForce
 {
 public:
-    TArrayNoInit<class UParticleTemplate*> OnDestroyTemplates GCC_PACK(4);
+    TArrayNoInit<class UParticleTemplate*> OnDestroyTemplates;
     BITFIELD bInheritVelocity:1 GCC_PACK(4);
     class USound* Sound GCC_PACK(4);
     FRange Volume;
@@ -1222,7 +1216,7 @@ struct UMultiTemplateForce_eventAttachTemplate_Parms
 class PARTICLESYSTEMS_API UMultiTemplateForce : public UForce
 {
 public:
-    TArrayNoInit<class UParticleTemplate*> AttachedTemplates GCC_PACK(4);
+    TArrayNoInit<class UParticleTemplate*> AttachedTemplates;
     TArrayNoInit<FRangeVector> TemplateOffsets;
     DECLARE_FUNCTION(execAttachTemplate);
     void eventAttachTemplate(class UParticleTemplate* t)
@@ -1239,7 +1233,7 @@ public:
 class PARTICLESYSTEMS_API UMoveZig : public UForce
 {
 public:
-    FRange Zig GCC_PACK(4);
+    FRange Zig;
     FVector DirMax;
     FVector DirMin;
     BITFIELD bRelative:1 GCC_PACK(4);
@@ -1252,7 +1246,7 @@ public:
 class PARTICLESYSTEMS_API UMeshAnchor : public UForce
 {
 public:
-    class AActor* RelativeActor GCC_PACK(4);
+    class AActor* RelativeActor;
     FParticleHandle ParticleA;
     INT VertexIndex;
     DECLARE_CLASS(UMeshAnchor,UForce,0,ParticleSystems)
@@ -1263,7 +1257,7 @@ public:
 class PARTICLESYSTEMS_API UMaxVelocityForce : public UForce
 {
 public:
-    FLOAT MaxVelocity GCC_PACK(4);
+    FLOAT MaxVelocity;
     DECLARE_CLASS(UMaxVelocityForce,UForce,0,ParticleSystems)
     #include "UMaxVelocityForce.h"
 };
@@ -1272,7 +1266,7 @@ public:
 class PARTICLESYSTEMS_API ULocationGrouped : public UForce
 {
 public:
-    class AActor* RelativeActor GCC_PACK(4);
+    class AActor* RelativeActor;
     FVector LastLocation;
     BITFIELD bInterpolationCorrection:1 GCC_PACK(4);
     DECLARE_CLASS(ULocationGrouped,UForce,0,ParticleSystems)
@@ -1283,7 +1277,7 @@ public:
 class PARTICLESYSTEMS_API ULimitedResizeForce : public UForce
 {
 public:
-    FRange FromSize GCC_PACK(4);
+    FRange FromSize;
     FRange ToSize;
     DECLARE_CLASS(ULimitedResizeForce,UForce,0,ParticleSystems)
     #include "ULimitedResizeForce.h"
@@ -1293,7 +1287,7 @@ public:
 class PARTICLESYSTEMS_API UInertiaForce : public UForce
 {
 public:
-    FLOAT Weight GCC_PACK(4);
+    FLOAT Weight;
     DECLARE_CLASS(UInertiaForce,UForce,0,ParticleSystems)
     #include "UInertiaForce.h"
 };
@@ -1302,35 +1296,10 @@ public:
 class PARTICLESYSTEMS_API UGlobalAccelerator : public UForce
 {
 public:
-    FVector Force GCC_PACK(4);
+    FVector Force;
     BITFIELD bUseZoneGravity:1 GCC_PACK(4);
     DECLARE_CLASS(UGlobalAccelerator,UForce,0,ParticleSystems)
     #include "UGlobalAccelerator.h"
-};
-
-struct PARTICLESYSTEMS_API FProjSettings
-{
-    BYTE MaterialBlendingOp;
-    BYTE FrameBufferBlendingOp;
-    class UMaterial* ProjTexture GCC_PACK(4);
-    INT FOV;
-    INT MaxTraceDistance;
-    BITFIELD bProjectBSP:1 GCC_PACK(4);
-    BITFIELD bProjectTerrain:1;
-    BITFIELD bProjectStaticMesh:1;
-    BITFIELD bProjectParticles:1;
-    BITFIELD bProjectActor:1;
-    BITFIELD bClipBSP:1;
-    BITFIELD bClipStaticMesh:1;
-    BITFIELD bProjectOnUnlit:1;
-    BITFIELD bGradient:1;
-    BITFIELD bProjectOnBackfaces:1;
-    BITFIELD bProjectOnAlpha:1;
-    BITFIELD bProjectOnParallelBSP:1;
-    FName ProjectTag GCC_PACK(4);
-    FName ExcludedActorsTag;
-    FRange Size;
-    FRange Alpha;
 };
 
 
@@ -1386,7 +1355,7 @@ public:
 class PARTICLESYSTEMS_API UGeometryColliderEx : public UGeometryCollider
 {
 public:
-    FRange NumBounces GCC_PACK(4);
+    FRange NumBounces;
     DECLARE_CLASS(UGeometryColliderEx,UGeometryCollider,0,ParticleSystems)
     #include "UGeometryColliderEx.h"
 };
@@ -1395,7 +1364,7 @@ public:
 class PARTICLESYSTEMS_API UGeoCollideAndMerge : public UGeometryCollider
 {
 public:
-    FName Type GCC_PACK(4);
+    FName Type;
     DECLARE_CLASS(UGeoCollideAndMerge,UGeometryCollider,0,ParticleSystems)
     #include "UGeoCollideAndMerge.h"
 };
@@ -1404,7 +1373,7 @@ public:
 class PARTICLESYSTEMS_API UFrictionForce : public UForce
 {
 public:
-    FLOAT Friction GCC_PACK(4);
+    FLOAT Friction;
     FLOAT MinVelocity;
     FLOAT MinVeloSquared;
     DECLARE_CLASS(UFrictionForce,UForce,0,ParticleSystems)
@@ -1415,7 +1384,7 @@ public:
 class PARTICLESYSTEMS_API UFadeOutForce : public UForce
 {
 public:
-    FRange FadeTime GCC_PACK(4);
+    FRange FadeTime;
     DECLARE_CLASS(UFadeOutForce,UForce,0,ParticleSystems)
     #include "UFadeOutForce.h"
 };
@@ -1424,7 +1393,7 @@ public:
 class PARTICLESYSTEMS_API UFadeInForce : public UForce
 {
 public:
-    FRange FadeTime GCC_PACK(4);
+    FRange FadeTime;
     DECLARE_CLASS(UFadeInForce,UForce,0,ParticleSystems)
     #include "UFadeInForce.h"
 };
@@ -1433,7 +1402,7 @@ public:
 class PARTICLESYSTEMS_API UFadeForce : public UForce
 {
 public:
-    FRange AlphaRate GCC_PACK(4);
+    FRange AlphaRate;
     BYTE Phase;
     DECLARE_CLASS(UFadeForce,UForce,0,ParticleSystems)
     #include "UFadeForce.h"
@@ -1443,7 +1412,7 @@ public:
 class PARTICLESYSTEMS_API UDestroyOnDamage : public UForce
 {
 public:
-    FLOAT Radius GCC_PACK(4);
+    FLOAT Radius;
     TArrayNoInit<class UClass*> DamageTypes;
     FLOAT DestroyLifeSpan;
     DECLARE_FUNCTION(execNotify);
@@ -1455,7 +1424,7 @@ public:
 class PARTICLESYSTEMS_API UMinDecayForce : public UForce
 {
 public:
-    FLOAT MinDecay GCC_PACK(4);
+    FLOAT MinDecay;
     DECLARE_CLASS(UMinDecayForce,UForce,0,ParticleSystems)
     #include "UMinDecayForce.h"
 };
@@ -1472,7 +1441,7 @@ public:
 class PARTICLESYSTEMS_API UColorForce : public UForce
 {
 public:
-    TArrayNoInit<FColor> Colors GCC_PACK(4);
+    TArrayNoInit<FColor> Colors;
     DECLARE_CLASS(UColorForce,UForce,0,ParticleSystems)
     #include "UColorForce.h"
 };
@@ -1481,7 +1450,7 @@ public:
 class PARTICLESYSTEMS_API UCollisionSphereForce : public UForce
 {
 public:
-    class AParticleColliderSphere* Parent GCC_PACK(4);
+    class AParticleColliderSphere* Parent;
     DECLARE_CLASS(UCollisionSphereForce,UForce,0,ParticleSystems)
     #include "UCollisionSphereForce.h"
 };
@@ -1490,7 +1459,7 @@ public:
 class PARTICLESYSTEMS_API UCollisionDiscForce : public UForce
 {
 public:
-    class AParticleColliderDisc* Parent GCC_PACK(4);
+    class AParticleColliderDisc* Parent;
     DECLARE_CLASS(UCollisionDiscForce,UForce,0,ParticleSystems)
     #include "UCollisionDiscForce.h"
 };
@@ -1499,7 +1468,7 @@ public:
 class PARTICLESYSTEMS_API UBoneLocatorForce : public UForce
 {
 public:
-    INT BoneIndex GCC_PACK(4);
+    INT BoneIndex;
     FParticleHandle ParticleA;
     DECLARE_FUNCTION(execSetParticle);
     DECLARE_CLASS(UBoneLocatorForce,UForce,0,ParticleSystems)
@@ -1518,7 +1487,7 @@ public:
 class PARTICLESYSTEMS_API UAttractionForce : public UForce
 {
 public:
-    FLOAT Rigidity GCC_PACK(4);
+    FLOAT Rigidity;
     FParticleHandle ParticleA;
     FParticleHandle ParticleB;
     DECLARE_FUNCTION(execSetEndpoints);
@@ -1530,7 +1499,7 @@ public:
 class PARTICLESYSTEMS_API UAnchorForce : public UForce
 {
 public:
-    class AActor* RelativeActor GCC_PACK(4);
+    class AActor* RelativeActor;
     FParticleHandle ParticleA;
     FVector RelativeOffset;
     BITFIELD bRotateWithActor:1 GCC_PACK(4);
@@ -1549,7 +1518,8 @@ struct UActorCollisionNotifier_eventNotifyPenetratingActor_Parms
 class PARTICLESYSTEMS_API UActorCollisionNotifier : public UForce
 {
 public:
-    FLOAT Radius GCC_PACK(4);
+    FLOAT Radius;
+    FLOAT TraceTime;
     BITFIELD bUseTrace:1 GCC_PACK(4);
     BITFIELD bDeleteOnContact:1;
     BITFIELD bIgnoreInstigator:1;

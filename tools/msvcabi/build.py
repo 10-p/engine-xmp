@@ -123,6 +123,10 @@ PACKAGES = {
                    # build nothing refers to them yet: the stock DLL's own copies run.)
                    droplibs=[f'metoolkit/lib.rel/win32_single_msvcrt/{k}.lib' for k in KARMA] + ['Feast/Lib/feast_mtdll.lib'],
                    deps=[], syslibs=['user32', 'winmm'], static=[], base='0x11000000'),
+    # XMP's Community Edition (7710) only: the Vehicles package's C++ (SCar), which the 3239 drop has no DLL or source
+    # for; written from CE's Vehicles.dll (image base 0x10000000, Visual C++'s default).
+    'Vehicles': dict(src=['Source/Vehicles/Src/*.cpp'], exclude=[], inc=['Source/Vehicles/Inc', 'Source/Vehicles/Src'] + ENGINE_INC,
+                     deps=['Core', 'Engine'], syslibs=[], static=[], base='0x10000000'),
     'Window': dict(vcproj='Source/Window/Src/Window.vcproj', inc=['Source/Window/Src', 'Source/Window/Inc'] + ENGINE_INC,
                    defines=['_WIN32_IE=0x0200'], rc='Source/Window/Src/Res/WindowRes.rc',
                    deps=['Core', 'Engine'], syslibs=['comctl32', 'comdlg32', 'user32', 'gdi32', 'shell32', 'advapi32', 'ole32'],

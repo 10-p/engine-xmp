@@ -388,6 +388,19 @@ void ULevel::ValidateRefs()
 	debugf( TEXT("%0.3f ValidateRefs checked %d objects in %0.3f ms"), TimeSeconds, Count, 1000*(EndCycles - StartCycles)*GSecondsPerCycle );
 	unguard;
 }		
+#if !U2_RETAIL
+
+// (CE Engine.dll 0x1042d100) Destroys the actors DestroyActor was given while the scene was drawn.
+void ULevel::PostRender()
+{
+	guard(ULevel::PostRender);
+	for( INT i=0; i<PostRenderDestroyActors.Num(); i++ )
+		if( PostRenderDestroyActors(i) )
+			DestroyActor( PostRenderDestroyActors(i) );
+	PostRenderDestroyActors.Empty();
+	unguard;
+}
+#endif
 
 //
 // Destroy an actor.
@@ -408,6 +421,7 @@ void ULevel::ValidateRefs()
 #if U2_RETAIL
 UBOOL ULevel::DestroyActor( AActor* ThisActor, UBOOL bNetForce, UBOOL bNotInActorList )
 #else
+// (CE Engine.dll 0x1042d1f0) While the scene is drawn (GUglyHackFlags 64) the actor is destroyed after the drawing.
 UBOOL ULevel::DestroyActor( AActor* ThisActor, UBOOL bNetForce )
 #endif
 {
@@ -416,6 +430,12 @@ UBOOL ULevel::DestroyActor( AActor* ThisActor, UBOOL bNetForce )
 	check(ThisActor->IsValid());
 #if !U2_RETAIL
 	SPAWNDEBUG( debugf( TEXT("%8.3f DestroyActor %s (Role: %d)"), TimeSeconds, ThisActor->GetFullName(), ThisActor->Role ) );
+
+	if( GUglyHackFlags & 64 )
+	{
+		PostRenderDestroyActors.AddItem( ThisActor );
+		return 0;
+	}
 #endif
 
 	// In-game deletion rules.
@@ -511,10 +531,10 @@ UBOOL ULevel::DestroyActor( AActor* ThisActor, UBOOL bNetForce )
 #if !U2_RETAIL
 	}
 #endif
+#if U2_RETAIL
 	if( ThisActor->Attached.Num() > 0 )
 		for( INT i=0; i<ThisActor->Attached.Num(); i++ )
 			if ( ThisActor->Attached(i) )
-#if U2_RETAIL
 			{
 				// (Legend) what stood on it falls
 				AActor* A = ThisActor->Attached(i);
@@ -527,7 +547,9 @@ UBOOL ULevel::DestroyActor( AActor* ThisActor, UBOOL bNetForce )
 	guardSlow(ProcessDestroyed);
 	ThisActor->eventDestroyed();
 #else
-				ThisActor->Attached(i)->SetBase( NULL );
+	for( INT i=ThisActor->Attached.Num()-1; i>=0; i-- )
+		if ( ThisActor->Attached(i) )
+			ThisActor->Attached(i)->SetBase( NULL );
 #endif
 	unguardSlow;
 	if( ThisActor->bDeleteMe )
@@ -1437,6 +1459,9 @@ UBOOL ULevel::FindSpot(	FVector  Extent, FVector& Location )
 // Updates the actor's Zone and PhysicsVolume.
 //
 // (Stock 0x103aee50.)
+#if !U2_RETAIL
+// (CE Engine.dll 0x1042e780) An actor without a base is not debased.
+#endif
 UBOOL ULevel::FarMoveActor( AActor* Actor, FVector DestLocation,  UBOOL test, UBOOL bNoCheck, UBOOL bAttachedMove )
 {
 	guard(ULevel::FarMoveActor);
@@ -1474,7 +1499,11 @@ UBOOL ULevel::FarMoveActor( AActor* Actor, FVector DestLocation,  UBOOL test, UB
 		if ( !test )
 		{
 			Actor->bJustTeleported = true;
+#if U2_RETAIL
 			if ( !bAttachedMove )
+#else
+			if ( !bAttachedMove && Actor->Base )
+#endif
 				Actor->SetBase(NULL);
 			for ( INT i=0; i<Actor->Attached.Num(); i++ )
 #if !U2_RETAIL
@@ -1548,6 +1577,8 @@ struct FRetailMoveActorFrame
 	FRetailMoveActorFrame() : V(GRetailMoveActorFrame) {}
 	~FRetailMoveActorFrame() { GRetailMoveActorFrame = V; }
 };
+#else
+// (CE Engine.dll 0x1042ec00) A conglomerate's part that is not a vehicle moves with its base by its attachment matrix.
 #endif
 UBOOL ULevel::MoveActor
 (
@@ -1841,7 +1872,8 @@ UBOOL ULevel::MoveActor
 #if !U2_RETAIL
 				FCheckResult OtherHit(1.f);
 
-				if(Other->bHardAttach && !Other->bBlockActors && !Other->bBlockPlayers) 
+				if( (Other->bHardAttach && !Other->bBlockActors && !Other->bBlockPlayers)
+					|| (Other->ConglomerateID && !Other->ConglomerateID->IsA(AVehicle::StaticClass())) )
 				{
 					FMatrix NewWorldTM = Other->HardRelMatrix * BaseTM;
 					FVector NewWorldPos( NewWorldTM.M[3][0], NewWorldTM.M[3][1], NewWorldTM.M[3][2] );
@@ -2045,6 +2077,9 @@ void APawn::NotifyBump(AActor *Other)
 // 0 to ok the move, or 1 to abort it.
 //
 // (Stock 0x103afe20: Epic's of build 829; only movers push.)
+#if !U2_RETAIL
+// (CE Engine.dll 0x10430500) An actor whose IgnoreEncroachingMovement event says so is not pushed.
+#endif
 UBOOL ULevel::CheckEncroachment
 (
 	AActor*		Actor,
@@ -2110,7 +2145,7 @@ UBOOL ULevel::CheckEncroachment
 #if U2_RETAIL
 			if ( Actor->IsMovingBrush() && !Test->Actor->IsMovingBrush() )
 #else
-			if ( Actor->IsEncroacher() && !Test->Actor->IsEncroacher() )
+			if ( Actor->IsEncroacher() && !Test->Actor->IsEncroacher() && !Test->Actor->eventIgnoreEncroachingMovement(Actor) )
 #endif
 			{
 				// check if mover can safely push encroached actor

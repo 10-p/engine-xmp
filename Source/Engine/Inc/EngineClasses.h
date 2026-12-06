@@ -71,113 +71,119 @@ AUTOGENERATE_NAME(ActorLeavingVolume)
 AUTOGENERATE_NAME(PrepareForMove)
 AUTOGENERATE_NAME(SceneStarted)
 AUTOGENERATE_NAME(SceneEnded)
-AUTOGENERATE_NAME(Generate)
-AUTOGENERATE_NAME(PlayerCalcView)
-AUTOGENERATE_NAME(PreTeleport)
-AUTOGENERATE_NAME(PostTeleport)
-AUTOGENERATE_NAME(Login)
-AUTOGENERATE_NAME(AcceptInventory)
-AUTOGENERATE_NAME(ClientHearSound)
-AUTOGENERATE_NAME(ClientMessage)
-AUTOGENERATE_NAME(LongFall)
-AUTOGENERATE_NAME(BeginEvent)
-AUTOGENERATE_NAME(EndEvent)
-AUTOGENERATE_NAME(KilledBy)
+AUTOGENERATE_NAME(Notify)
 AUTOGENERATE_NAME(TakeDamage)
-AUTOGENERATE_NAME(TravelPreAccept)
-AUTOGENERATE_NAME(TravelPostAccept)
-AUTOGENERATE_NAME(PostRender)
-AUTOGENERATE_NAME(ForceGenerate)
-AUTOGENERATE_NAME(InitGame)
-AUTOGENERATE_NAME(Accept)
-AUTOGENERATE_NAME(GetBeaconText)
-AUTOGENERATE_NAME(SetInitialState)
-AUTOGENERATE_NAME(PreLogin)
-AUTOGENERATE_NAME(DetailChange)
-AUTOGENERATE_NAME(ClientTravel)
-AUTOGENERATE_NAME(TeamMessage)
-AUTOGENERATE_NAME(FellOutOfWorld)
-AUTOGENERATE_NAME(EndCrouch)
-AUTOGENERATE_NAME(SpecialCost)
-AUTOGENERATE_NAME(GameEnding)
-AUTOGENERATE_NAME(ServerTravel)
-AUTOGENERATE_NAME(PostLogin)
-AUTOGENERATE_NAME(DemoPlaySound)
-AUTOGENERATE_NAME(PreClientTravel)
-AUTOGENERATE_NAME(BroadcastLocalizedMessage)
-AUTOGENERATE_NAME(ReceiveLocalizedMessage)
+AUTOGENERATE_NAME(ClientMessage)
+AUTOGENERATE_NAME(TriggerEvent)
 AUTOGENERATE_NAME(PostNetBeginPlay)
+AUTOGENERATE_NAME(KilledBy)
+AUTOGENERATE_NAME(ClientSetViewTarget)
+AUTOGENERATE_NAME(ReceiveLocalizedMessage)
 AUTOGENERATE_NAME(BroadcastLocalized)
+AUTOGENERATE_NAME(ClientTravel)
+AUTOGENERATE_NAME(ChangeAnimation)
+AUTOGENERATE_NAME(ThirdPersonEffects)
+AUTOGENERATE_NAME(SuggestMovePreparation)
+AUTOGENERATE_NAME(PlayerCalcView)
+AUTOGENERATE_NAME(BeginEvent)
+AUTOGENERATE_NAME(Activated)
+AUTOGENERATE_NAME(Broadcast)
+AUTOGENERATE_NAME(ServerTravel)
+AUTOGENERATE_NAME(EndEvent)
+AUTOGENERATE_NAME(TeamMessage)
 AUTOGENERATE_NAME(SetProgressMessage)
 AUTOGENERATE_NAME(SetProgressTime)
-AUTOGENERATE_NAME(NotifyHitMover)
-AUTOGENERATE_NAME(StartCrouch)
-AUTOGENERATE_NAME(Broadcast)
-AUTOGENERATE_NAME(InitInputSystem)
+AUTOGENERATE_NAME(PlayDying)
+AUTOGENERATE_NAME(DetourWeight)
+AUTOGENERATE_NAME(RenderOverlays)
+AUTOGENERATE_NAME(VehicleStateReceived)
 AUTOGENERATE_NAME(FinishedInterpolation)
-AUTOGENERATE_NAME(KeyFrameReached)
-AUTOGENERATE_NAME(PlayerSeesMe)
-AUTOGENERATE_NAME(SuggestMovePreparation)
+AUTOGENERATE_NAME(BroadcastLocalizedMessage)
+AUTOGENERATE_NAME(FellOutOfWorld)
+AUTOGENERATE_NAME(PreLogin)
+AUTOGENERATE_NAME(Generate)
+AUTOGENERATE_NAME(Accept)
+AUTOGENERATE_NAME(TravelPostAccept)
+AUTOGENERATE_NAME(TravelPreAccept)
+AUTOGENERATE_NAME(ForceGenerate)
+AUTOGENERATE_NAME(PreTeleport)
+AUTOGENERATE_NAME(PostRender)
+AUTOGENERATE_NAME(GetBeaconText)
+AUTOGENERATE_NAME(DetailChange)
+AUTOGENERATE_NAME(SpecialCost)
+AUTOGENERATE_NAME(PreClientTravel)
 AUTOGENERATE_NAME(BreathTimer)
 AUTOGENERATE_NAME(Desireability)
-AUTOGENERATE_NAME(TriggerEvent)
-AUTOGENERATE_NAME(ChangeAnimation)
-AUTOGENERATE_NAME(PlayJump)
-AUTOGENERATE_NAME(PlayFalling)
 AUTOGENERATE_NAME(PlayLandingAnimation)
-AUTOGENERATE_NAME(ThirdPersonEffects)
 AUTOGENERATE_NAME(KImpact)
-AUTOGENERATE_NAME(KForceExceed)
 AUTOGENERATE_NAME(StopPlayFiring)
-AUTOGENERATE_NAME(PlayDying)
-AUTOGENERATE_NAME(KVehicleUpdateParams)
 AUTOGENERATE_NAME(UsedBy)
-AUTOGENERATE_NAME(SetAnimAction)
 AUTOGENERATE_NAME(AddCameraEffect)
 AUTOGENERATE_NAME(RemoveCameraEffect)
 AUTOGENERATE_NAME(SetWalking)
 AUTOGENERATE_NAME(TornOff)
-AUTOGENERATE_NAME(Activated)
 AUTOGENERATE_NAME(Deactivated)
-AUTOGENERATE_NAME(Notify)
-AUTOGENERATE_NAME(MonitoredPawnAlert)
-AUTOGENERATE_NAME(RenderTexture)
-AUTOGENERATE_NAME(ServerCallback)
-AUTOGENERATE_NAME(ServerChangeVoiceChatter)
-AUTOGENERATE_NAME(ServerGetVoiceChatters)
-AUTOGENERATE_NAME(ClientValidate)
-AUTOGENERATE_NAME(ServerValidationResponse)
 AUTOGENERATE_NAME(FillPrecacheMaterialsArray)
 AUTOGENERATE_NAME(FillPrecacheStaticMeshesArray)
-AUTOGENERATE_NAME(KVelDropBelow)
-AUTOGENERATE_NAME(KSkelConvulse)
-AUTOGENERATE_NAME(KApplyForce)
 AUTOGENERATE_NAME(KUpdateState)
-AUTOGENERATE_NAME(VehicleStateReceived)
-AUTOGENERATE_NAME(UpdateCharacter)
-AUTOGENERATE_NAME(ClientNameChange)
-AUTOGENERATE_NAME(SetHeadScale)
-AUTOGENERATE_NAME(DetourWeight)
-AUTOGENERATE_NAME(SoakStop)
-AUTOGENERATE_NAME(NotifyJumpApex)
-AUTOGENERATE_NAME(NotifyMissedJump)
-AUTOGENERATE_NAME(AllowDetourTo)
-AUTOGENERATE_NAME(SetupSpecialPathAbilities)
-AUTOGENERATE_NAME(ClientSetViewTarget)
-AUTOGENERATE_NAME(RenderOverlays)
-AUTOGENERATE_NAME(InitPlayer)
-AUTOGENERATE_NAME(UpdateVehicle)
 AUTOGENERATE_NAME(SVehicleUpdateParams)
+AUTOGENERATE_NAME(IgnoreEncroachingMovement)
+AUTOGENERATE_NAME(GetRadarZoomPct)
 AUTOGENERATE_NAME(StartClientDemoRec)
+AUTOGENERATE_NAME(UpdateVehicle)
+AUTOGENERATE_NAME(InitPlayer)
+AUTOGENERATE_NAME(SetupSpecialPathAbilities)
+AUTOGENERATE_NAME(AllowDetourTo)
+AUTOGENERATE_NAME(NotifyMissedJump)
+AUTOGENERATE_NAME(NotifyJumpApex)
+AUTOGENERATE_NAME(SoakStop)
+AUTOGENERATE_NAME(SetHeadScale)
+AUTOGENERATE_NAME(ClientNameChange)
+AUTOGENERATE_NAME(UpdateCharacter)
+AUTOGENERATE_NAME(KApplyForce)
+AUTOGENERATE_NAME(KSkelConvulse)
+AUTOGENERATE_NAME(KVelDropBelow)
+AUTOGENERATE_NAME(ServerValidationResponse)
+AUTOGENERATE_NAME(ClientValidate)
+AUTOGENERATE_NAME(ServerGetVoiceChatters)
+AUTOGENERATE_NAME(ServerChangeVoiceChatter)
+AUTOGENERATE_NAME(ServerCallback)
+AUTOGENERATE_NAME(RenderTexture)
+AUTOGENERATE_NAME(MonitoredPawnAlert)
+AUTOGENERATE_NAME(SetAnimAction)
+AUTOGENERATE_NAME(KVehicleUpdateParams)
+AUTOGENERATE_NAME(KForceExceed)
+AUTOGENERATE_NAME(PlayFalling)
+AUTOGENERATE_NAME(PlayJump)
+AUTOGENERATE_NAME(PlayerSeesMe)
+AUTOGENERATE_NAME(KeyFrameReached)
+AUTOGENERATE_NAME(InitInputSystem)
+AUTOGENERATE_NAME(StartCrouch)
+AUTOGENERATE_NAME(NotifyHitMover)
+AUTOGENERATE_NAME(DemoPlaySound)
+AUTOGENERATE_NAME(PostLogin)
+AUTOGENERATE_NAME(GameEnding)
+AUTOGENERATE_NAME(EndCrouch)
+AUTOGENERATE_NAME(SetInitialState)
+AUTOGENERATE_NAME(InitGame)
+AUTOGENERATE_NAME(LongFall)
+AUTOGENERATE_NAME(ClientHearSound)
+AUTOGENERATE_NAME(AcceptInventory)
+AUTOGENERATE_NAME(Login)
+AUTOGENERATE_NAME(PostTeleport)
 
 #ifndef NAMES_ONLY
+#ifndef RETAIL_LAYOUT
+#define RETAIL_LAYOUT(x) static_assert( x, "the retail layout: " #x )
+#endif
 
 enum eKillZType
 {
     KILLZ_None              =0,
     KILLZ_Lava              =1,
     KILLZ_Suicide           =2,
-    KILLZ_MAX               =3,
+    KILLZ_Shrinkage         =3,
+    KILLZ_MAX               =4,
 };
 enum EDoubleClickDir
 {
@@ -338,16 +344,34 @@ enum ELightType
     LT_FadeOut              =10,
     LT_MAX                  =11,
 };
-struct ENGINE_API FFace
-{
-    TArrayNoInit<FVector> Points;
-};
-
 #define UCONST_MINFLOORZ 0.7
 #define UCONST_MAXSTEPHEIGHT 35.0
 #define UCONST_DF_Collision 0x00000001
 #define UCONST_DF_None 0x00000000
 #define UCONST_CCFloatHeight 6.0
+#define UCONST_TRACE_Hash 0x009B
+#define UCONST_TRACE_World 0x0086
+#define UCONST_TRACE_AllBlocking 0x00DF
+#define UCONST_TRACE_ProjTargets 0x00BF
+#define UCONST_TRACE_AllColliding 0x009F
+#define UCONST_TRACE_Actors 0x0093
+#define UCONST_TRACE_VisibleNonColliding 0x10000
+#define UCONST_TRACE_AcceptProjectors 0x8000
+#define UCONST_TRACE_Projectors 0x4000
+#define UCONST_TRACE_Corona 0x2000
+#define UCONST_TRACE_Material 0x1000
+#define UCONST_TRACE_Debug 0x0800
+#define UCONST_TRACE_SingleResult 0x0400
+#define UCONST_TRACE_StopAtFirstHit 0x0200
+#define UCONST_TRACE_ShadowCast 0x0100
+#define UCONST_TRACE_LevelGeometry 0x0080
+#define UCONST_TRACE_Blocking 0x0040
+#define UCONST_TRACE_OnlyProjActor 0x0020
+#define UCONST_TRACE_Others 0x0010
+#define UCONST_TRACE_Volumes 0x0008
+#define UCONST_TRACE_Level 0x0004
+#define UCONST_TRACE_Movers 0x0002
+#define UCONST_TRACE_Pawns 0x0001
 
 struct AActor_eventTriggerEvent_Parms
 {
@@ -439,6 +463,11 @@ struct AActor_eventEndedRotation_Parms
 };
 struct AActor_eventFinishedInterpolation_Parms
 {
+};
+struct AActor_eventIgnoreEncroachingMovement_Parms
+{
+    class AActor* Other;
+    BITFIELD ReturnValue;
 };
 struct AActor_eventEncroachedBy_Parms
 {
@@ -613,6 +642,7 @@ public:
     BITFIELD bTrailerSameRotation:1;
     BITFIELD bTrailerPrePivot:1;
     BITFIELD bWorldGeometry:1;
+    BITFIELD bDynamicWorldGeometry:1;
     BITFIELD bAcceptsProjectors:1;
     BITFIELD bOrientOnSlope:1;
     BITFIELD bCanBeBaseForPawns:1;
@@ -625,6 +655,8 @@ public:
     BITFIELD bOnlyRelevantToOwner:1;
     BITFIELD bNetDirty:1;
     BITFIELD bAlwaysRelevant:1;
+    BITFIELD bAlwaysRelevantToOwner:1;
+    BITFIELD bAlwaysRelevantToInstigator:1;
     BITFIELD bReplicateInstigator:1;
     BITFIELD bReplicateMovement:1;
     BITFIELD bSkipActorPropertyReplication:1;
@@ -785,6 +817,8 @@ public:
     BITFIELD bLockLocation:1;
     INT SpecialDisplayFlags GCC_PACK(4);
     class UClass* MessageClass;
+    DECLARE_FUNCTION(execRadarRemoveActor);
+    DECLARE_FUNCTION(execRadarAddActor);
     DECLARE_FUNCTION(execMultiply_ColorFloat);
     DECLARE_FUNCTION(execAdd_ColorColor);
     DECLARE_FUNCTION(execMultiply_FloatColor);
@@ -813,6 +847,8 @@ public:
     DECLARE_FUNCTION(execStopFeedbackEffect);
     DECLARE_FUNCTION(execPlayFeedbackEffect);
     DECLARE_FUNCTION(execGetSoundDuration);
+    DECLARE_FUNCTION(execUnPauseAudio);
+    DECLARE_FUNCTION(execPauseAudio);
     DECLARE_FUNCTION(execDemoPlaySound);
     DECLARE_FUNCTION(execPlayOwnedSound);
     DECLARE_FUNCTION(execPlaySound);
@@ -844,6 +880,7 @@ public:
     DECLARE_FUNCTION(execKSetStayUpright);
     DECLARE_FUNCTION(execKAddImpulse);
     DECLARE_FUNCTION(execKIsAwake);
+    DECLARE_FUNCTION(execKSleep);
     DECLARE_FUNCTION(execKWake);
     DECLARE_FUNCTION(execKGetImpactThreshold);
     DECLARE_FUNCTION(execKSetImpactThreshold);
@@ -914,6 +951,7 @@ public:
     DECLARE_FUNCTION(execSetBase);
     DECLARE_FUNCTION(execAutonomousPhysics);
     DECLARE_FUNCTION(execMoveSmooth);
+    DECLARE_FUNCTION(execConvertRelativeLocation);
     DECLARE_FUNCTION(execSetRelativeLocation);
     DECLARE_FUNCTION(execSetRelativeRotation);
     DECLARE_FUNCTION(execSetClassStatic);
@@ -1063,6 +1101,14 @@ public:
     void eventFinishedInterpolation()
     {
         ProcessEvent(FindFunctionChecked(ENGINE_FinishedInterpolation),NULL);
+    }
+    BITFIELD eventIgnoreEncroachingMovement(class AActor* Other)
+    {
+        AActor_eventIgnoreEncroachingMovement_Parms Parms;
+        Parms.ReturnValue=0;
+        Parms.Other=Other;
+        ProcessEvent(FindFunctionChecked(ENGINE_IgnoreEncroachingMovement),&Parms);
+        return Parms.ReturnValue;
     }
     void eventEncroachedBy(class AActor* Other)
     {
@@ -1320,7 +1366,7 @@ public:
 class ENGINE_API ADecorationList : public AKeypoint
 {
 public:
-    TArrayNoInit<FDecorationType> Decorations GCC_PACK(4);
+    TArrayNoInit<FDecorationType> Decorations;
     DECLARE_CLASS(ADecorationList,AKeypoint,0,Engine)
     NO_DEFAULT_CONSTRUCTOR(ADecorationList)
 };
@@ -1337,7 +1383,7 @@ public:
 class ENGINE_API AAIScript : public AKeypoint
 {
 public:
-    class UClass* ControllerClass GCC_PACK(4);
+    class UClass* ControllerClass;
     BITFIELD bNavigate:1 GCC_PACK(4);
     BITFIELD bLoggingEnabled:1;
     class AAIMarker* myMarker GCC_PACK(4);
@@ -1370,49 +1416,539 @@ public:
     NO_DEFAULT_CONSTRUCTOR(AClipMarker)
 };
 
-struct ENGINE_API FKeyValuePair
+
+struct APawn_eventPlayLandingAnimation_Parms
 {
-    FString Key;
-    FString Value;
-    friend ENGINE_API FArchive& operator<<(FArchive& Ar,FKeyValuePair& MyKeyValuePair)
+    FLOAT impactVel;
+};
+struct APawn_eventPlayFalling_Parms
+{
+};
+struct APawn_eventPlayJump_Parms
+{
+};
+struct APawn_eventChangeAnimation_Parms
+{
+};
+struct APawn_eventStopPlayFiring_Parms
+{
+};
+struct APawn_eventPlayDying_Parms
+{
+    class UClass* DamageType;
+    FVector HitLoc;
+};
+struct APawn_eventSetAnimAction_Parms
+{
+    FName NewAction;
+};
+struct APawn_eventBreathTimer_Parms
+{
+};
+struct APawn_eventHeadVolumeChange_Parms
+{
+    class APhysicsVolume* newHeadVolume;
+};
+struct APawn_eventUpdateEyeHeight_Parms
+{
+    FLOAT DeltaTime;
+};
+struct APawn_eventStartCrouch_Parms
+{
+    FLOAT HeightAdjust;
+};
+struct APawn_eventEndCrouch_Parms
+{
+    FLOAT HeightAdjust;
+};
+struct APawn_eventModifyVelocity_Parms
+{
+    FLOAT DeltaTime;
+    FVector OldVelocity;
+};
+struct APawn_eventClientMessage_Parms
+{
+    FString S;
+    FName Type;
+};
+struct APawn_eventSetWalking_Parms
+{
+    BITFIELD bNewIsWalking;
+};
+struct APawn_eventSetHeadScale_Parms
+{
+    FLOAT NewScale;
+};
+class ENGINE_API APawn : public AActor
+{
+public:
+    class AController* Controller;
+    FLOAT NetRelevancyTime;
+    class APlayerController* LastRealViewer;
+    class AActor* LastViewer;
+    BITFIELD bJustLanded:1 GCC_PACK(4);
+    BITFIELD bUpAndOut:1;
+    BITFIELD bIsWalking:1;
+    BITFIELD bSprinting:1;
+    BITFIELD bWarping:1;
+    BITFIELD bWantsToCrouch:1;
+    BITFIELD bIsCrouched:1;
+    BITFIELD bTryToUncrouch:1;
+    BITFIELD bCanCrouch:1;
+    BITFIELD bCrawler:1;
+    BITFIELD bReducedSpeed:1;
+    BITFIELD bJumpCapable:1;
+    BITFIELD bCanJump:1;
+    BITFIELD bCanWalk:1;
+    BITFIELD bCanSwim:1;
+    BITFIELD bCanFly:1;
+    BITFIELD bCanClimbLadders:1;
+    BITFIELD bCanStrafe:1;
+    BITFIELD bAvoidLedges:1;
+    BITFIELD bStopAtLedges:1;
+    BITFIELD bNoJumpAdjust:1;
+    BITFIELD bCountJumps:1;
+    BITFIELD bSimulateGravity:1;
+    BITFIELD bUpdateEyeheight:1;
+    BITFIELD bIgnoreForces:1;
+    BITFIELD bNoVelocityUpdate:1;
+    BITFIELD bCanWalkOffLedges:1;
+    BITFIELD bSteadyFiring:1;
+    BITFIELD bClientCollision:1;
+    BITFIELD bSimGravityDisabled:1;
+    BITFIELD bDirectHitWall:1;
+    BITFIELD bThumped:1;
+    BITFIELD bInvulnerableBody:1;
+    BITFIELD bIsFemale:1;
+    BITFIELD bAutoActivate:1;
+    BITFIELD bCanPickupInventory:1;
+    BITFIELD bUpdatingDisplay:1;
+    BITFIELD bAmbientCreature:1;
+    BITFIELD bLOSHearing:1;
+    BITFIELD bSameZoneHearing:1;
+    BITFIELD bAdjacentZoneHearing:1;
+    BITFIELD bMuffledHearing:1;
+    BITFIELD bAroundCornerHearing:1;
+    BITFIELD bAutoFire:1;
+    BITFIELD bRollToDesired:1;
+    BITFIELD bIgnorePlayFiring:1;
+    BITFIELD bCachedRelevant:1;
+    BITFIELD bUseCompressedPosition:1;
+    BITFIELD bWeaponBob:1;
+    BITFIELD bSpecialCalcView:1;
+    BITFIELD bNoWeaponFiring:1;
+    BITFIELD bIsTyping:1;
+    BITFIELD bCanBeRevived:1;
+    BITFIELD bUseEnabled:1;
+    BITFIELD bShowRadar:1;
+    BYTE FlashCount GCC_PACK(4);
+    BYTE DamageIndicatorAngle;
+    INT IconIndex GCC_PACK(4);
+    BYTE Visibility;
+    FLOAT DesiredSpeed GCC_PACK(4);
+    FLOAT MaxDesiredSpeed;
+    FName AIScriptTag;
+    FLOAT HearingThreshold;
+    FLOAT Alertness;
+    FLOAT SightRadius;
+    FLOAT PeripheralVision;
+    FLOAT SkillModifier;
+    FLOAT AvgPhysicsTime;
+    FLOAT MeleeRange;
+    class ANavigationPoint* Anchor;
+    class ANavigationPoint* LastAnchor;
+    FLOAT FindAnchorFailedTime;
+    FLOAT LastValidAnchorTime;
+    FLOAT DestinationOffset;
+    FLOAT NextPathRadius;
+    FVector SerpentineDir;
+    FLOAT SerpentineDist;
+    FLOAT SerpentineTime;
+    FLOAT UncrouchTime;
+    FLOAT SpawnTime;
+    FLOAT GroundSpeed;
+    FLOAT WaterSpeed;
+    FLOAT AirSpeed;
+    FLOAT LadderSpeed;
+    FLOAT AccelRate;
+    FLOAT JumpZ;
+    FLOAT AirControl;
+    FLOAT WalkingPct;
+    FLOAT CrouchedPct;
+    FLOAT MaxFallSpeed;
+    FVector ConstantAcceleration;
+    FStringNoInit OwnerName;
+    class AWeapon* Weapon;
+    class AWeapon* PendingWeapon;
+    class APowerups* SelectedItem;
+    FLOAT BaseEyeHeight;
+    FLOAT EyeHeight;
+    FVector Floor;
+    FLOAT SplashTime;
+    FLOAT CrouchHeight;
+    FLOAT CrouchRadius;
+    FLOAT OldZ;
+    class APhysicsVolume* HeadVolume;
+    INT Health;
+    FLOAT BreathTime;
+    FLOAT UnderWaterTime;
+    FLOAT LastPainTime;
+    class UClass* ReducedDamageType;
+    FLOAT HeadScale;
+    FStringNoInit VoiceType;
+    TArrayNoInit<class UClass*> DefaultWeapons;
+    TArrayNoInit<FString> DefaultWeaponNames;
+    FVector noise1spot;
+    FLOAT noise1time;
+    class APawn* noise1other;
+    FLOAT noise1loudness;
+    FVector noise2spot;
+    FLOAT noise2time;
+    class APawn* noise2other;
+    FLOAT noise2loudness;
+    FLOAT LastPainSound;
+    FLOAT Bob;
+    FLOAT LandBob;
+    FLOAT AppliedBob;
+    FLOAT bobtime;
+    FVector WalkBob;
+    FLOAT SoundDampening;
+    FLOAT DamageScaling;
+    FLOAT MaxFallingDamage;
+    FStringNoInit MenuName;
+    class AShadowProjector* Shadow;
+    class UClass* BloodEffect;
+    class UClass* LowGoreBlood;
+    class UClass* ControllerClass;
+    class APlayerReplicationInfo* PlayerReplicationInfo;
+    BITFIELD bHasPlayerID:1 GCC_PACK(4);
+    class ALadderVolume* OnLadder GCC_PACK(4);
+    FName LandMovementState;
+    FName WaterMovementState;
+    class APlayerStart* LastStartSpot;
+    FLOAT LastStartTime;
+    FName AnimAction;
+    FName DeathAnim;
+    FName WaitingForReviveAnim;
+    FVector TakeHitLocation;
+    class UClass* HitDamageType;
+    FVector TearOffMomentum;
+    BITFIELD bPhysicsAnimUpdate:1 GCC_PACK(4);
+    BITFIELD bWasCrouched:1;
+    BITFIELD bWasWalking:1;
+    BITFIELD bWasOnGround:1;
+    BITFIELD bInitializeAnimation:1;
+    BYTE OldPhysics GCC_PACK(4);
+    FLOAT OldRotYaw GCC_PACK(4);
+    FVector OldAcceleration;
+    FLOAT BaseMovementRate;
+    FName MovementAnims[4];
+    FName TurnLeftAnim;
+    FName TurnRightAnim;
+    FLOAT BlendChangeTime;
+    FLOAT MovementBlendStartTime;
+    FLOAT ForwardStrafeBias;
+    FLOAT BackwardStrafeBias;
+    FCompressedPosition PawnPosition;
+    INT TeamIndex;
+    BYTE ViewPitch;
+    FName SwimAnims[4] GCC_PACK(4);
+    FName CrouchAnims[4];
+    FName WalkAnims[4];
+    FName AirAnims[4];
+    FName TakeoffAnims[4];
+    FName LandAnims[4];
+    FName DoubleJumpAnims[4];
+    FName DodgeAnims[4];
+    FName AirStillAnim;
+    FName TakeoffStillAnim;
+    FName CrouchTurnRightAnim;
+    FName CrouchTurnLeftAnim;
+    FName IdleCrouchAnim;
+    FName IdleSwimAnim;
+    FName IdleWeaponAnim;
+    FName IdleRestAnim;
+    FName WallDodgeAnims[4];
+    FName IdleHeavyAnim;
+    FName IdleRifleAnim;
+    FName FireHeavyRapidAnim;
+    FName FireHeavyBurstAnim;
+    FName FireRifleRapidAnim;
+    FName FireRifleBurstAnim;
+    FName FireRootBone;
+    TArrayNoInit<FName> TauntAnims;
+    FStringNoInit TauntAnimNames[8];
+    BITFIELD bIsIdle:1 GCC_PACK(4);
+    BITFIELD bWaitForAnim:1;
+    BITFIELD bReverseRun:1;
+    BITFIELD bDoTorsoTwist:1;
+    BITFIELD FootTurning:1;
+    BITFIELD FootStill:1;
+    FLOAT DodgeSpeedFactor GCC_PACK(4);
+    FLOAT DodgeSpeedZ;
+    INT OldAnimDir;
+    FVector OldVelocity;
+    FLOAT IdleTime;
+    INT FootRot;
+    INT TurnDir;
+    FName RootBone;
+    FName HeadBone;
+    FName SpineBone1;
+    FName SpineBone2;
+    class APawn* nextPawn;
+    INT RadarRotationOffset;
+    DECLARE_FUNCTION(execValidPawn);
+    DECLARE_FUNCTION(execForceCrouch);
+    DECLARE_FUNCTION(execReachedDestination);
+    DECLARE_FUNCTION(execGet4WayDirection);
+    DECLARE_FUNCTION(execSetTwistLook);
+    DECLARE_FUNCTION(execRemovePawn);
+    DECLARE_FUNCTION(execAddPawn);
+    void eventPlayLandingAnimation(FLOAT impactVel)
     {
-        return Ar << MyKeyValuePair.Key << MyKeyValuePair.Value;
+        APawn_eventPlayLandingAnimation_Parms Parms;
+        Parms.impactVel=impactVel;
+        ProcessEvent(FindFunctionChecked(ENGINE_PlayLandingAnimation),&Parms);
     }
+    void eventPlayFalling()
+    {
+        ProcessEvent(FindFunctionChecked(ENGINE_PlayFalling),NULL);
+    }
+    void eventPlayJump()
+    {
+        ProcessEvent(FindFunctionChecked(ENGINE_PlayJump),NULL);
+    }
+    void eventChangeAnimation()
+    {
+        ProcessEvent(FindFunctionChecked(ENGINE_ChangeAnimation),NULL);
+    }
+    void eventStopPlayFiring()
+    {
+        ProcessEvent(FindFunctionChecked(ENGINE_StopPlayFiring),NULL);
+    }
+    void eventPlayDying(class UClass* DamageType, FVector HitLoc)
+    {
+        APawn_eventPlayDying_Parms Parms;
+        Parms.DamageType=DamageType;
+        Parms.HitLoc=HitLoc;
+        ProcessEvent(FindFunctionChecked(ENGINE_PlayDying),&Parms);
+    }
+    void eventSetAnimAction(FName NewAction)
+    {
+        APawn_eventSetAnimAction_Parms Parms;
+        Parms.NewAction=NewAction;
+        ProcessEvent(FindFunctionChecked(ENGINE_SetAnimAction),&Parms);
+    }
+    void eventBreathTimer()
+    {
+        ProcessEvent(FindFunctionChecked(ENGINE_BreathTimer),NULL);
+    }
+    void eventHeadVolumeChange(class APhysicsVolume* newHeadVolume)
+    {
+        APawn_eventHeadVolumeChange_Parms Parms;
+        if(IsProbing(NAME_HeadVolumeChange)) {
+        Parms.newHeadVolume=newHeadVolume;
+        ProcessEvent(FindFunctionChecked(ENGINE_HeadVolumeChange),&Parms);
+        }
+    }
+    void eventUpdateEyeHeight(FLOAT DeltaTime)
+    {
+        APawn_eventUpdateEyeHeight_Parms Parms;
+        if(IsProbing(NAME_UpdateEyeHeight)) {
+        Parms.DeltaTime=DeltaTime;
+        ProcessEvent(FindFunctionChecked(ENGINE_UpdateEyeHeight),&Parms);
+        }
+    }
+    void eventStartCrouch(FLOAT HeightAdjust)
+    {
+        APawn_eventStartCrouch_Parms Parms;
+        Parms.HeightAdjust=HeightAdjust;
+        ProcessEvent(FindFunctionChecked(ENGINE_StartCrouch),&Parms);
+    }
+    void eventEndCrouch(FLOAT HeightAdjust)
+    {
+        APawn_eventEndCrouch_Parms Parms;
+        Parms.HeightAdjust=HeightAdjust;
+        ProcessEvent(FindFunctionChecked(ENGINE_EndCrouch),&Parms);
+    }
+    void eventModifyVelocity(FLOAT DeltaTime, FVector OldVelocity)
+    {
+        APawn_eventModifyVelocity_Parms Parms;
+        if(IsProbing(NAME_ModifyVelocity)) {
+        Parms.DeltaTime=DeltaTime;
+        Parms.OldVelocity=OldVelocity;
+        ProcessEvent(FindFunctionChecked(ENGINE_ModifyVelocity),&Parms);
+        }
+    }
+    void eventClientMessage(const FString& S, FName Type)
+    {
+        APawn_eventClientMessage_Parms Parms;
+        Parms.S=S;
+        Parms.Type=Type;
+        ProcessEvent(FindFunctionChecked(ENGINE_ClientMessage),&Parms);
+    }
+    void eventSetWalking(BITFIELD bNewIsWalking)
+    {
+        APawn_eventSetWalking_Parms Parms;
+        Parms.bNewIsWalking=bNewIsWalking;
+        ProcessEvent(FindFunctionChecked(ENGINE_SetWalking),&Parms);
+    }
+    void eventSetHeadScale(FLOAT NewScale)
+    {
+        APawn_eventSetHeadScale_Parms Parms;
+        Parms.NewScale=NewScale;
+        ProcessEvent(FindFunctionChecked(ENGINE_SetHeadScale),&Parms);
+    }
+    DECLARE_CLASS(APawn,AActor,0|CLASS_Config|CLASS_NativeReplication,Engine)
+    #include "APawn.h"
 };
 
-struct ENGINE_API FPlayerResponseLine
+#define UCONST_FilterFrames 5
+#define UCONST_HardMaxPassengers 5
+
+struct AVehicle_eventVehicleStateReceived_Parms
 {
-    INT PlayerNum;
-    INT PlayerID;
-    FString PlayerName;
-    INT Ping;
-    INT Score;
-    INT StatsID;
-    TArray<FKeyValuePair> PlayerInfo;
-    friend ENGINE_API FArchive& operator<<(FArchive& Ar,FPlayerResponseLine& MyPlayerResponseLine)
+};
+class ENGINE_API AVehicle : public APawn
+{
+public:
+    BITFIELD bAllowThirdPersonCameraMovement:1 GCC_PACK(4);
+    FRotator ThirdPersonRotationModifier GCC_PACK(4);
+    FVector ThirdPersonLookAtPoint;
+    FVector ThirdPersonCameraOffset;
+    FVector SpawnOffset;
+    FVector PseudoLocationOffset;
+    FLOAT PseudoRadius;
+    FLOAT PseudoHeight;
+    class UClass* FrontTireClass;
+    FLOAT WheelVert;
+    FStringNoInit DisplayName;
+    FLOAT Steering;
+    FLOAT Throttle;
+    BITFIELD bThrottling:1 GCC_PACK(4);
+    BITFIELD bOldThrottling:1;
+    INT MaxPassengers GCC_PACK(4);
+    class APawn* PassengerPawns[5];
+    class AController* PassengerControllers[5];
+    class APlayerReplicationInfo* PassengerPRIs[5];
+    class AXMPVehicleTurret* Turrets[5];
+    INT NumPassengers;
+    FRotator TurretRotation[5];
+    FRotator InitialTurretRotation[5];
+    FRotator MyTurretRotation;
+    class UClass* TurretClass[5];
+    FLOAT CollisionDamageMultiplier;
+    FLOAT SameTeamCollisionDamageMultiplier;
+    TArrayNoInit<FVector> ExitPositions;
+    INT MyPassengerNumber;
+    BITFIELD bAutoDrive:1 GCC_PACK(4);
+    BITFIELD bGameOver:1;
+    BYTE bGetOut[5] GCC_PACK(4);
+    class AVehicleFactory* ParentFactory GCC_PACK(4);
+    BYTE bVehicleIsFiring[5];
+    BYTE bVehicleIsAltFiring[5];
+    class UClass* MyDamageType GCC_PACK(4);
+    FVector CameraHistory[5];
+    FVector SprintImpulseOffset;
+    FLOAT Stamina;
+    FLOAT StaminaMax;
+    FLOAT StaminaRechargeRate;
+    INT NextHistorySlot;
+    BITFIELD bHistoryWarmup:1 GCC_PACK(4);
+    BITFIELD OnLine:1;
+    FLOAT LastOccupiedTime GCC_PACK(4);
+    INT LastOccupiedTeam;
+    FLOAT CollisionMass;
+    void eventVehicleStateReceived()
     {
-        return Ar << MyPlayerResponseLine.PlayerNum << MyPlayerResponseLine.PlayerID << MyPlayerResponseLine.PlayerName << MyPlayerResponseLine.Ping << MyPlayerResponseLine.Score << MyPlayerResponseLine.StatsID << MyPlayerResponseLine.PlayerInfo;
+        ProcessEvent(FindFunctionChecked(ENGINE_VehicleStateReceived),NULL);
     }
+    DECLARE_CLASS(AVehicle,APawn,0|CLASS_Config,Engine)
+    #include "AVehicle.h"
 };
 
-struct ENGINE_API FServerResponseLine
+
+struct ASVehicle_eventSVehicleUpdateParams_Parms
 {
-    INT ServerID;
-    FString IP;
-    INT Port;
-    INT QueryPort;
-    FString ServerName;
-    FString MapName;
-    FString GameType;
-    INT CurrentPlayers;
-    INT MaxPlayers;
-    INT Ping;
-    TArray<FKeyValuePair> ServerInfo;
-    TArray<FPlayerResponseLine> PlayerInfo;
-    friend ENGINE_API FArchive& operator<<(FArchive& Ar,FServerResponseLine& MyServerResponseLine)
+};
+struct ASVehicle_eventUpdateVehicle_Parms
+{
+    FLOAT DeltaTime;
+};
+class ENGINE_API ASVehicle : public AVehicle
+{
+public:
+    TArrayNoInit<class USVehicleWheel*> Wheels;
+    class UStaticMesh* BaseMesh;
+    class UStaticMesh* DriverViewMesh;
+    FLOAT VehicleMass;
+    DECLARE_FUNCTION(execUpdateVehicle);
+    DECLARE_FUNCTION(execGraphData);
+    void eventSVehicleUpdateParams()
     {
-        return Ar << MyServerResponseLine.ServerID << MyServerResponseLine.IP << MyServerResponseLine.Port << MyServerResponseLine.QueryPort << MyServerResponseLine.ServerName << MyServerResponseLine.MapName << MyServerResponseLine.GameType << MyServerResponseLine.CurrentPlayers << MyServerResponseLine.MaxPlayers << MyServerResponseLine.Ping << MyServerResponseLine.ServerInfo << MyServerResponseLine.PlayerInfo;
+        ProcessEvent(FindFunctionChecked(ENGINE_SVehicleUpdateParams),NULL);
     }
+    void eventUpdateVehicle(FLOAT DeltaTime)
+    {
+        ASVehicle_eventUpdateVehicle_Parms Parms;
+        Parms.DeltaTime=DeltaTime;
+        ProcessEvent(FindFunctionChecked(ENGINE_UpdateVehicle),&Parms);
+    }
+    DECLARE_CLASS(ASVehicle,AVehicle,0|CLASS_Config,Engine)
+#ifdef WITH_KARMA
+	// Actor interface.
+	virtual void PostBeginPlay();
+	virtual void Destroy();
+	virtual void PostNetReceive();
+    virtual void PostEditChange();
+	virtual void setPhysics(BYTE NewPhysics, AActor *NewFloor, FVector NewFloorV);
+	virtual void TickSimulated( FLOAT DeltaSeconds );
+	virtual void TickAuthoritative( FLOAT DeltaSeconds );
+	virtual void physKarma(FLOAT DeltaTime);
+	virtual void preContactUpdate();
+	virtual void preKarmaStep(FLOAT DeltaTime);
+
+	// SVehicle interface.
+	virtual void UpdateVehicle(FLOAT DeltaTime);
+#endif
+
+};
+
+
+struct AKVehicle_eventKVehicleUpdateParams_Parms
+{
+};
+class ENGINE_API AKVehicle : public AVehicle
+{
+public:
+    class AKTire* frontLeft;
+    class AKTire* frontRight;
+    class AKTire* rearLeft;
+    class AKTire* rearRight;
+    class UStaticMesh* BaseMesh;
+    class UStaticMesh* DriverViewMesh;
+    DECLARE_FUNCTION(execGraphData);
+    void eventKVehicleUpdateParams()
+    {
+        ProcessEvent(FindFunctionChecked(ENGINE_KVehicleUpdateParams),NULL);
+    }
+    DECLARE_CLASS(AKVehicle,AVehicle,0|CLASS_Config,Engine)
+#ifdef WITH_KARMA
+	virtual void PostNetReceive();
+    virtual void PostEditChange();
+	virtual void setPhysics(BYTE NewPhysics, AActor *NewFloor, FVector NewFloorV);
+	virtual void TickSimulated( FLOAT DeltaSeconds );
+	virtual void TickAuthoritative( FLOAT DeltaSeconds );
+#endif
+};
+
+
+class ENGINE_API AScout : public APawn
+{
+public:
+    FLOAT MaxLandingVelocity;
+    DECLARE_CLASS(AScout,APawn,0|CLASS_Config,Engine)
+    #include "AScout.h"
 };
 
 
@@ -1432,7 +1968,7 @@ struct ASecurity_eventServerCallback_Parms
 class ENGINE_API ASecurity : public AInfo
 {
 public:
-    INT LastType GCC_PACK(4);
+    INT LastType;
     FStringNoInit LastParams[2];
     DECLARE_FUNCTION(execNativePerform);
     void eventServerCallback(INT SecType, const FString& Data)
@@ -1462,7 +1998,7 @@ struct ASceneManager_eventSceneStarted_Parms
 class ENGINE_API ASceneManager : public AInfo
 {
 public:
-    TArrayNoInit<class UMatAction*> Actions GCC_PACK(4);
+    TArrayNoInit<class UMatAction*> Actions;
     BYTE Affect;
     class AActor* AffectedActor GCC_PACK(4);
     BITFIELD bLooping:1 GCC_PACK(4);
@@ -1511,7 +2047,7 @@ public:
 class ENGINE_API ATeamInfo : public AReplicationInfo
 {
 public:
-    FStringNoInit TeamName GCC_PACK(4);
+    FStringNoInit TeamName;
     INT Size;
     FLOAT Score;
     INT TeamIndex;
@@ -1534,11 +2070,13 @@ enum ECarriedObjectState
     COS_Down                =3,
     COS_MAX                 =4,
 };
+#define UCONST_MaxConsumerClasses 32
+#define UCONST_MaxReplicatedActors 32
 
 class ENGINE_API AGameReplicationInfo : public AReplicationInfo
 {
 public:
-    FStringNoInit GameName GCC_PACK(4);
+    FStringNoInit GameName;
     FStringNoInit GameClass;
     BITFIELD bTeamGame:1 GCC_PACK(4);
     BITFIELD bStopCountDown:1;
@@ -1566,6 +2104,14 @@ public:
     FVector FlagPos;
     BYTE CarriedObjectState[2];
     INT MatchID GCC_PACK(4);
+    FStringNoInit ReplicatedActorIDs[32];
+    INT ReplicatedActorTeams[32];
+    FVector ReplicatedActorLocs[32];
+    INT ReplicatedActorIcons[32];
+    INT ReplicatedActorServerChanges[32];
+    INT ReplicatedActorClientChanges[32];
+    INT ReplicatedActorTotalServerChanges;
+    INT ReplicatedActorTotalClientChanges;
     BITFIELD bArtBG_Slot0_Red_Dropped:1 GCC_PACK(4);
     BITFIELD bArtBG_Slot0_Red_Stored:1;
     BITFIELD bArtBG_Slot0_Red_Carried:1;
@@ -1692,12 +2238,28 @@ public:
     BITFIELD bGetEnergy_Online_StationaryTurrets:1;
     BITFIELD bGetEnergy_Online_SupplyStations:1;
     BITFIELD bGetEnergy_Online_Vehicles:1;
+    INT ConsumerClassListCountsRed[32] GCC_PACK(4);
+    INT ConsumerClassListCountsBlue[32];
+    FLOAT ConsumerClassListEnergyRed[32];
+    FLOAT ConsumerClassListEnergyBlue[32];
+    FLOAT EnergyConsumptionPerSecRed;
+    FLOAT EnergyConsumptionPerSecBlue;
+    FLOAT KickPctTotal;
+    FLOAT KickPctTeam;
+    INT VoteTime;
+    INT MinVoteTime;
+    class APlayerReplicationInfo* PendingKick;
+    class APlayerReplicationInfo* PollOwner;
+    INT VoteTimeRemaining;
+    INT NumVotesRequired;
+    INT NumVotes;
+    BITFIELD bKickBan:1 GCC_PACK(4);
+    FLOAT ArtifactRevealTime GCC_PACK(4);
     DECLARE_CLASS(AGameReplicationInfo,AReplicationInfo,0|CLASS_Config|CLASS_NativeReplication,Engine)
     #include "AGameReplicationInfo.h"
 };
 
-#define UCONST_NumBonusCategories 24
-#define UCONST_NumScoreCategories 28
+#define UCONST_NumTotalStats 44
 
 struct APlayerReplicationInfo_eventClientNameChange_Parms
 {
@@ -1708,7 +2270,7 @@ struct APlayerReplicationInfo_eventUpdateCharacter_Parms
 class ENGINE_API APlayerReplicationInfo : public AReplicationInfo
 {
 public:
-    FLOAT Score GCC_PACK(4);
+    FLOAT Score;
     FLOAT Deaths;
     class AInventory* HasArtifact;
     INT Ping;
@@ -1750,12 +2312,12 @@ public:
     FLOAT RequestMedicTime;
     FLOAT RequestRepairsTime;
     FLOAT RequestSuppliesTime;
-    FLOAT ScoreStat[28];
-    FLOAT BonusStat[24];
-    FLOAT MVPScoreStat[28];
-    FLOAT MVPBonusStat[24];
-    FStringNoInit MVPScoreName[28];
-    FStringNoInit MVPBonusName[24];
+    BITFIELD bArtifactOnRadar:1 GCC_PACK(4);
+    INT RadarArtifactIconBase GCC_PACK(4);
+    FStringNoInit DefaultMVPName;
+    FLOAT StatPlrScore[44];
+    FLOAT StatMVPScore[44];
+    FStringNoInit StatMVPName[44];
     void eventClientNameChange()
     {
         ProcessEvent(FindFunctionChecked(ENGINE_ClientNameChange),NULL);
@@ -1780,7 +2342,7 @@ public:
 class ENGINE_API AMutator : public AInfo
 {
 public:
-    class AMutator* NextMutator GCC_PACK(4);
+    class AMutator* NextMutator;
     class UClass* DefaultWeapon;
     FStringNoInit DefaultWeaponName;
     FStringNoInit GroupName;
@@ -1803,7 +2365,7 @@ public:
 class ENGINE_API ASavedMove : public AInfo
 {
 public:
-    class ASavedMove* NextMove GCC_PACK(4);
+    class ASavedMove* NextMove;
     FLOAT TimeStamp;
     FLOAT Delta;
     BITFIELD bRun:1 GCC_PACK(4);
@@ -1832,7 +2394,7 @@ struct AZoneInfo_eventActorEntered_Parms
 class ENGINE_API AZoneInfo : public AInfo
 {
 public:
-    class ASkyZoneInfo* SkyZone GCC_PACK(4);
+    class ASkyZoneInfo* SkyZone;
     FName ZoneTag;
     FStringNoInit LocationName;
     FLOAT KillZ;
@@ -1887,7 +2449,7 @@ struct AWarpZoneInfo_eventGenerate_Parms
 class ENGINE_API AWarpZoneInfo : public AZoneInfo
 {
 public:
-    FStringNoInit OtherSideURL GCC_PACK(4);
+    FStringNoInit OtherSideURL;
     FName ThisTag;
     BITFIELD bNoTeleFrag:1 GCC_PACK(4);
     INT iWarpZone GCC_PACK(4);
@@ -1942,12 +2504,6 @@ enum EPhysicsDetailLevel
     PDL_High                =2,
     PDL_MAX                 =3,
 };
-struct ENGINE_API FUIComponentInfo
-{
-    FStringNoInit Component;
-    FStringNoInit Parent;
-};
-
 
 struct ALevelInfo_eventServerTravel_Parms
 {
@@ -1960,10 +2516,30 @@ struct ALevelInfo_eventFillPrecacheStaticMeshesArray_Parms
 struct ALevelInfo_eventFillPrecacheMaterialsArray_Parms
 {
 };
+// >>> script structs declared from the game's layout dump (tools/msvcabi/retail-structs.py)
+// Engine.LevelInfo.SquibInfo
+struct FSquibInfo
+{
+    class AActor* Template;
+    class AActor* Effect;
+};
+RETAIL_LAYOUT( sizeof(FSquibInfo)==8 );
+RETAIL_LAYOUT( __builtin_offsetof(FSquibInfo,Template)==0 );
+RETAIL_LAYOUT( __builtin_offsetof(FSquibInfo,Effect)==4 );
+// Engine.LevelInfo.UIComponentInfo
+struct FUIComponentInfo
+{
+    FString Component;
+    FString Parent;
+};
+RETAIL_LAYOUT( sizeof(FUIComponentInfo)==24 );
+RETAIL_LAYOUT( __builtin_offsetof(FUIComponentInfo,Component)==0 );
+RETAIL_LAYOUT( __builtin_offsetof(FUIComponentInfo,Parent)==12 );
+// <<<
 class ENGINE_API ALevelInfo : public AZoneInfo
 {
 public:
-    FLOAT TimeDilation GCC_PACK(4);
+    FLOAT TimeDilation;
     FLOAT TimeSeconds;
     INT Year;
     INT Month;
@@ -1991,6 +2567,7 @@ public:
     class ULevelSummary* Summary;
     FStringNoInit VisibleGroups;
     FStringNoInit SelectedGroups;
+    FStringNoInit NextMapName;
     BITFIELD HideFromMenus:1 GCC_PACK(4);
     BITFIELD bLonePlayer:1;
     BITFIELD bBegunPlay:1;
@@ -2022,7 +2599,13 @@ public:
     INT HubStackLevel;
     BYTE LevelAction;
     class AGameReplicationInfo* GRI GCC_PACK(4);
+    class ASpectatorCam* StartSpot;
     TArrayNoInit<FUIComponentInfo> UIComponents;
+    class UMaterial* RadarImage;
+    FLOAT TeamIndicatorAngle;
+    FLOAT RadarWorldLeft;
+    FLOAT RadarWorldTop;
+    FLOAT RadarWorldSize;
     BYTE NetMode;
     FStringNoInit ComputerName GCC_PACK(4);
     FStringNoInit EngineVersion;
@@ -2035,13 +2618,15 @@ public:
     class AController* ControllerList;
     class APawn* PawnList;
     class APlayerController* LocalPlayerController;
+    TArrayNoInit<class AActor*> RadarActorList;
+    class ALandmark* LandmarkList;
     TArrayNoInit<class UObject*> ExternalForces;
     TArrayNoInit<class UObject*> AffectedTemplates;
     FStringNoInit NextURL;
     BITFIELD bNextItems:1 GCC_PACK(4);
     FLOAT NextSwitchCountdown GCC_PACK(4);
     class UObjectPool* ObjectPool;
-    class AActor* SquibTemplates[3];
+    TArrayNoInit<FSquibInfo> SquibTemplates;
     TArrayNoInit<class UMaterial*> PrecacheMaterials;
     TArrayNoInit<class UStaticMesh*> PrecacheStaticMeshes;
     FLOAT MoveRepSize;
@@ -2132,7 +2717,7 @@ struct AGameInfo_eventGameEnding_Parms
 class ENGINE_API AGameInfo : public AInfo
 {
 public:
-    INT Version GCC_PACK(4);
+    INT Version;
     BITFIELD bRestartLevel:1 GCC_PACK(4);
     BITFIELD bPauseable:1;
     BITFIELD bDisplayHud:1;
@@ -2149,6 +2734,7 @@ public:
     BITFIELD bAlreadyChanged:1;
     BITFIELD bLoggingGame:1;
     BITFIELD bEnableStatLogging:1;
+    BITFIELD bClearBannedBetweenMaps:1;
     BITFIELD bAllowWeaponThrowing:1;
     BITFIELD bAllowBehindView:1;
     BITFIELD bAdminCanPause:1;
@@ -2204,6 +2790,7 @@ public:
     FStringNoInit Acronym;
     FStringNoInit GIPropsDisplayText[11];
     FStringNoInit GIPropsExtras[2];
+    FLOAT MinTeamChangeDelay;
     DECLARE_FUNCTION(execParseKillMessage);
     DECLARE_FUNCTION(execGetNetworkNumber);
     void eventBroadcastLocalized(class AActor* Sender, class UClass* Message, INT Switch, class APlayerReplicationInfo* RelatedPRI_1, class APlayerReplicationInfo* RelatedPRI_2, class UObject* OptionalObject)
@@ -2290,7 +2877,7 @@ public:
 class ENGINE_API AGameStats : public AInfo
 {
 public:
-    class AFileLog* TempLog GCC_PACK(4);
+    class AFileLog* TempLog;
     class AGameReplicationInfo* GRI;
     BITFIELD bShowBots:1 GCC_PACK(4);
     DECLARE_FUNCTION(execGetMapFileName);
@@ -2303,7 +2890,7 @@ public:
 class ENGINE_API AFileLog : public AInfo
 {
 public:
-    INT LogAr GCC_PACK(4);
+    INT LogAr;
     FStringNoInit LogFileName;
     DECLARE_FUNCTION(execLogf);
     DECLARE_FUNCTION(execCloseLog);
@@ -2327,558 +2914,6 @@ class ENGINE_API AMatDemoActor : public AActor
 public:
     DECLARE_CLASS(AMatDemoActor,AActor,0,Engine)
     NO_DEFAULT_CONSTRUCTOR(AMatDemoActor)
-};
-
-
-struct APawn_eventPlayLandingAnimation_Parms
-{
-    FLOAT impactVel;
-};
-struct APawn_eventPlayFalling_Parms
-{
-};
-struct APawn_eventPlayJump_Parms
-{
-};
-struct APawn_eventChangeAnimation_Parms
-{
-};
-struct APawn_eventStopPlayFiring_Parms
-{
-};
-struct APawn_eventPlayDying_Parms
-{
-    class UClass* DamageType;
-    FVector HitLoc;
-};
-struct APawn_eventSetAnimAction_Parms
-{
-    FName NewAction;
-};
-struct APawn_eventBreathTimer_Parms
-{
-};
-struct APawn_eventHeadVolumeChange_Parms
-{
-    class APhysicsVolume* newHeadVolume;
-};
-struct APawn_eventUpdateEyeHeight_Parms
-{
-    FLOAT DeltaTime;
-};
-struct APawn_eventStartCrouch_Parms
-{
-    FLOAT HeightAdjust;
-};
-struct APawn_eventEndCrouch_Parms
-{
-    FLOAT HeightAdjust;
-};
-struct APawn_eventModifyVelocity_Parms
-{
-    FLOAT DeltaTime;
-    FVector OldVelocity;
-};
-struct APawn_eventClientMessage_Parms
-{
-    FString S;
-    FName Type;
-};
-struct APawn_eventSetWalking_Parms
-{
-    BITFIELD bNewIsWalking;
-};
-struct APawn_eventSetHeadScale_Parms
-{
-    FLOAT NewScale;
-};
-class ENGINE_API APawn : public AActor
-{
-public:
-    class AController* Controller GCC_PACK(4);
-    FLOAT NetRelevancyTime;
-    class APlayerController* LastRealViewer;
-    class AActor* LastViewer;
-    BITFIELD bJustLanded:1 GCC_PACK(4);
-    BITFIELD bUpAndOut:1;
-    BITFIELD bIsWalking:1;
-    BITFIELD bWarping:1;
-    BITFIELD bWantsToCrouch:1;
-    BITFIELD bIsCrouched:1;
-    BITFIELD bTryToUncrouch:1;
-    BITFIELD bCanCrouch:1;
-    BITFIELD bCrawler:1;
-    BITFIELD bReducedSpeed:1;
-    BITFIELD bJumpCapable:1;
-    BITFIELD bCanJump:1;
-    BITFIELD bCanWalk:1;
-    BITFIELD bCanSwim:1;
-    BITFIELD bCanFly:1;
-    BITFIELD bCanClimbLadders:1;
-    BITFIELD bCanStrafe:1;
-    BITFIELD bAvoidLedges:1;
-    BITFIELD bStopAtLedges:1;
-    BITFIELD bNoJumpAdjust:1;
-    BITFIELD bCountJumps:1;
-    BITFIELD bSimulateGravity:1;
-    BITFIELD bUpdateEyeheight:1;
-    BITFIELD bIgnoreForces:1;
-    BITFIELD bNoVelocityUpdate:1;
-    BITFIELD bCanWalkOffLedges:1;
-    BITFIELD bSteadyFiring:1;
-    BITFIELD bClientCollision:1;
-    BITFIELD bSimGravityDisabled:1;
-    BITFIELD bDirectHitWall:1;
-    BITFIELD bThumped:1;
-    BITFIELD bInvulnerableBody:1;
-    BITFIELD bIsFemale:1;
-    BITFIELD bAutoActivate:1;
-    BITFIELD bCanPickupInventory:1;
-    BITFIELD bUpdatingDisplay:1;
-    BITFIELD bAmbientCreature:1;
-    BITFIELD bLOSHearing:1;
-    BITFIELD bSameZoneHearing:1;
-    BITFIELD bAdjacentZoneHearing:1;
-    BITFIELD bMuffledHearing:1;
-    BITFIELD bAroundCornerHearing:1;
-    BITFIELD bAutoFire:1;
-    BITFIELD bRollToDesired:1;
-    BITFIELD bIgnorePlayFiring:1;
-    BITFIELD bCachedRelevant:1;
-    BITFIELD bUseCompressedPosition:1;
-    BITFIELD bWeaponBob:1;
-    BITFIELD bSpecialCalcView:1;
-    BITFIELD bNoWeaponFiring:1;
-    BITFIELD bIsTyping:1;
-    BITFIELD bCanBeRevived:1;
-    BITFIELD bUseEnabled:1;
-    BYTE FlashCount GCC_PACK(4);
-    BYTE DamageIndicatorAngle;
-    INT IconIndex GCC_PACK(4);
-    BYTE Visibility;
-    FLOAT DesiredSpeed GCC_PACK(4);
-    FLOAT MaxDesiredSpeed;
-    FName AIScriptTag;
-    FLOAT HearingThreshold;
-    FLOAT Alertness;
-    FLOAT SightRadius;
-    FLOAT PeripheralVision;
-    FLOAT SkillModifier;
-    FLOAT AvgPhysicsTime;
-    FLOAT MeleeRange;
-    class ANavigationPoint* Anchor;
-    class ANavigationPoint* LastAnchor;
-    FLOAT FindAnchorFailedTime;
-    FLOAT LastValidAnchorTime;
-    FLOAT DestinationOffset;
-    FLOAT NextPathRadius;
-    FVector SerpentineDir;
-    FLOAT SerpentineDist;
-    FLOAT SerpentineTime;
-    FLOAT UncrouchTime;
-    FLOAT SpawnTime;
-    FLOAT GroundSpeed;
-    FLOAT WaterSpeed;
-    FLOAT AirSpeed;
-    FLOAT LadderSpeed;
-    FLOAT AccelRate;
-    FLOAT JumpZ;
-    FLOAT AirControl;
-    FLOAT WalkingPct;
-    FLOAT CrouchedPct;
-    FLOAT MaxFallSpeed;
-    FVector ConstantAcceleration;
-    FStringNoInit OwnerName;
-    class AWeapon* Weapon;
-    class AWeapon* PendingWeapon;
-    class APowerups* SelectedItem;
-    FLOAT BaseEyeHeight;
-    FLOAT EyeHeight;
-    FVector Floor;
-    FLOAT SplashTime;
-    FLOAT CrouchHeight;
-    FLOAT CrouchRadius;
-    FLOAT OldZ;
-    class APhysicsVolume* HeadVolume;
-    INT Health;
-    FLOAT BreathTime;
-    FLOAT UnderWaterTime;
-    FLOAT LastPainTime;
-    class UClass* ReducedDamageType;
-    FLOAT HeadScale;
-    TArrayNoInit<class UClass*> DefaultWeapons;
-    TArrayNoInit<FString> DefaultWeaponNames;
-    FVector noise1spot;
-    FLOAT noise1time;
-    class APawn* noise1other;
-    FLOAT noise1loudness;
-    FVector noise2spot;
-    FLOAT noise2time;
-    class APawn* noise2other;
-    FLOAT noise2loudness;
-    FLOAT LastPainSound;
-    FLOAT Bob;
-    FLOAT LandBob;
-    FLOAT AppliedBob;
-    FLOAT bobtime;
-    FVector WalkBob;
-    FLOAT SoundDampening;
-    FLOAT DamageScaling;
-    FStringNoInit MenuName;
-    class AShadowProjector* Shadow;
-    class UClass* BloodEffect;
-    class UClass* LowGoreBlood;
-    class UClass* ControllerClass;
-    class APlayerReplicationInfo* PlayerReplicationInfo;
-    class ALadderVolume* OnLadder;
-    FName LandMovementState;
-    FName WaterMovementState;
-    class APlayerStart* LastStartSpot;
-    FLOAT LastStartTime;
-    FName AnimAction;
-    FName DeathAnim;
-    FVector TakeHitLocation;
-    class UClass* HitDamageType;
-    FVector TearOffMomentum;
-    BITFIELD bPhysicsAnimUpdate:1 GCC_PACK(4);
-    BITFIELD bWasCrouched:1;
-    BITFIELD bWasWalking:1;
-    BITFIELD bWasOnGround:1;
-    BITFIELD bInitializeAnimation:1;
-    BITFIELD bPlayedDeath:1;
-    BYTE OldPhysics GCC_PACK(4);
-    FLOAT OldRotYaw GCC_PACK(4);
-    FVector OldAcceleration;
-    FLOAT BaseMovementRate;
-    FName MovementAnims[4];
-    FName TurnLeftAnim;
-    FName TurnRightAnim;
-    FLOAT BlendChangeTime;
-    FLOAT MovementBlendStartTime;
-    FLOAT ForwardStrafeBias;
-    FLOAT BackwardStrafeBias;
-    FCompressedPosition PawnPosition;
-    INT TeamIndex;
-    BYTE ViewPitch;
-    FName SwimAnims[4] GCC_PACK(4);
-    FName CrouchAnims[4];
-    FName WalkAnims[4];
-    FName AirAnims[4];
-    FName TakeoffAnims[4];
-    FName LandAnims[4];
-    FName DoubleJumpAnims[4];
-    FName DodgeAnims[4];
-    FName AirStillAnim;
-    FName TakeoffStillAnim;
-    FName CrouchTurnRightAnim;
-    FName CrouchTurnLeftAnim;
-    FName IdleCrouchAnim;
-    FName IdleSwimAnim;
-    FName IdleWeaponAnim;
-    FName IdleRestAnim;
-    FName WallDodgeAnims[4];
-    FName IdleHeavyAnim;
-    FName IdleRifleAnim;
-    FName FireHeavyRapidAnim;
-    FName FireHeavyBurstAnim;
-    FName FireRifleRapidAnim;
-    FName FireRifleBurstAnim;
-    FName FireRootBone;
-    TArrayNoInit<FName> TauntAnims;
-    FStringNoInit TauntAnimNames[8];
-    BITFIELD bIsIdle:1 GCC_PACK(4);
-    BITFIELD bWaitForAnim:1;
-    BITFIELD bReverseRun:1;
-    BITFIELD bDoTorsoTwist:1;
-    BITFIELD FootTurning:1;
-    BITFIELD FootStill:1;
-    FLOAT DodgeSpeedFactor GCC_PACK(4);
-    FLOAT DodgeSpeedZ;
-    INT OldAnimDir;
-    FVector OldVelocity;
-    FLOAT IdleTime;
-    INT FootRot;
-    INT TurnDir;
-    FName RootBone;
-    FName HeadBone;
-    FName SpineBone1;
-    FName SpineBone2;
-    class APawn* nextPawn;
-    DECLARE_FUNCTION(execValidPawn);
-    DECLARE_FUNCTION(execForceCrouch);
-    DECLARE_FUNCTION(execReachedDestination);
-    DECLARE_FUNCTION(execGet4WayDirection);
-    DECLARE_FUNCTION(execSetTwistLook);
-    DECLARE_FUNCTION(execRemovePawn);
-    DECLARE_FUNCTION(execAddPawn);
-    void eventPlayLandingAnimation(FLOAT impactVel)
-    {
-        APawn_eventPlayLandingAnimation_Parms Parms;
-        Parms.impactVel=impactVel;
-        ProcessEvent(FindFunctionChecked(ENGINE_PlayLandingAnimation),&Parms);
-    }
-    void eventPlayFalling()
-    {
-        ProcessEvent(FindFunctionChecked(ENGINE_PlayFalling),NULL);
-    }
-    void eventPlayJump()
-    {
-        ProcessEvent(FindFunctionChecked(ENGINE_PlayJump),NULL);
-    }
-    void eventChangeAnimation()
-    {
-        ProcessEvent(FindFunctionChecked(ENGINE_ChangeAnimation),NULL);
-    }
-    void eventStopPlayFiring()
-    {
-        ProcessEvent(FindFunctionChecked(ENGINE_StopPlayFiring),NULL);
-    }
-    void eventPlayDying(class UClass* DamageType, FVector HitLoc)
-    {
-        APawn_eventPlayDying_Parms Parms;
-        Parms.DamageType=DamageType;
-        Parms.HitLoc=HitLoc;
-        ProcessEvent(FindFunctionChecked(ENGINE_PlayDying),&Parms);
-    }
-    void eventSetAnimAction(FName NewAction)
-    {
-        APawn_eventSetAnimAction_Parms Parms;
-        Parms.NewAction=NewAction;
-        ProcessEvent(FindFunctionChecked(ENGINE_SetAnimAction),&Parms);
-    }
-    void eventBreathTimer()
-    {
-        ProcessEvent(FindFunctionChecked(ENGINE_BreathTimer),NULL);
-    }
-    void eventHeadVolumeChange(class APhysicsVolume* newHeadVolume)
-    {
-        APawn_eventHeadVolumeChange_Parms Parms;
-        if(IsProbing(NAME_HeadVolumeChange)) {
-        Parms.newHeadVolume=newHeadVolume;
-        ProcessEvent(FindFunctionChecked(ENGINE_HeadVolumeChange),&Parms);
-        }
-    }
-    void eventUpdateEyeHeight(FLOAT DeltaTime)
-    {
-        APawn_eventUpdateEyeHeight_Parms Parms;
-        if(IsProbing(NAME_UpdateEyeHeight)) {
-        Parms.DeltaTime=DeltaTime;
-        ProcessEvent(FindFunctionChecked(ENGINE_UpdateEyeHeight),&Parms);
-        }
-    }
-    void eventStartCrouch(FLOAT HeightAdjust)
-    {
-        APawn_eventStartCrouch_Parms Parms;
-        Parms.HeightAdjust=HeightAdjust;
-        ProcessEvent(FindFunctionChecked(ENGINE_StartCrouch),&Parms);
-    }
-    void eventEndCrouch(FLOAT HeightAdjust)
-    {
-        APawn_eventEndCrouch_Parms Parms;
-        Parms.HeightAdjust=HeightAdjust;
-        ProcessEvent(FindFunctionChecked(ENGINE_EndCrouch),&Parms);
-    }
-    void eventModifyVelocity(FLOAT DeltaTime, FVector OldVelocity)
-    {
-        APawn_eventModifyVelocity_Parms Parms;
-        if(IsProbing(NAME_ModifyVelocity)) {
-        Parms.DeltaTime=DeltaTime;
-        Parms.OldVelocity=OldVelocity;
-        ProcessEvent(FindFunctionChecked(ENGINE_ModifyVelocity),&Parms);
-        }
-    }
-    void eventClientMessage(const FString& S, FName Type)
-    {
-        APawn_eventClientMessage_Parms Parms;
-        Parms.S=S;
-        Parms.Type=Type;
-        ProcessEvent(FindFunctionChecked(ENGINE_ClientMessage),&Parms);
-    }
-    void eventSetWalking(BITFIELD bNewIsWalking)
-    {
-        APawn_eventSetWalking_Parms Parms;
-        Parms.bNewIsWalking=bNewIsWalking;
-        ProcessEvent(FindFunctionChecked(ENGINE_SetWalking),&Parms);
-    }
-    void eventSetHeadScale(FLOAT NewScale)
-    {
-        APawn_eventSetHeadScale_Parms Parms;
-        Parms.NewScale=NewScale;
-        ProcessEvent(FindFunctionChecked(ENGINE_SetHeadScale),&Parms);
-    }
-    DECLARE_CLASS(APawn,AActor,0|CLASS_Config|CLASS_NativeReplication,Engine)
-    #include "APawn.h"
-};
-
-
-struct ASVehicle_eventSVehicleUpdateParams_Parms
-{
-};
-struct ASVehicle_eventUpdateVehicle_Parms
-{
-    FLOAT DeltaTime;
-};
-struct ASVehicle_eventVehicleStateReceived_Parms
-{
-};
-class ENGINE_API ASVehicle : public APawn
-{
-public:
-    TArrayNoInit<class USVehicleWheel*> Wheels GCC_PACK(4);
-    FLOAT Steering;
-    FLOAT Throttle;
-    FLOAT Rise;
-    class APawn* Driver;
-    TArrayNoInit<FVector> ExitPositions;
-    TArrayNoInit<FVector> EntryPositions;
-    FVector DrivePos;
-    FRotator DriveRot;
-    FName DriveAnim;
-    BITFIELD bDrawMeshInFP:1 GCC_PACK(4);
-    BITFIELD bDrawDriverInTP:1;
-    BITFIELD bZeroPCRotOnEntry:1;
-    FVector FPCamPos GCC_PACK(4);
-    FVector TPCamLookat;
-    FLOAT TPCamDistance;
-    INT MaxViewYaw;
-    INT MaxViewPitch;
-    FLOAT VehicleMass;
-    class UClass* DestroyEffectClass;
-    TArrayNoInit<class ASVehicleTrigger*> EntryTriggers;
-    BITFIELD bGetOut:1 GCC_PACK(4);
-    class ASVehicleFactory* ParentFactory GCC_PACK(4);
-    class AShadowProjector* VehicleShadow;
-    DECLARE_FUNCTION(execUpdateVehicle);
-    DECLARE_FUNCTION(execGraphData);
-    void eventSVehicleUpdateParams()
-    {
-        ProcessEvent(FindFunctionChecked(ENGINE_SVehicleUpdateParams),NULL);
-    }
-    void eventUpdateVehicle(FLOAT DeltaTime)
-    {
-        ASVehicle_eventUpdateVehicle_Parms Parms;
-        Parms.DeltaTime=DeltaTime;
-        ProcessEvent(FindFunctionChecked(ENGINE_UpdateVehicle),&Parms);
-    }
-    void eventVehicleStateReceived()
-    {
-        ProcessEvent(FindFunctionChecked(ENGINE_VehicleStateReceived),NULL);
-    }
-    DECLARE_CLASS(ASVehicle,APawn,0|CLASS_Config,Engine)
-#ifdef WITH_KARMA
-	// Actor interface.
-	virtual void PostBeginPlay();
-	virtual void Destroy();
-	virtual void PostNetReceive();
-    virtual void PostEditChange();
-	virtual void setPhysics(BYTE NewPhysics, AActor *NewFloor, FVector NewFloorV);
-	virtual void TickSimulated( FLOAT DeltaSeconds );
-	virtual void TickAuthoritative( FLOAT DeltaSeconds );
-	virtual void physKarma(FLOAT DeltaTime);
-	virtual void preContactUpdate();
-	virtual void preKarmaStep(FLOAT DeltaTime);
-
-	// SVehicle interface.
-	virtual void UpdateVehicle(FLOAT DeltaTime);
-#endif
-
-};
-
-
-class ENGINE_API AVehicle : public APawn
-{
-public:
-    BYTE Team GCC_PACK(4);
-    BITFIELD bDefensive:1 GCC_PACK(4);
-    FLOAT Steering GCC_PACK(4);
-    FLOAT Throttle;
-    DECLARE_CLASS(AVehicle,APawn,0|CLASS_Config,Engine)
-	virtual UBOOL moveToward(const FVector &Dest, AActor *GoalActor);
-	virtual void rotateToward(AActor *Focus, FVector FocalPoint);
-	virtual int pointReachable(FVector aPoint, int bKnowVisible=0);
-	virtual int actorReachable(AActor *Other, UBOOL bKnowVisible=0, UBOOL bNoAnchorCheck=0);
-};
-
-
-class ENGINE_API AScout : public APawn
-{
-public:
-    FLOAT MaxLandingVelocity GCC_PACK(4);
-    DECLARE_CLASS(AScout,APawn,0|CLASS_Config,Engine)
-    #include "AScout.h"
-};
-
-#define UCONST_FilterFrames 5
-#define UCONST_HardMaxPassengers 10
-
-struct AKVehicle_eventKVehicleUpdateParams_Parms
-{
-};
-struct AKVehicle_eventVehicleStateReceived_Parms
-{
-};
-class ENGINE_API AKVehicle : public APawn
-{
-public:
-    class AKTire* frontLeft GCC_PACK(4);
-    class AKTire* frontRight;
-    class AKTire* rearLeft;
-    class AKTire* rearRight;
-    FLOAT Steering;
-    FLOAT Throttle;
-    BITFIELD bThrottling:1 GCC_PACK(4);
-    BITFIELD bOldThrottling:1;
-    class UStaticMesh* BaseMesh GCC_PACK(4);
-    class UStaticMesh* DriverViewMesh;
-    INT MaxPassengers;
-    class APawn* PassengerPawns[10];
-    class AController* PassengerControllers[10];
-    class APlayerReplicationInfo* PassengerPRIs[10];
-    class AXMPVehicleTurret* Turrets[10];
-    INT NumPassengers;
-    FRotator TurretRotation[10];
-    FRotator InitialTurretRotation[10];
-    FRotator MyTurretRotation;
-    class UClass* TurretClass[10];
-    FLOAT CollisionDamageMultiplier;
-    FLOAT SameTeamCollisionDamageMultiplier;
-    TArrayNoInit<FVector> ExitPositions;
-    INT MyPassengerNumber;
-    BITFIELD bAutoDrive:1 GCC_PACK(4);
-    BITFIELD bExternalView:1;
-    BYTE bGetOut[10] GCC_PACK(4);
-    class AKVehicleFactory* ParentFactory GCC_PACK(4);
-    BYTE bVehicleIsFiring[10];
-    BYTE bVehicleIsAltFiring[10];
-    class UClass* MyDamageType GCC_PACK(4);
-    FVector CameraHistory[5];
-    FVector SprintImpulseOffset;
-    FLOAT Stamina;
-    FLOAT StaminaMax;
-    FLOAT StaminaRechargeRate;
-    INT NextHistorySlot;
-    BITFIELD bHistoryWarmup:1 GCC_PACK(4);
-    BITFIELD OnLine:1;
-    FLOAT LastOccupiedTime GCC_PACK(4);
-    INT LastOccupiedTeam;
-    DECLARE_FUNCTION(execGraphData);
-    void eventKVehicleUpdateParams()
-    {
-        ProcessEvent(FindFunctionChecked(ENGINE_KVehicleUpdateParams),NULL);
-    }
-    void eventVehicleStateReceived()
-    {
-        ProcessEvent(FindFunctionChecked(ENGINE_VehicleStateReceived),NULL);
-    }
-    DECLARE_CLASS(AKVehicle,APawn,0|CLASS_Config,Engine)
-#ifdef WITH_KARMA
-	virtual void PostNetReceive();
-    virtual void PostEditChange();
-	virtual void setPhysics(BYTE NewPhysics, AActor *NewFloor, FVector NewFloorV);
-	virtual void TickSimulated( FLOAT DeltaSeconds );
-	virtual void TickAuthoritative( FLOAT DeltaSeconds );
-#endif
-
 };
 
 enum EProjectorBlending
@@ -3041,7 +3076,7 @@ public:
 class ENGINE_API AFluidSurfaceOscillator : public AActor
 {
 public:
-    class AFluidSurfaceInfo* FluidInfo GCC_PACK(4);
+    class AFluidSurfaceInfo* FluidInfo;
     FLOAT Frequency;
     BYTE Phase;
     FLOAT Strength GCC_PACK(4);
@@ -3091,7 +3126,7 @@ struct ALineOfSightTrigger_eventPlayerSeesMe_Parms
 class ENGINE_API ALineOfSightTrigger : public ATriggers
 {
 public:
-    FLOAT MaxViewDist GCC_PACK(4);
+    FLOAT MaxViewDist;
     FLOAT OldTickTime;
     BITFIELD bEnabled:1 GCC_PACK(4);
     BITFIELD bTriggered:1;
@@ -3167,7 +3202,7 @@ struct ANavigationPoint_eventSpecialCost_Parms
 class ENGINE_API ANavigationPoint : public AActor
 {
 public:
-    TArrayNoInit<class UReachSpec*> PathList GCC_PACK(4);
+    TArrayNoInit<class UReachSpec*> PathList;
     FName ProscribedPaths[4];
     FName ForcedPaths[4];
     INT visitedWeight;
@@ -3258,7 +3293,7 @@ public:
 class ENGINE_API AJumpPad : public ANavigationPoint
 {
 public:
-    FVector JumpVelocity GCC_PACK(4);
+    FVector JumpVelocity;
     class AActor* JumpTarget;
     FLOAT JumpZModifier;
     class USound* JumpSound;
@@ -3271,7 +3306,7 @@ public:
 class ENGINE_API ADoor : public ANavigationPoint
 {
 public:
-    FName DoorTag GCC_PACK(4);
+    FName DoorTag;
     class AMover* MyDoor;
     FName DoorTrigger;
     class AActor* RecommendedTrigger;
@@ -3303,7 +3338,7 @@ public:
 class ENGINE_API ALadder : public ASmallNavigationPoint
 {
 public:
-    class ALadderVolume* MyLadder GCC_PACK(4);
+    class ALadderVolume* MyLadder;
     class ALadder* LadderList;
     DECLARE_CLASS(ALadder,ASmallNavigationPoint,0,Engine)
     #include "ALadder.h"
@@ -3321,7 +3356,7 @@ public:
 class ENGINE_API AWarpZoneMarker : public ASmallNavigationPoint
 {
 public:
-    class AWarpZoneInfo* markedWarpZone GCC_PACK(4);
+    class AWarpZoneInfo* markedWarpZone;
     class AActor* TriggerActor;
     class AActor* TriggerActor2;
     DECLARE_CLASS(AWarpZoneMarker,ASmallNavigationPoint,0,Engine)
@@ -3332,7 +3367,7 @@ public:
 class ENGINE_API AAIMarker : public ASmallNavigationPoint
 {
 public:
-    class AAIScript* markedScript GCC_PACK(4);
+    class AAIScript* markedScript;
     DECLARE_CLASS(AAIMarker,ASmallNavigationPoint,0,Engine)
 	virtual UBOOL IsIdentifiedAs(FName ActorName);
 };
@@ -3341,7 +3376,7 @@ public:
 class ENGINE_API AInventorySpot : public ASmallNavigationPoint
 {
 public:
-    class APickup* markedItem GCC_PACK(4);
+    class APickup* markedItem;
     DECLARE_CLASS(AInventorySpot,ASmallNavigationPoint,0,Engine)
 	virtual UBOOL IsIdentifiedAs(FName ActorName);
     virtual AInventorySpot* GetAInventorySpot() { return this; } 
@@ -3365,7 +3400,7 @@ public:
 class ENGINE_API ATeleporter : public ASmallNavigationPoint
 {
 public:
-    FStringNoInit URL GCC_PACK(4);
+    FStringNoInit URL;
     FName ProductRequired;
     BITFIELD bChangesVelocity:1 GCC_PACK(4);
     BITFIELD bChangesYaw:1;
@@ -3387,7 +3422,7 @@ public:
 class ENGINE_API ALiftExit : public ANavigationPoint
 {
 public:
-    FName LiftTag GCC_PACK(4);
+    FName LiftTag;
     class AMover* MyLift;
     BYTE SuggestedKeyFrame;
     BYTE KeyFrame;
@@ -3399,7 +3434,7 @@ public:
 class ENGINE_API ALiftCenter : public ANavigationPoint
 {
 public:
-    FName LiftTag GCC_PACK(4);
+    FName LiftTag;
     class AMover* MyLift;
     FName LiftTrigger;
     class ATrigger* RecommendedTrigger;
@@ -3423,7 +3458,7 @@ public:
 class ENGINE_API APickup : public AActor
 {
 public:
-    FLOAT MaxDesireability GCC_PACK(4);
+    FLOAT MaxDesireability;
     class AInventorySpot* myMarker;
     class ANavigationPoint* PickupCache;
     class UClass* InventoryType;
@@ -3454,7 +3489,7 @@ struct AStationaryWeapons_eventActivated_Parms
 class ENGINE_API AStationaryWeapons : public APickup
 {
 public:
-    INT TeamIndex GCC_PACK(4);
+    INT TeamIndex;
     BITFIELD bIgnoreTeammates:1 GCC_PACK(4);
     class UStaticMesh* Meshes[2] GCC_PACK(4);
     BYTE bActive;
@@ -3469,15 +3504,6 @@ public:
     }
     DECLARE_CLASS(AStationaryWeapons,APickup,0|CLASS_NativeReplication,Engine)
     #include "AStationaryWeapons.h"
-};
-
-
-class ENGINE_API AAmmo : public APickup
-{
-public:
-    INT AmmoAmount GCC_PACK(4);
-    DECLARE_CLASS(AAmmo,APickup,0,Engine)
-    NO_DEFAULT_CONSTRUCTOR(AAmmo)
 };
 
 
@@ -3505,8 +3531,8 @@ class ENGINE_API AWeaponAttachment : public AInventoryAttachment
 public:
     BYTE FlashCount GCC_PACK(4);
     BITFIELD bAutoFire:1 GCC_PACK(4);
-    FName FiringMode GCC_PACK(4);
-    FLOAT FiringSpeed;
+    BYTE FiringMode GCC_PACK(4);
+    FLOAT FiringSpeed GCC_PACK(4);
     void eventThirdPersonEffects()
     {
         ProcessEvent(FindFunctionChecked(ENGINE_ThirdPersonEffects),NULL);
@@ -3545,7 +3571,7 @@ public:
 class ENGINE_API AVolume : public ABrush
 {
 public:
-    class AActor* AssociatedActor GCC_PACK(4);
+    class AActor* AssociatedActor;
     FName AssociatedActorTag;
     INT LocationPriority;
     FStringNoInit LocationName;
@@ -3666,7 +3692,7 @@ public:
 class ENGINE_API ALadderVolume : public APhysicsVolume
 {
 public:
-    FName ClimbingAnimation GCC_PACK(4);
+    FName ClimbingAnimation;
     FName TopAnimation;
     FRotator WallDir;
     FVector LookDir;
@@ -3691,7 +3717,7 @@ public:
 class ENGINE_API ADamageType : public AActor
 {
 public:
-    FStringNoInit DeathString GCC_PACK(4);
+    FStringNoInit DeathString;
     FStringNoInit FemaleSuicide;
     FStringNoInit MaleSuicide;
     FStringNoInit MercyKilled;
@@ -3842,7 +3868,7 @@ struct AController_eventEnemyRangeTransition_Parms
 class ENGINE_API AController : public AActor
 {
 public:
-    class APawn* Pawn GCC_PACK(4);
+    class APawn* Pawn;
     INT PlayerNum;
     FLOAT SightCounter;
     FLOAT FovAngle;
@@ -3896,7 +3922,6 @@ public:
     FVector LastSeenPos;
     FVector LastSeeingPos;
     FLOAT LastSeenTime;
-    FStringNoInit VoiceType;
     FLOAT OldMessageTime;
     class AActor* RouteCache[16];
     class UReachSpec* CurrentPath;
@@ -4158,6 +4183,10 @@ struct APlayerController_eventSetProgressMessage_Parms
     FString S;
     FColor C;
 };
+struct APlayerController_eventGetRadarZoomPct_Parms
+{
+    FLOAT ReturnValue;
+};
 struct APlayerController_eventPreClientTravel_Parms
 {
 };
@@ -4217,13 +4246,15 @@ struct APlayerController_eventClientTravel_Parms
 class ENGINE_API APlayerController : public AController
 {
 public:
-    class UPlayer* Player GCC_PACK(4);
+    class UPlayer* Player;
     BITFIELD bLookUpStairs:1 GCC_PACK(4);
     BITFIELD bSnapToLevel:1;
     BITFIELD bAlwaysMouseLook:1;
     BITFIELD bKeyboardLook:1;
     BITFIELD bCenterView:1;
     BITFIELD bBehindView:1;
+    BITFIELD bVehicleBehindView:1;
+    BITFIELD bRadarEnabled:1;
     BITFIELD bFrozen:1;
     BITFIELD bPressedJump:1;
     BITFIELD bDoubleJump:1;
@@ -4250,6 +4281,8 @@ public:
     BITFIELD bAllActorsRelevant:1;
     BITFIELD bShortConnectTimeOut:1;
     BITFIELD bPendingDestroy:1;
+    BITFIELD bPendingVote:1;
+    BITFIELD bBadConnectionAlert:1;
     BITFIELD bNoVoiceMessages:1;
     BITFIELD bNoVoiceTaunts:1;
     BITFIELD bNoAutoTaunts:1;
@@ -4299,11 +4332,14 @@ public:
     FLOAT LastViewTargetActualDistance;
     FVector LastViewTargetLocation;
     FRotator LastViewTargetRotation;
+    FVector LastViewTargetHitLocation;
+    FVector LastViewTargetHitNormal;
     FLOAT DesiredFOV;
     FLOAT DefaultFOV;
     FLOAT ZoomLevel;
-    INT PassengerNumber;
-    class AKVehicle* DrivenVehicle;
+    BYTE UIAlpha;
+    INT PassengerNumber GCC_PACK(4);
+    class AVehicle* DrivenVehicle;
     FLOAT EntryTime;
     FVector FixedLocation;
     FRotator FixedRotation;
@@ -4349,6 +4385,8 @@ public:
     FStringNoInit StatsUsername;
     FStringNoInit StatsPassword;
     class UClass* LocalMessageClass;
+    class UFont* MessageFont;
+    class UFont* DeathFont;
     FLOAT ShakeDuration;
     FLOAT ShakeTime;
     FLOAT ShakeMagX;
@@ -4389,6 +4427,10 @@ public:
     BITFIELD bEnableGUIForceFeedback:1;
     BITFIELD bForceFeedbackSupported:1;
     BYTE SavedPhysics GCC_PACK(4);
+    TArrayNoInit<FName> ServerOnlyStates GCC_PACK(4);
+    FStringNoInit VoteFailedMsg;
+    FLOAT NextTeamChangeTime;
+    BITFIELD bSpectatorTeamLocked:1 GCC_PACK(4);
     DECLARE_FUNCTION(execChangeVoiceChatter);
     DECLARE_FUNCTION(execLeaveVoiceChat);
     DECLARE_FUNCTION(execSendEvent);
@@ -4400,6 +4442,7 @@ public:
     DECLARE_FUNCTION(execCopyToClipboard);
     DECLARE_FUNCTION(execGetDefaultURL);
     DECLARE_FUNCTION(execUpdateURL);
+    DECLARE_FUNCTION(execGetURLProtocol);
     DECLARE_FUNCTION(execClientTravel);
     DECLARE_FUNCTION(execSetViewTarget);
     DECLARE_FUNCTION(execResetKeyboard);
@@ -4472,6 +4515,13 @@ public:
         Parms.S=S;
         Parms.C=C;
         ProcessEvent(FindFunctionChecked(ENGINE_SetProgressMessage),&Parms);
+    }
+    FLOAT eventGetRadarZoomPct()
+    {
+        APlayerController_eventGetRadarZoomPct_Parms Parms;
+        Parms.ReturnValue=0;
+        ProcessEvent(FindFunctionChecked(ENGINE_GetRadarZoomPct),&Parms);
+        return Parms.ReturnValue;
     }
     void eventPreClientTravel()
     {
@@ -4600,61 +4650,10 @@ public:
 };
 
 
-class ENGINE_API AAmmunition : public AInventory
-{
-public:
-    INT MaxAmmo GCC_PACK(4);
-    INT AmmoAmount;
-    INT PickupAmmo;
-    INT ClipRoundsRemaining;
-    INT ClipSize;
-    INT AmmoUsed;
-    FLOAT FireTime;
-    FLOAT FireLastReloadTime;
-    FLOAT FireLastDownTime;
-    FLOAT FireLastRoundTime;
-    FName AnimFire;
-    FName AnimFireEnd;
-    FName AnimFireLastReload;
-    FName AnimFireLastDown;
-    FName AnimFireLastRound;
-    FLOAT ShakeMag;
-    FLOAT ShakeTime;
-    FRange FirePitch;
-    class USound* FireSound;
-    class USound* FireEndSound;
-    class USound* FireLastRoundSound;
-    BITFIELD bAmbientFireSound:1 GCC_PACK(4);
-    BITFIELD bRecommendSplashDamage:1;
-    BITFIELD bWarnTarget:1;
-    BITFIELD bTossed:1;
-    BITFIELD bTrySplash:1;
-    BITFIELD bLeadTarget:1;
-    BITFIELD bInstantHit:1;
-    BITFIELD bSplashDamage:1;
-    FLOAT TraceSpread GCC_PACK(4);
-    BITFIELD bRepeatFire:1 GCC_PACK(4);
-    BITFIELD bRapidFire:1;
-    INT Damage GCC_PACK(4);
-    FLOAT MomentumTransfer;
-    class UClass* ProjectileClass;
-    class UClass* MyDamageType;
-    FLOAT WarnTargetPct;
-    FLOAT RefireRate;
-    FLOAT MaxAutoAimRange;
-    FLOAT EquipResidue;
-    class UClass* BloodEffect;
-    class UClass* SparkEffect;
-    class UClass* DirtEffect;
-    DECLARE_CLASS(AAmmunition,AInventory,0|CLASS_NativeReplication,Engine)
-    #include "AAmmunition.h"
-};
-
-
 class ENGINE_API APowerups : public AInventory
 {
 public:
-    INT NumCopies GCC_PACK(4);
+    INT NumCopies;
     BITFIELD bCanHaveMultipleCopies:1 GCC_PACK(4);
     BITFIELD bAutoActivate:1;
     BITFIELD bActivatable:1;
@@ -4666,11 +4665,63 @@ public:
     #include "APowerups.h"
 };
 
+#define UCONST_NUM_AMMO_TYPES 2
 
+// >>> script structs declared from the game's layout dump (tools/msvcabi/retail-structs.py)
+// Engine.Weapon.TAmmoFlags
+struct FTAmmoFlags
+{
+    BITFIELD bAmbientFireSound:1;
+    BITFIELD bRecommendSplashDamage:1;
+    BITFIELD bWarnTarget:1;
+    BITFIELD bTossed:1;
+    BITFIELD bTrySplash:1;
+    BITFIELD bLeadTarget:1;
+    BITFIELD bInstantHit:1;
+    BITFIELD bSplashDamage:1;
+    BITFIELD bRepeatFire:1;
+    BITFIELD bRapidFire:1;
+};
+RETAIL_LAYOUT( sizeof(FTAmmoFlags)==4 );
+// <<<
 class ENGINE_API AWeapon : public AInventory
 {
 public:
-    FLOAT ReloadTime GCC_PACK(4);
+    INT MaxAmmo[2];
+    INT AmmoAmount[2];
+    INT PickupAmmo[2];
+    INT ClipRoundsRemaining[2];
+    INT ClipSize[2];
+    INT AmmoUsed[2];
+    FLOAT FireTime[2];
+    FLOAT FireLastReloadTime[2];
+    FLOAT FireLastDownTime[2];
+    FLOAT FireLastRoundTime[2];
+    FName AnimFire[2];
+    FName AnimFireEnd[2];
+    FName AnimFireLastReload[2];
+    FName AnimFireLastDown[2];
+    FName AnimFireLastRound[2];
+    FLOAT ShakeMag[2];
+    FLOAT ShakeTime[2];
+    FRange FirePitch[2];
+    class USound* FireSound[2];
+    class USound* FireEndSound[2];
+    class USound* FireLastRoundSound[2];
+    FTAmmoFlags AmmoFlags[2];
+    FLOAT TraceSpread[2];
+    INT Damage[2];
+    FLOAT MomentumTransfer[2];
+    class UClass* ProjectileClass[2];
+    class UClass* MyDamageType[2];
+    FLOAT WarnTargetPct[2];
+    FLOAT RefireRate[2];
+    FLOAT MaxAutoAimRange[2];
+    FLOAT EquipResidue[2];
+    class UClass* BloodEffect[2];
+    class UClass* SparkEffect[2];
+    class UClass* DirtEffect[2];
+    FLOAT ReloadTime;
     FLOAT ReloadUnloadedTime;
     FLOAT SelectTime;
     FLOAT SelectUnloadedTime;
@@ -4683,10 +4734,7 @@ public:
     TArrayNoInit<class UMaterial*> FireSkinsTP;
     TArrayNoInit<class UMaterial*> OldSkins;
     FLOAT FireSkinTime;
-    class UClass* AmmoName[2];
     INT PickupAmmoCount;
-    class AAmmunition* AmmoType;
-    class AAmmunition* AmmoTypes[2];
     INT AmmoIndex;
     BITFIELD bUpdateCrosshair:1 GCC_PACK(4);
     BITFIELD bUpdateLocation:1;
@@ -4697,6 +4745,9 @@ public:
     BITFIELD bChangeWeapon:1;
     BITFIELD bCanThrow:1;
     BITFIELD bLastRound:1;
+    BITFIELD bPendingFire:1;
+    BITFIELD bPendingAltFire:1;
+    BITFIELD bPendingReload:1;
     class AWeapon* OldWeapon GCC_PACK(4);
     FLOAT StopFiringTime;
     INT AutoSwitchPriority;
@@ -4727,7 +4778,7 @@ public:
     BITFIELD bForceFire:1;
     BITFIELD bForceAltFire:1;
     FLOAT DisplayFOV GCC_PACK(4);
-    DECLARE_CLASS(AWeapon,AInventory,0|CLASS_NativeReplication,Engine)
+    DECLARE_CLASS(AWeapon,AInventory,0|CLASS_Config|CLASS_NativeReplication,Engine)
     #include "AWeapon.h"
 };
 
@@ -4735,7 +4786,7 @@ public:
 class ENGINE_API AProjectile : public AActor
 {
 public:
-    FLOAT Speed GCC_PACK(4);
+    FLOAT Speed;
     FLOAT MaxSpeed;
     FLOAT TossZ;
     FLOAT BounceDamping;
@@ -4761,7 +4812,7 @@ public:
 class ENGINE_API ADecoration : public AActor
 {
 public:
-    class UClass* EffectWhenDestroyed GCC_PACK(4);
+    class UClass* EffectWhenDestroyed;
     BITFIELD bPushable:1 GCC_PACK(4);
     BITFIELD bDamageable:1;
     BITFIELD bPushSoundPlaying:1;
@@ -4785,7 +4836,7 @@ public:
 class ENGINE_API ANote : public AActor
 {
 public:
-    FStringNoInit Text GCC_PACK(4);
+    FStringNoInit Text;
     DECLARE_CLASS(ANote,AActor,0,Engine)
     #include "ANote.h"
 };
@@ -4794,7 +4845,7 @@ public:
 class ENGINE_API ALight : public AActor
 {
 public:
-    FLOAT MinCoronaSize GCC_PACK(4);
+    FLOAT MinCoronaSize;
     FLOAT MaxCoronaSize;
     FLOAT CoronaRotation;
     FLOAT CoronaRotationOffset;
@@ -4836,7 +4887,7 @@ public:
 class ENGINE_API AKTire : public AKActor
 {
 public:
-    class AKCarWheelJoint* WheelJoint GCC_PACK(4);
+    class AKCarWheelJoint* WheelJoint;
     FLOAT RollFriction;
     FLOAT LateralFriction;
     FLOAT RollSlip;
@@ -4868,7 +4919,7 @@ struct AKConstraint_eventKForceExceed_Parms
 class ENGINE_API AKConstraint : public AKActor
 {
 public:
-    INT KConstraintData GCC_PACK(4);
+    INT KConstraintData;
     class AActor* KConstraintActor1;
     class AActor* KConstraintActor2;
     FName KConstraintBone1;
@@ -4916,7 +4967,7 @@ public:
 class ENGINE_API AKCarWheelJoint : public AKConstraint
 {
 public:
-    FLOAT KSteerAngle GCC_PACK(4);
+    FLOAT KSteerAngle;
     FLOAT KProportionalGap;
     FLOAT KMaxSteerTorque;
     FLOAT KMaxSteerSpeed;
@@ -4941,7 +4992,7 @@ public:
 class ENGINE_API AKConeLimit : public AKConstraint
 {
 public:
-    FLOAT KHalfAngle GCC_PACK(4);
+    FLOAT KHalfAngle;
     FLOAT KStiffness;
     FLOAT KDamping;
     DECLARE_CLASS(AKConeLimit,AKConstraint,0,Engine)
@@ -5023,7 +5074,7 @@ public:
 class ENGINE_API UMovieTexture : public UTexture
 {
 public:
-    class UMovie* Movie GCC_PACK(4);
+    class UMovie* Movie;
     FStringNoInit MovieFilename;
     INT FrameRate;
     DECLARE_FUNCTION(execInitializeMovie);
@@ -5047,7 +5098,7 @@ public:
 class ENGINE_API UShadowBitmapMaterial : public UBitmapMaterial
 {
 public:
-    INT TextureInterfaces[2] GCC_PACK(4);
+    INT TextureInterfaces[2];
     class AActor* ShadowActor;
     FVector LightDirection;
     FLOAT LightDistance;
@@ -5069,7 +5120,7 @@ public:
 class ENGINE_API UScriptedTexture : public UBitmapMaterial
 {
 public:
-    INT RenderTarget GCC_PACK(4);
+    INT RenderTarget;
     class UViewport* RenderViewport;
     class AActor* Client;
     INT Revision;
@@ -5088,18 +5139,24 @@ public:
 	virtual void PostEditChange();
 };
 
-struct ENGINE_API FTerrainMaterialLayer
+
+// >>> script structs declared from the game's layout dump (tools/msvcabi/retail-structs.py)
+// Engine.TerrainMaterial.TerrainMaterialLayer
+struct FTerrainMaterialLayer
 {
     class UMaterial* Texture;
     class UBitmapMaterial* AlphaWeight;
     FMatrix TextureMatrix;
 };
-
-
+RETAIL_LAYOUT( sizeof(FTerrainMaterialLayer)==72 );
+RETAIL_LAYOUT( __builtin_offsetof(FTerrainMaterialLayer,Texture)==0 );
+RETAIL_LAYOUT( __builtin_offsetof(FTerrainMaterialLayer,AlphaWeight)==4 );
+RETAIL_LAYOUT( __builtin_offsetof(FTerrainMaterialLayer,TextureMatrix)==8 );
+// <<<
 class ENGINE_API UTerrainMaterial : public URenderedMaterial
 {
 public:
-    TArrayNoInit<FTerrainMaterialLayer> Layers GCC_PACK(4);
+    TArrayNoInit<FTerrainMaterialLayer> Layers;
     BYTE RenderMethod;
     BITFIELD FirstPass:1 GCC_PACK(4);
     DECLARE_CLASS(UTerrainMaterial,URenderedMaterial,0,Engine)
@@ -5111,7 +5168,7 @@ public:
 class ENGINE_API UProjectorMaterial : public URenderedMaterial
 {
 public:
-    class UBitmapMaterial* Gradient GCC_PACK(4);
+    class UBitmapMaterial* Gradient;
     class UMaterial* Projected;
     class UMaterial* BaseMaterial;
     BYTE BaseMaterialBlending;
@@ -5197,7 +5254,7 @@ enum EOutputBlending
 class ENGINE_API UShader : public URenderedMaterial
 {
 public:
-    class UMaterial* Diffuse GCC_PACK(4);
+    class UMaterial* Diffuse;
     class UMaterial* Opacity;
     class UMaterial* Specular;
     class UMaterial* SpecularityMask;
@@ -5218,7 +5275,7 @@ public:
 class ENGINE_API UModifier : public UMaterial
 {
 public:
-    class UMaterial* Material GCC_PACK(4);
+    class UMaterial* Material;
     DECLARE_CLASS(UModifier,UMaterial,0,Engine)
     #include "UModifier.h"
 };
@@ -5227,7 +5284,7 @@ public:
 class ENGINE_API UOpacityModifier : public UModifier
 {
 public:
-    class UMaterial* Opacity GCC_PACK(4);
+    class UMaterial* Opacity;
     BITFIELD bOverrideTexModifier:1 GCC_PACK(4);
     DECLARE_CLASS(UOpacityModifier,UModifier,0,Engine)
     NO_DEFAULT_CONSTRUCTOR(UOpacityModifier)
@@ -5247,18 +5304,24 @@ enum EMaterialSequenceAction
     MSA_FadeToMaterial      =1,
     MSA_MAX                 =2,
 };
-struct ENGINE_API FMaterialSequenceItem
+
+// >>> script structs declared from the game's layout dump (tools/msvcabi/retail-structs.py)
+// Engine.MaterialSequence.MaterialSequenceItem
+struct FMaterialSequenceItem
 {
     class UMaterial* Material;
     FLOAT Time;
     BYTE Action;
 };
-
-
+RETAIL_LAYOUT( sizeof(FMaterialSequenceItem)==12 );
+RETAIL_LAYOUT( __builtin_offsetof(FMaterialSequenceItem,Material)==0 );
+RETAIL_LAYOUT( __builtin_offsetof(FMaterialSequenceItem,Time)==4 );
+RETAIL_LAYOUT( __builtin_offsetof(FMaterialSequenceItem,Action)==8 );
+// <<<
 class ENGINE_API UMaterialSequence : public UModifier
 {
 public:
-    TArrayNoInit<FMaterialSequenceItem> SequenceItems GCC_PACK(4);
+    TArrayNoInit<FMaterialSequenceItem> SequenceItems;
     BYTE TriggerAction;
     BITFIELD Loop:1 GCC_PACK(4);
     BITFIELD Paused:1;
@@ -5276,7 +5339,7 @@ public:
 class ENGINE_API UMaterialSwitch : public UModifier
 {
 public:
-    INT Current GCC_PACK(4);
+    INT Current;
     TArrayNoInit<class UMaterial*> Materials;
     DECLARE_CLASS(UMaterialSwitch,UModifier,0,Engine)
 	virtual void PostEditChange();
@@ -5358,7 +5421,7 @@ public:
 class ENGINE_API UTexCoordSource : public UTexModifier
 {
 public:
-    INT SourceChannel GCC_PACK(4);
+    INT SourceChannel;
     DECLARE_CLASS(UTexCoordSource,UTexModifier,0,Engine)
 	void PostEditChange();
 };
@@ -5367,7 +5430,7 @@ public:
 class ENGINE_API UTexMatrix : public UTexModifier
 {
 public:
-    FMatrix Matrix GCC_PACK(4);
+    FMatrix Matrix;
     DECLARE_CLASS(UTexMatrix,UTexModifier,0,Engine)
 	// UTexModifier interface
 	virtual FMatrix* GetMatrix(FLOAT TimeSeconds) { return &Matrix; }
@@ -5401,7 +5464,7 @@ enum ETexOscillationType
 class ENGINE_API UTexOscillator : public UTexModifier
 {
 public:
-    FLOAT UOscillationRate GCC_PACK(4);
+    FLOAT UOscillationRate;
     FLOAT VOscillationRate;
     FLOAT UOscillationPhase;
     FLOAT VOscillationPhase;
@@ -5456,7 +5519,7 @@ enum ETexRotationType
 class ENGINE_API UTexRotator : public UTexModifier
 {
 public:
-    FMatrix M GCC_PACK(4);
+    FMatrix M;
     BYTE TexRotationType;
     FRotator Rotation GCC_PACK(4);
     BITFIELD ConstantRotation:1 GCC_PACK(4);
@@ -5484,7 +5547,7 @@ public:
 class ENGINE_API UTexScaler : public UTexModifier
 {
 public:
-    FMatrix M GCC_PACK(4);
+    FMatrix M;
     FLOAT UScale;
     FLOAT VScale;
     FLOAT UOffset;
@@ -5498,7 +5561,7 @@ public:
 class ENGINE_API UTexPanner : public UTexModifier
 {
 public:
-    FRotator PanDirection GCC_PACK(4);
+    FRotator PanDirection;
     FLOAT PanRate;
     FMatrix M;
     DECLARE_CLASS(UTexPanner,UTexModifier,0,Engine)
@@ -5572,7 +5635,7 @@ public:
 class ENGINE_API UAnimNotify : public UObject
 {
 public:
-    INT Revision GCC_PACK(4);
+    INT Revision;
     DECLARE_CLASS(UAnimNotify,UObject,0,Engine)
 	// AnimNotify interface.
 	virtual void Notify( UMeshInstance *Instance, AActor *Owner ) {};
@@ -5584,7 +5647,7 @@ public:
 class ENGINE_API UAnimNotify_MatSubAction : public UAnimNotify
 {
 public:
-    class UMatSubAction* SubAction GCC_PACK(4);
+    class UMatSubAction* SubAction;
     DECLARE_CLASS(UAnimNotify_MatSubAction,UAnimNotify,0,Engine)
 	// AnimNotify interface.
 	virtual void Notify( UMeshInstance *Instance, AActor *Owner );
@@ -5613,7 +5676,7 @@ public:
 class ENGINE_API UAnimNotify_Script : public UAnimNotify
 {
 public:
-    FName NotifyName GCC_PACK(4);
+    FName NotifyName;
     DECLARE_CLASS(UAnimNotify_Script,UAnimNotify,0,Engine)
 	// AnimNotify interface.
 	virtual void Notify( UMeshInstance *Instance, AActor *Owner );
@@ -5623,7 +5686,7 @@ public:
 class ENGINE_API UAnimNotify_Sound : public UAnimNotify
 {
 public:
-    class USound* Sound GCC_PACK(4);
+    class USound* Sound;
     FLOAT Volume;
     INT Radius;
     DECLARE_CLASS(UAnimNotify_Sound,UAnimNotify,0,Engine)
@@ -5635,7 +5698,7 @@ public:
 class ENGINE_API UAnimNotify_DestroyEffect : public UAnimNotify
 {
 public:
-    FName DestroyTag GCC_PACK(4);
+    FName DestroyTag;
     BITFIELD bExpireParticles:1 GCC_PACK(4);
     DECLARE_CLASS(UAnimNotify_DestroyEffect,UAnimNotify,0,Engine)
 	// AnimNotify interface.
@@ -5646,7 +5709,7 @@ public:
 class ENGINE_API UAnimNotify_Effect : public UAnimNotify
 {
 public:
-    class UClass* EffectClass GCC_PACK(4);
+    class UClass* EffectClass;
     FName Bone;
     FVector OffsetLocation;
     FRotator OffsetRotation;
@@ -5680,7 +5743,7 @@ enum ESAStatus
 class ENGINE_API UMatSubAction : public UMatObject
 {
 public:
-    FLOAT Delay GCC_PACK(4);
+    FLOAT Delay;
     FLOAT Duration;
     class UTexture* Icon;
     BYTE Status;
@@ -5696,7 +5759,7 @@ public:
 class ENGINE_API USubActionSceneSpeed : public UMatSubAction
 {
 public:
-    FRange SceneSpeed GCC_PACK(4);
+    FRange SceneSpeed;
     DECLARE_CLASS(USubActionSceneSpeed,UMatSubAction,0,Engine)
     #include "USubActionSceneSpeed.h"
 };
@@ -5705,7 +5768,7 @@ public:
 class ENGINE_API USubActionGameSpeed : public UMatSubAction
 {
 public:
-    FRange GameSpeed GCC_PACK(4);
+    FRange GameSpeed;
     DECLARE_CLASS(USubActionGameSpeed,UMatSubAction,0,Engine)
     #include "USubActionGameSpeed.h"
 };
@@ -5714,7 +5777,7 @@ public:
 class ENGINE_API USubActionOrientation : public UMatSubAction
 {
 public:
-    FOrientation CamOrientation GCC_PACK(4);
+    FOrientation CamOrientation;
     DECLARE_CLASS(USubActionOrientation,UMatSubAction,0,Engine)
     #include "USubActionOrientation.h"
 };
@@ -5723,7 +5786,7 @@ public:
 class ENGINE_API USubActionCameraShake : public UMatSubAction
 {
 public:
-    FRangeVector Shake GCC_PACK(4);
+    FRangeVector Shake;
     DECLARE_CLASS(USubActionCameraShake,UMatSubAction,0,Engine)
     #include "USubActionCameraShake.h"
 };
@@ -5732,7 +5795,7 @@ public:
 class ENGINE_API USubActionFOV : public UMatSubAction
 {
 public:
-    FRange FOV GCC_PACK(4);
+    FRange FOV;
     DECLARE_CLASS(USubActionFOV,UMatSubAction,0,Engine)
     #include "USubActionFOV.h"
 };
@@ -5741,7 +5804,7 @@ public:
 class ENGINE_API USubActionConsoleCommand : public UMatSubAction
 {
 public:
-    FStringNoInit Command GCC_PACK(4);
+    FStringNoInit Command;
     DECLARE_CLASS(USubActionConsoleCommand,UMatSubAction,0,Engine)
     #include "USubActionConsoleCommand.h"
 };
@@ -5750,7 +5813,7 @@ public:
 class ENGINE_API USubActionParticleTrigger : public UMatSubAction
 {
 public:
-    FStringNoInit Name GCC_PACK(4);
+    FStringNoInit Name;
     DECLARE_CLASS(USubActionParticleTrigger,UMatSubAction,0,Engine)
     #include "USubActionParticleTrigger.h"
 };
@@ -5759,7 +5822,7 @@ public:
 class ENGINE_API USubActionTrigger : public UMatSubAction
 {
 public:
-    FName EventName GCC_PACK(4);
+    FName EventName;
     DECLARE_CLASS(USubActionTrigger,UMatSubAction,0,Engine)
     #include "USubActionTrigger.h"
 };
@@ -5778,7 +5841,7 @@ public:
 class ENGINE_API UMatAction : public UMatObject
 {
 public:
-    class AInterpolationPoint* IntPoint GCC_PACK(4);
+    class AInterpolationPoint* IntPoint;
     FStringNoInit Comment;
     FLOAT Duration;
     TArrayNoInit<class UMatSubAction*> SubActions;
@@ -5857,28 +5920,28 @@ public:
     NO_DEFAULT_CONSTRUCTOR(UMeshObject)
 };
 
-enum ESteerType
+enum EVehicleSteerType
 {
-    ST_Fixed                =0,
-    ST_Steered              =1,
-    ST_Inverted             =2,
-    ST_MAX                  =3,
+    VST_Fixed               =0,
+    VST_Steered             =1,
+    VST_Inverted            =2,
+    VST_MAX                 =3,
 };
 
 class ENGINE_API USVehicleWheel : public UObject
 {
 public:
-    FLOAT Steer GCC_PACK(4);
+    class AActor* ConglomerateID;
+    FLOAT Steer;
     FLOAT DriveForce;
     FLOAT LongFriction;
     FLOAT LatFriction;
     FLOAT LongSlip;
     FLOAT LatSlip;
     FLOAT ChassisTorque;
-    FLOAT TrackVel;
+    BYTE BoneAxis;
     BITFIELD bPoweredWheel:1 GCC_PACK(4);
     BITFIELD bHandbrakeWheel:1;
-    BITFIELD bTrackWheel:1;
     BYTE SteerType GCC_PACK(4);
     FName BoneName GCC_PACK(4);
     FVector BoneOffset;
@@ -5957,7 +6020,7 @@ public:
 class ENGINE_API UCheatManager : public UObject
 {
 public:
-    FRotator LockedRotation GCC_PACK(4);
+    FRotator LockedRotation;
     DECLARE_CLASS(UCheatManager,UObject,0,Engine)
     NO_DEFAULT_CONSTRUCTOR(UCheatManager)
 };
@@ -5984,7 +6047,7 @@ public:
 class ENGINE_API UI3DL2Listener : public UObject
 {
 public:
-    FLOAT EnvironmentSize GCC_PACK(4);
+    FLOAT EnvironmentSize;
     FLOAT EnvironmentDiffusion;
     INT Room;
     INT RoomHF;
@@ -6024,7 +6087,7 @@ public:
 class ENGINE_API ULevelSummary : public UObject
 {
 public:
-    FStringNoInit Title GCC_PACK(4);
+    FStringNoInit Title;
     FStringNoInit Author;
     INT IdealPlayerCount;
     FStringNoInit LevelEnterText;
@@ -6036,7 +6099,7 @@ public:
 class ENGINE_API UReachSpec : public UObject
 {
 public:
-    INT Distance GCC_PACK(4);
+    INT Distance;
     class ANavigationPoint* Start;
     class ANavigationPoint* End;
     INT CollisionRadius;
@@ -6053,7 +6116,7 @@ public:
 class ENGINE_API UKarmaParamsCollision : public UObject
 {
 public:
-    INT KarmaData GCC_PACK(4);
+    INT KarmaData;
     FLOAT KScale;
     FVector KScale3D;
     FLOAT KFriction;
@@ -6075,7 +6138,7 @@ enum ESafeTimeMode
 class ENGINE_API UKarmaParams : public UKarmaParamsCollision
 {
 public:
-    INT KAng3 GCC_PACK(4);
+    INT KAng3;
     INT KTriList;
     FLOAT KLastVel;
     FLOAT KMass;
@@ -6108,7 +6171,7 @@ public:
 class ENGINE_API UKarmaParamsSkel : public UKarmaParams
 {
 public:
-    FStringNoInit KSkeleton GCC_PACK(4);
+    FStringNoInit KSkeleton;
     BITFIELD bKDoConvulsions:1 GCC_PACK(4);
     FRange KConvulseSpacing GCC_PACK(4);
     FVector KShotStart;
@@ -6123,7 +6186,7 @@ public:
 class ENGINE_API UKarmaParamsRBFull : public UKarmaParams
 {
 public:
-    FLOAT KInertiaTensor[6] GCC_PACK(4);
+    FLOAT KInertiaTensor[6];
     FVector KCOMOffset;
     DECLARE_CLASS(UKarmaParamsRBFull,UKarmaParams,0,Engine)
     NO_DEFAULT_CONSTRUCTOR(UKarmaParamsRBFull)
@@ -6131,6 +6194,8 @@ public:
 
 #endif
 
+AUTOGENERATE_FUNCTION(AActor,-1,execRadarRemoveActor);
+AUTOGENERATE_FUNCTION(AActor,-1,execRadarAddActor);
 AUTOGENERATE_FUNCTION(AActor,552,execMultiply_ColorFloat);
 AUTOGENERATE_FUNCTION(AActor,551,execAdd_ColorColor);
 AUTOGENERATE_FUNCTION(AActor,550,execMultiply_FloatColor);
@@ -6159,6 +6224,8 @@ AUTOGENERATE_FUNCTION(AActor,568,execForceFeedbackSupported);
 AUTOGENERATE_FUNCTION(AActor,567,execStopFeedbackEffect);
 AUTOGENERATE_FUNCTION(AActor,566,execPlayFeedbackEffect);
 AUTOGENERATE_FUNCTION(AActor,-1,execGetSoundDuration);
+AUTOGENERATE_FUNCTION(AActor,-1,execUnPauseAudio);
+AUTOGENERATE_FUNCTION(AActor,-1,execPauseAudio);
 AUTOGENERATE_FUNCTION(AActor,-1,execDemoPlaySound);
 AUTOGENERATE_FUNCTION(AActor,-1,execPlayOwnedSound);
 AUTOGENERATE_FUNCTION(AActor,264,execPlaySound);
@@ -6190,6 +6257,7 @@ AUTOGENERATE_FUNCTION(AActor,-1,execKSetStayUprightParams);
 AUTOGENERATE_FUNCTION(AActor,-1,execKSetStayUpright);
 AUTOGENERATE_FUNCTION(AActor,-1,execKAddImpulse);
 AUTOGENERATE_FUNCTION(AActor,-1,execKIsAwake);
+AUTOGENERATE_FUNCTION(AActor,-1,execKSleep);
 AUTOGENERATE_FUNCTION(AActor,-1,execKWake);
 AUTOGENERATE_FUNCTION(AActor,-1,execKGetImpactThreshold);
 AUTOGENERATE_FUNCTION(AActor,-1,execKSetImpactThreshold);
@@ -6260,6 +6328,7 @@ AUTOGENERATE_FUNCTION(AActor,272,execSetOwner);
 AUTOGENERATE_FUNCTION(AActor,298,execSetBase);
 AUTOGENERATE_FUNCTION(AActor,3971,execAutonomousPhysics);
 AUTOGENERATE_FUNCTION(AActor,3969,execMoveSmooth);
+AUTOGENERATE_FUNCTION(AActor,-1,execConvertRelativeLocation);
 AUTOGENERATE_FUNCTION(AActor,-1,execSetRelativeLocation);
 AUTOGENERATE_FUNCTION(AActor,-1,execSetRelativeRotation);
 AUTOGENERATE_FUNCTION(AActor,-1,execSetClassStatic);
@@ -6278,6 +6347,13 @@ AUTOGENERATE_FUNCTION(AActor,262,execSetCollision);
 AUTOGENERATE_FUNCTION(AActor,256,execSleep);
 AUTOGENERATE_FUNCTION(AActor,233,execError);
 AUTOGENERATE_FUNCTION(AActor,-1,execConsoleCommand);
+AUTOGENERATE_FUNCTION(APawn,-1,execValidPawn);
+AUTOGENERATE_FUNCTION(APawn,-1,execForceCrouch);
+AUTOGENERATE_FUNCTION(APawn,-1,execReachedDestination);
+AUTOGENERATE_FUNCTION(APawn,-1,execGet4WayDirection);
+AUTOGENERATE_FUNCTION(APawn,-1,execSetTwistLook);
+AUTOGENERATE_FUNCTION(APawn,-1,execRemovePawn);
+AUTOGENERATE_FUNCTION(APawn,-1,execAddPawn);
 AUTOGENERATE_FUNCTION(ASecurity,-1,execNativePerform);
 AUTOGENERATE_FUNCTION(UScriptedTexture,-1,execDrawPortal);
 AUTOGENERATE_FUNCTION(UScriptedTexture,-1,execDrawTile);
@@ -6288,13 +6364,6 @@ AUTOGENERATE_FUNCTION(ASceneManager,-1,execAbortScene);
 AUTOGENERATE_FUNCTION(ASceneManager,-1,execGetTotalSceneTime);
 AUTOGENERATE_FUNCTION(ASVehicle,-1,execUpdateVehicle);
 AUTOGENERATE_FUNCTION(ASVehicle,-1,execGraphData);
-AUTOGENERATE_FUNCTION(APawn,-1,execValidPawn);
-AUTOGENERATE_FUNCTION(APawn,-1,execForceCrouch);
-AUTOGENERATE_FUNCTION(APawn,-1,execReachedDestination);
-AUTOGENERATE_FUNCTION(APawn,-1,execGet4WayDirection);
-AUTOGENERATE_FUNCTION(APawn,-1,execSetTwistLook);
-AUTOGENERATE_FUNCTION(APawn,-1,execRemovePawn);
-AUTOGENERATE_FUNCTION(APawn,-1,execAddPawn);
 AUTOGENERATE_FUNCTION(AProjector,-1,execCalcMatrix);
 AUTOGENERATE_FUNCTION(AProjector,-1,execDetachActor);
 AUTOGENERATE_FUNCTION(AProjector,-1,execAttachActor);
@@ -6316,6 +6385,7 @@ AUTOGENERATE_FUNCTION(APlayerController,-1,execPasteFromClipboard);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execCopyToClipboard);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execGetDefaultURL);
 AUTOGENERATE_FUNCTION(APlayerController,546,execUpdateURL);
+AUTOGENERATE_FUNCTION(APlayerController,-1,execGetURLProtocol);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execClientTravel);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execSetViewTarget);
 AUTOGENERATE_FUNCTION(APlayerController,544,execResetKeyboard);
@@ -6413,6 +6483,8 @@ DECLARE_NATIVE_TYPE(Engine,ADecoVolumeObject);
 DECLARE_NATIVE_TYPE(Engine,AActor);
 DECLARE_NATIVE_TYPE(Engine,ADecorationList);
 DECLARE_NATIVE_TYPE(Engine,AKeypoint);
+DECLARE_NATIVE_TYPE(Engine,AVehicle);
+DECLARE_NATIVE_TYPE(Engine,APawn);
 DECLARE_NATIVE_TYPE(Engine,UTerrainMaterial);
 DECLARE_NATIVE_TYPE(Engine,AInfo);
 DECLARE_NATIVE_TYPE(Engine,AStaticMeshActor);
@@ -6446,7 +6518,6 @@ DECLARE_NATIVE_TYPE(Engine,UMeshObject);
 DECLARE_NATIVE_TYPE(Engine,ASceneManager);
 DECLARE_NATIVE_TYPE(Engine,USVehicleWheel);
 DECLARE_NATIVE_TYPE(Engine,ASVehicle);
-DECLARE_NATIVE_TYPE(Engine,APawn);
 DECLARE_NATIVE_TYPE(Engine,UProjectorMaterial);
 DECLARE_NATIVE_TYPE(Engine,AProjector);
 DECLARE_NATIVE_TYPE(Engine,UMovieTexture);
@@ -6512,15 +6583,12 @@ DECLARE_NATIVE_TYPE(Engine,ALineOfSightTrigger);
 DECLARE_NATIVE_TYPE(Engine,AAIScript);
 DECLARE_NATIVE_TYPE(Engine,ADamageType);
 DECLARE_NATIVE_TYPE(Engine,AVehiclePart);
-DECLARE_NATIVE_TYPE(Engine,AVehicle);
 DECLARE_NATIVE_TYPE(Engine,AMutator);
 DECLARE_NATIVE_TYPE(Engine,APlayerController);
 DECLARE_NATIVE_TYPE(Engine,AController);
 DECLARE_NATIVE_TYPE(Engine,AAIController);
-DECLARE_NATIVE_TYPE(Engine,AAmmunition);
-DECLARE_NATIVE_TYPE(Engine,AInventory);
 DECLARE_NATIVE_TYPE(Engine,APowerups);
-DECLARE_NATIVE_TYPE(Engine,AAmmo);
+DECLARE_NATIVE_TYPE(Engine,AInventory);
 DECLARE_NATIVE_TYPE(Engine,ULevelSummary);
 DECLARE_NATIVE_TYPE(Engine,AGameReplicationInfo);
 DECLARE_NATIVE_TYPE(Engine,AInternetInfo);
@@ -6597,6 +6665,9 @@ DECLARE_NATIVE_TYPE(Engine,AFileLog);
 	UVertMesh::StaticClass(); \
 	ULodMesh::StaticClass(); \
 	UMesh::StaticClass(); \
+	AVehicle::StaticClass(); \
+	APawn::StaticClass(); \
+	GNativeLookupFuncs[Lookup++] = &FindEngineAPawnNative; \
 	UCubemap::StaticClass(); \
 	UTexture::StaticClass(); \
 	UBitmapMaterial::StaticClass(); \
@@ -6649,8 +6720,6 @@ DECLARE_NATIVE_TYPE(Engine,AFileLog);
 	USVehicleWheel::StaticClass(); \
 	ASVehicle::StaticClass(); \
 	GNativeLookupFuncs[Lookup++] = &FindEngineASVehicleNative; \
-	APawn::StaticClass(); \
-	GNativeLookupFuncs[Lookup++] = &FindEngineAPawnNative; \
 	USkinVertexBuffer::StaticClass(); \
 	URenderResource::StaticClass(); \
 	UIndexBuffer::StaticClass(); \
@@ -6759,7 +6828,6 @@ DECLARE_NATIVE_TYPE(Engine,AFileLog);
 	AAIScript::StaticClass(); \
 	ADamageType::StaticClass(); \
 	AVehiclePart::StaticClass(); \
-	AVehicle::StaticClass(); \
 	AMutator::StaticClass(); \
 	APlayerController::StaticClass(); \
 	GNativeLookupFuncs[Lookup++] = &FindEngineAPlayerControllerNative; \
@@ -6767,10 +6835,8 @@ DECLARE_NATIVE_TYPE(Engine,AFileLog);
 	GNativeLookupFuncs[Lookup++] = &FindEngineAControllerNative; \
 	AAIController::StaticClass(); \
 	GNativeLookupFuncs[Lookup++] = &FindEngineAAIControllerNative; \
-	AAmmunition::StaticClass(); \
-	AInventory::StaticClass(); \
 	APowerups::StaticClass(); \
-	AAmmo::StaticClass(); \
+	AInventory::StaticClass(); \
 	ULevelSummary::StaticClass(); \
 	AGameReplicationInfo::StaticClass(); \
 	AInternetInfo::StaticClass(); \
@@ -6834,6 +6900,8 @@ DECLARE_NATIVE_TYPE(Engine,AFileLog);
 #ifdef NATIVES_ONLY
 NATIVE_INFO(AActor) GEngineAActorNatives[] = 
 { 
+	MAP_NATIVE(AActor,execRadarRemoveActor)
+	MAP_NATIVE(AActor,execRadarAddActor)
 	MAP_NATIVE(AActor,execMultiply_ColorFloat)
 	MAP_NATIVE(AActor,execAdd_ColorColor)
 	MAP_NATIVE(AActor,execMultiply_FloatColor)
@@ -6862,6 +6930,8 @@ NATIVE_INFO(AActor) GEngineAActorNatives[] =
 	MAP_NATIVE(AActor,execStopFeedbackEffect)
 	MAP_NATIVE(AActor,execPlayFeedbackEffect)
 	MAP_NATIVE(AActor,execGetSoundDuration)
+	MAP_NATIVE(AActor,execUnPauseAudio)
+	MAP_NATIVE(AActor,execPauseAudio)
 	MAP_NATIVE(AActor,execDemoPlaySound)
 	MAP_NATIVE(AActor,execPlayOwnedSound)
 	MAP_NATIVE(AActor,execPlaySound)
@@ -6893,6 +6963,7 @@ NATIVE_INFO(AActor) GEngineAActorNatives[] =
 	MAP_NATIVE(AActor,execKSetStayUpright)
 	MAP_NATIVE(AActor,execKAddImpulse)
 	MAP_NATIVE(AActor,execKIsAwake)
+	MAP_NATIVE(AActor,execKSleep)
 	MAP_NATIVE(AActor,execKWake)
 	MAP_NATIVE(AActor,execKGetImpactThreshold)
 	MAP_NATIVE(AActor,execKSetImpactThreshold)
@@ -6963,6 +7034,7 @@ NATIVE_INFO(AActor) GEngineAActorNatives[] =
 	MAP_NATIVE(AActor,execSetBase)
 	MAP_NATIVE(AActor,execAutonomousPhysics)
 	MAP_NATIVE(AActor,execMoveSmooth)
+	MAP_NATIVE(AActor,execConvertRelativeLocation)
 	MAP_NATIVE(AActor,execSetRelativeLocation)
 	MAP_NATIVE(AActor,execSetRelativeRotation)
 	MAP_NATIVE(AActor,execSetClassStatic)
@@ -6984,6 +7056,19 @@ NATIVE_INFO(AActor) GEngineAActorNatives[] =
 	{NULL,NULL}
 };
 IMPLEMENT_NATIVE_HANDLER(Engine,AActor);
+
+NATIVE_INFO(APawn) GEngineAPawnNatives[] = 
+{ 
+	MAP_NATIVE(APawn,execValidPawn)
+	MAP_NATIVE(APawn,execForceCrouch)
+	MAP_NATIVE(APawn,execReachedDestination)
+	MAP_NATIVE(APawn,execGet4WayDirection)
+	MAP_NATIVE(APawn,execSetTwistLook)
+	MAP_NATIVE(APawn,execRemovePawn)
+	MAP_NATIVE(APawn,execAddPawn)
+	{NULL,NULL}
+};
+IMPLEMENT_NATIVE_HANDLER(Engine,APawn);
 
 NATIVE_INFO(ASecurity) GEngineASecurityNatives[] = 
 { 
@@ -7018,19 +7103,6 @@ NATIVE_INFO(ASVehicle) GEngineASVehicleNatives[] =
 	{NULL,NULL}
 };
 IMPLEMENT_NATIVE_HANDLER(Engine,ASVehicle);
-
-NATIVE_INFO(APawn) GEngineAPawnNatives[] = 
-{ 
-	MAP_NATIVE(APawn,execValidPawn)
-	MAP_NATIVE(APawn,execForceCrouch)
-	MAP_NATIVE(APawn,execReachedDestination)
-	MAP_NATIVE(APawn,execGet4WayDirection)
-	MAP_NATIVE(APawn,execSetTwistLook)
-	MAP_NATIVE(APawn,execRemovePawn)
-	MAP_NATIVE(APawn,execAddPawn)
-	{NULL,NULL}
-};
-IMPLEMENT_NATIVE_HANDLER(Engine,APawn);
 
 NATIVE_INFO(AProjector) GEngineAProjectorNatives[] = 
 { 
@@ -7132,6 +7204,7 @@ NATIVE_INFO(APlayerController) GEngineAPlayerControllerNatives[] =
 	MAP_NATIVE(APlayerController,execCopyToClipboard)
 	MAP_NATIVE(APlayerController,execGetDefaultURL)
 	MAP_NATIVE(APlayerController,execUpdateURL)
+	MAP_NATIVE(APlayerController,execGetURLProtocol)
 	MAP_NATIVE(APlayerController,execClientTravel)
 	MAP_NATIVE(APlayerController,execSetViewTarget)
 	MAP_NATIVE(APlayerController,execResetKeyboard)
@@ -7289,6 +7362,8 @@ VERIFY_CLASS_SIZE_NODIE(ADecoVolumeObject)
 VERIFY_CLASS_SIZE_NODIE(AActor)
 VERIFY_CLASS_SIZE_NODIE(ADecorationList)
 VERIFY_CLASS_SIZE_NODIE(AKeypoint)
+VERIFY_CLASS_SIZE_NODIE(AVehicle)
+VERIFY_CLASS_SIZE_NODIE(APawn)
 VERIFY_CLASS_SIZE_NODIE(UTerrainMaterial)
 VERIFY_CLASS_SIZE_NODIE(AInfo)
 VERIFY_CLASS_SIZE_NODIE(AStaticMeshActor)
@@ -7322,7 +7397,6 @@ VERIFY_CLASS_SIZE_NODIE(UMeshObject)
 VERIFY_CLASS_SIZE_NODIE(ASceneManager)
 VERIFY_CLASS_SIZE_NODIE(USVehicleWheel)
 VERIFY_CLASS_SIZE_NODIE(ASVehicle)
-VERIFY_CLASS_SIZE_NODIE(APawn)
 VERIFY_CLASS_SIZE_NODIE(UProjectorMaterial)
 VERIFY_CLASS_SIZE_NODIE(AProjector)
 VERIFY_CLASS_SIZE_NODIE(UMovieTexture)
@@ -7384,15 +7458,12 @@ VERIFY_CLASS_SIZE_NODIE(ALineOfSightTrigger)
 VERIFY_CLASS_SIZE_NODIE(AAIScript)
 VERIFY_CLASS_SIZE_NODIE(ADamageType)
 VERIFY_CLASS_SIZE_NODIE(AVehiclePart)
-VERIFY_CLASS_SIZE_NODIE(AVehicle)
 VERIFY_CLASS_SIZE_NODIE(AMutator)
 VERIFY_CLASS_SIZE_NODIE(APlayerController)
 VERIFY_CLASS_SIZE_NODIE(AController)
 VERIFY_CLASS_SIZE_NODIE(AAIController)
-VERIFY_CLASS_SIZE_NODIE(AAmmunition)
-VERIFY_CLASS_SIZE_NODIE(AInventory)
 VERIFY_CLASS_SIZE_NODIE(APowerups)
-VERIFY_CLASS_SIZE_NODIE(AAmmo)
+VERIFY_CLASS_SIZE_NODIE(AInventory)
 VERIFY_CLASS_SIZE_NODIE(ULevelSummary)
 VERIFY_CLASS_SIZE_NODIE(AGameReplicationInfo)
 VERIFY_CLASS_SIZE_NODIE(AInternetInfo)

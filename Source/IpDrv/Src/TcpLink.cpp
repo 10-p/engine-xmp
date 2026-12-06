@@ -88,7 +88,11 @@ void ATcpLink::execBindPort( FFrame& Stack, RESULT_DECL )
 		}
 		else Stack.Logf( TEXT("BindPort: already bound") );
 	}
+#if U2_RETAIL
 	else Stack.Logf( TEXT("BindPort: winsock failed") );
+#else
+	else Stack.Logf( TEXT("BindPort: IpDrv is not initialized") );	// (CE IpDrv.dll 0x10715e90)
+#endif
 	*(INT*)Result = 0;
 	unguardexec;
 }
@@ -471,11 +475,20 @@ void ATcpLink::execOpen( FFrame& Stack, RESULT_DECL )
 		if ( Error == SOCKET_ERROR ) {
             int err = WSAGetLastError();
             bool ignoreError;
+#if U2_RETAIL
             #if __linux__
                 ignoreError = ((err == EINPROGRESS) || (err == EWOULDBLOCK));
             #else
                 ignoreError = (err == WSAEWOULDBLOCK);
             #endif
+#else
+			// (CE IpDrv.dll 0x107165d0) A connection still in progress is no error.
+#if __WINSOCK__
+			ignoreError = ((err == WSAEINPROGRESS) || (err == WSAEWOULDBLOCK));
+#else
+			ignoreError = ((err == EINPROGRESS) || (err == EWOULDBLOCK));
+#endif
+#endif
 
 			if ( !ignoreError ) {
 				debugf(NAME_Log, TEXT("Open: An error occured while attempting to connect: %i"), WSAGetLastError());

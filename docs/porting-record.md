@@ -137,6 +137,37 @@ section of their area as they go; the newest entry of a section goes last.
   native build still compiles and links from the tree; `ucc-bin verifyclasses` on the 3239 packages: all native
   class layouts match; `u2xmp-bin XMP-Garden` runs 310 fixed ticks to the deploy screen on the GPU and ends on random
   number 32348, twice. XMP: this is XMP.
+- XMP: XMP's C++ follows the Community Edition 2.0 RC2 (build 7710), the XMP that is played and the one the bot
+  package needs (it imports 214 objects only CE's packages have). Every changed or new function is written from CE's
+  own DLLs, its address in a comment; the class headers are CE's own exporter's (`tools/msvcabi/xmp-dump.sh`: `ucc
+  headerdump` inside a copy of CE, then `retail-structs.py --xmp`, which now counts as declared only what the package
+  and its dependencies declare, and `retail-gccpack.py`); the work lists compare every export of 3239's DLLs with
+  CE's, and a diff of each whole code section found changes no export shows. Engine: 37 new exports (natives
+  `ConvertRelativeLocation`, `KSleep`, `PauseAudio`, `RadarAddActor`, `GetURLProtocol`, ..., `ULevel::PostRender`,
+  UInput's bound keys, the CD key functions, `FColor::StaticColors`), AAmmo/AAmmunition and AVehicle's own functions
+  gone, 55 functions rewritten, 52 more checked equal but for offsets; `EngineStructs.h` declares the structs CE's
+  Engine exports and its header leaves out. UI: CE's new components and .ui keys, its expression grammar
+  (`Parent<Name>`, the property names as tokens; CE's FEAST library is the drop's, function for function), colour
+  codes (`COLORCODE_INDEX`: a one-byte TCHAR holds the index, not the character). U2: mantling, the jump jet, deploy
+  points, the browser and score natives. The new Vehicles package: CE's `ASCar`. Core, IpDrv (GameSpy name and key,
+  HTTP download, master server), ParticleSystems, ALAudio (pause, one music stream), SDL2Drv (WinDrv's `SETRES ...
+  FULLSCREEN=`, `TEMPSETRES`, `GETCOLORDEPTH`). Not ported yet: Editor's 8 changed functions (font, texture and class
+  factories, `Exec_Poly`, `MakeScripts`, `movementCompress`) and its 3 new commandlets (`ChecksumPackage`, `Master`,
+  `UpdateUMod`); Windows only: Window's crash dialog `OnBugReport`, D3DDrv's `UnSetRes`, WinDrv's viewport `Exec`
+  (SDL2Drv has its changes). The engine reads `Packages.md5` at start, which CE's installer writes and its folder
+  lacks: native run trees get one from `ucc-bin mastermd5 -c '*.u'`. Retail unchanged: every file the retail build
+  compiles has the same retail view, and the retail native build compiles and links. Checked: GCC census of every
+  package 0 errors; stock-layout build of the 15 DLLs and both programs: exports complete but Visual C++ 7's
+  static-local guards, `--vtables` 0 classes differ (Engine 284, UI 96, ...), and the 15 DLLs swapped into CE together
+  export XMP-Garden byte for byte (7,022,114 bytes); `ucc-bin verifyclasses` on CE's packages: all native class
+  layouts match; `u2xmp-bin XMP-Garden` on CE's content: 310 fixed ticks on the GPU to the deploy screen, no warning
+  but the old `Editor.TransBuffer`; the bot package's XMP-Garden runs natively, as a dedicated server (23 bots join,
+  deploy, path and fight; the same spawn failures as CE's own server) and as a game of 3,600 fixed ticks that ends
+  cleanly. Found by that game under AddressSanitizer: `STATS_Particle_RadiatorTick` is never registered (CE's
+  neither), so its index stays -1 and every radiator tick wrote before the stats array, which glibc's heap does not
+  survive (an abort at a later free, a hang in the crash handler); an unregistered stat is now neither clocked nor
+  drawn. Still open there: at process exit the static Loki small-object allocator writes into memory already freed.
+  XMP: this is XMP.
 
 ## IpDrv (the retail set)
 

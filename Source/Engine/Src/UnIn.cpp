@@ -714,6 +714,54 @@ UBOOL UInput::FindKeyName( const TCHAR* KeyName, EInputKey& iKey ) const
 	return 0;
 	unguard;
 }
+#if !U2_RETAIL
+
+// (CE Engine.dll 0x10429460) The name of the Index-th key bound to Command, or "".
+const TCHAR* UInput::GetBoundKey( const TCHAR* Command, INT Index ) const
+{
+	guard(UInput::GetBoundKey);
+	for( INT i=0; i<IK_MAX; i++ )
+		if( Bindings[i] == Command && --Index < 0 )
+			return GetKeyName( (EInputKey)i );
+	return TEXT("");
+	unguard;
+}
+
+// (CE Engine.dll 0x10429550) The localized name of the Index-th key bound to Command, or "".
+const TCHAR* UInput::GetBoundKeyLocalized( const TCHAR* Command, INT Index ) const
+{
+	guard(UInput::GetBoundKeyLocalized);
+	for( INT i=0; i<IK_MAX; i++ )
+		if( Bindings[i] == Command && --Index < 0 )
+			return GetLocalizedKeyName( (EInputKey)i );
+	return TEXT("");
+	unguard;
+}
+
+// (CE Engine.dll 0x1042b890) The names of all keys bound to Command.
+TArray<FString> UInput::GetBoundKeys( const TCHAR* Command ) const
+{
+	guard(UInput::GetBoundKeys);
+	TArray<FString> Keys;
+	for( INT i=0; i<IK_MAX; i++ )
+		if( Bindings[i] == Command )
+			new(Keys)FString( GetKeyName( (EInputKey)i ) );
+	return Keys;
+	unguard;
+}
+
+// (CE Engine.dll 0x1042b9f0) The localized names of all keys bound to Command.
+TArray<FString> UInput::GetBoundKeysLocalized( const TCHAR* Command ) const
+{
+	guard(UInput::GetBoundKeysLocalized);
+	TArray<FString> Keys;
+	for( INT i=0; i<IK_MAX; i++ )
+		if( Bindings[i] == Command )
+			new(Keys)FString( GetLocalizedKeyName( (EInputKey)i ) );
+	return Keys;
+	unguard;
+}
+#endif
 
 /*-----------------------------------------------------------------------------
 	The End.

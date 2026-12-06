@@ -1262,6 +1262,9 @@ FCheckResult* FCollisionHash::ActorRadiusCheck
 // Check for encroached actors.
 // (Stock 0x1035d7a0, compared (rev1): same.)
 //
+#if !U2_RETAIL
+// (CE Engine.dll 0x103d9b80) Actors of one conglomerate do not encroach on each other.
+#endif
 FCheckResult* FCollisionHash::ActorEncroachmentCheck
 (
 	FMemStack&		Mem,
@@ -1305,6 +1308,7 @@ FCheckResult* FCollisionHash::ActorEncroachmentCheck
 				Link->Actor->ShouldTrace(Actor,TRACE_AllColliding) &&	// (stock 0x1035d7a0)
 #else
 				!Link->Actor->IsJoinedTo(Actor) &&
+				!(Actor->ConglomerateID && Actor->ConglomerateID == Link->Actor->ConglomerateID) &&
 				Link->Actor->ShouldTrace(Actor,TraceFlags) &&
 #endif
 				!(Actor->IsEncroacher() && Link->Actor->bWorldGeometry) )

@@ -105,7 +105,9 @@ void AParticleRadiator::ParticleTick( FLOAT DeltaSeconds, FVector& Location, FRo
 	FStaticLODModel* Model = &SklMesh->LODModels( Min( LODLevel, SklMesh->LODModels.Num()-1 ) );
 	INT NumWedges = Model->SmoothStreamWedges;
 
-	clock(GStats.DWORDStats(GEngineStats.STATS_Particle_RadiatorTick));
+	// The radiator's stat is never registered (CE's neither: its index stays INDEX_NONE), so its time is not taken.
+	if( GEngineStats.STATS_Particle_RadiatorTick != INDEX_NONE )
+		clock(GStats.DWORDStats(GEngineStats.STATS_Particle_RadiatorTick));
 #endif
 
 	FMemMark Mark(GMem);
@@ -267,7 +269,8 @@ void AParticleRadiator::ParticleTick( FLOAT DeltaSeconds, FVector& Location, FRo
 
 	Mark.Pop();
 #if !U2_RETAIL
-	unclock(GStats.DWORDStats(GEngineStats.STATS_Particle_RadiatorTick));
+	if( GEngineStats.STATS_Particle_RadiatorTick != INDEX_NONE )
+		unclock(GStats.DWORDStats(GEngineStats.STATS_Particle_RadiatorTick));
 #endif
 
 	unguardf(( TEXT("(%s)"), GetFullName() ));

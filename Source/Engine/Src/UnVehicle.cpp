@@ -15,11 +15,7 @@
 
 #if U2_RETAIL
 void AVehicle::performPhysics(FLOAT DeltaSeconds)
-#else
-int AVehicle::pointReachable(FVector aPoint, int bKnowVisible)
-#endif
 {
-#if U2_RETAIL
 	guard(AVehicle::performPhysics);
 
 	clock(XLevel->PhysicsCycles);
@@ -60,21 +56,11 @@ int AVehicle::pointReachable(FVector aPoint, int bKnowVisible)
 	}
 
 	unclock(XLevel->PhysicsCycles);
-#else
-	guard(AVehicle::pointReachable);
-
-	return true;
-#endif
 	unguard;
 }
 
-#if U2_RETAIL
 void AVehicle::physicsRotation(FLOAT deltaTime, FVector OldVelocity)
-#else
-int AVehicle::actorReachable(AActor *Other, UBOOL bKnowVisible, UBOOL bNoAnchorCheck)
-#endif
 {
-#if U2_RETAIL
 	guard(AVehicle::physicsRotation);
 
 	// Accumulate a desired new rotation.
@@ -85,18 +71,8 @@ int AVehicle::actorReachable(AActor *Other, UBOOL bKnowVisible, UBOOL bNoAnchorC
 	bFixedRotationDir = 0;
 
 	if ( !IsHumanControlled() )
-#else
-	guard(AVehicle::actorReachable);
-
-	return true;
-	unguard;
-}
-
-UBOOL AVehicle::moveToward(const FVector &Dest, AActor *GoalActor )
-#endif
 	{
 		//YAW 
-#if U2_RETAIL
 		if ( DesiredRotation.Yaw != NewRotation.Yaw )
 			NewRotation.Yaw = fixedTurn(NewRotation.Yaw, DesiredRotation.Yaw, deltaYaw);
 
@@ -104,57 +80,19 @@ UBOOL AVehicle::moveToward(const FVector &Dest, AActor *GoalActor )
 
 		if ( !bCrawler && (DesiredRotation.Pitch != NewRotation.Pitch) )
 			NewRotation.Pitch = fixedTurn(NewRotation.Pitch, DesiredRotation.Pitch, deltaYaw);
-#else
-	guard(AVehicle::moveToward);
-
-	if ( !Controller )
-		return false;
-
-	FVector Direction = Dest - Location;
-	FLOAT ZDiff = Direction.Z;
-
-	Direction.Z = 0.f;
-	FLOAT Distance = Direction.Size();
-	FCheckResult Hit(1.f);
-
-	// FIXME - own version of reached destination, plus always steer prepared for next turn
-	if ( ReachedDestination(Dest - Location, GoalActor) )
-	{
-		// FIXME - not if en route
-        Throttle = 0;
-
-		// if Pawn just reached a navigation point, set a new anchor
-		ANavigationPoint *Nav = Cast<ANavigationPoint>(GoalActor);
-		if ( Nav )
-			SetAnchor(Nav);
-		return true;
-#endif
 	}
 
 	//ROLL
-#if U2_RETAIL
 	if ( Base )
 		NewRotation = FindSlopeRotation(Floor,NewRotation);
 	else if ( RotationRate.Roll > 0 ) 
-#else
-	else if ( (Distance < CollisionRadius)
-			&& (!GoalActor || ((ZDiff > CollisionHeight + 2.f * UCONST_MAXSTEPHEIGHT)
-				&& !GetLevel()->SingleLineCheck(Hit, this, Dest, Location, TRACE_World))) )
-#endif
 	{
-#if U2_RETAIL
 		FVector RealAcceleration = (Velocity - OldVelocity)/deltaTime;
 		if ( bCanStrafe )
 			RealAcceleration = 0.5 * (RealAcceleration + Acceleration);
 
 		if ( RealAcceleration.SizeSquared() > 100000.f ) 
-#else
-		return true;
-	}
-	else if ( Distance > 0.f )
-#endif
 		{
-#if U2_RETAIL
 			FLOAT MaxRoll = 16384.f;
 			NewRotation.Roll = 0;
 			FCoords Coords = GMath.UnitCoords / Rotation;
@@ -167,17 +105,7 @@ UBOOL AVehicle::moveToward(const FVector &Dest, AActor *GoalActor )
 			//smoothly change rotation
 			Rotation.Roll = Rotation.Roll & 65535;
 			if (NewRotation.Roll > 32768)
-#else
-		Direction = Direction/Distance;
-		FVector Facing = Rotation.Vector();
-		FLOAT Dot = Facing | Direction;
-		Throttle = 1.f;
-		if  ( Dot > 0.95f )
-			Steering = 0.f;
-		else if ( Dot < 0.f )
-#endif
 			{
-#if U2_RETAIL
 				if (Rotation.Roll < 32768)
 					Rotation.Roll += 65536;
 			}
@@ -186,60 +114,26 @@ UBOOL AVehicle::moveToward(const FVector &Dest, AActor *GoalActor )
 
 			FLOAT SmoothRoll = Min(1.f, 2.f * deltaTime);
 			NewRotation.Roll = (INT) (NewRotation.Roll * SmoothRoll + Rotation.Roll * (1 - SmoothRoll));
-#else
-			Steering = -1.f;
-			Throttle = -1.f;
-#endif
 		}
 		else
 		{
-#if U2_RETAIL
 			FLOAT SmoothRoll = Min(1.f, deltaTime);
 			if (NewRotation.Roll < 32768)
 				NewRotation.Roll = (INT) (NewRotation.Roll * (1 - SmoothRoll));
-#else
-			FVector Cross = Facing ^ FVector(0.f,0.f,1.f);
-			if ( (Cross | Direction) > 0.f )
-				Steering = 1.f;
-#endif
 			else
-#if U2_RETAIL
 				NewRotation.Roll = (INT) (NewRotation.Roll + (65536 - NewRotation.Roll) * SmoothRoll);
-#else
-				Steering = -1.f;
-#endif
 		}
 	}
-#if U2_RETAIL
 	else
 		NewRotation.Roll = 0;
 
 	// Set the new rotation.
 	if( NewRotation != Rotation )
-#else
-	if ( Controller->MoveTarget && Controller->MoveTarget->IsA(APawn::StaticClass()) )
-#endif
 	{
-#if U2_RETAIL
 		FCheckResult Hit(1.f);
 		GetLevel()->MoveActor( this, FVector(0,0,0), NewRotation, Hit );
-#else
-		if (Distance < CollisionRadius + Controller->MoveTarget->CollisionRadius + 0.8f * MeleeRange)
-			return true;
-		return false;
-#endif
 	}
-#if !U2_RETAIL
-	return false;
-#endif
 	unguard;
 }
-#if !U2_RETAIL
-void AVehicle::rotateToward(AActor *Focus, FVector FocalPoint)
-{
-	guard(AVehicle::rotateToward);
-	// fixme implement as three point turn
-	unguard;
-}
-#endif
 
+#endif

@@ -98,6 +98,9 @@ CORE_API class FGuid appCreateGuid();
 CORE_API void appCreateTempFilename( const TCHAR* Path, TCHAR* Result256 );
 CORE_API void appCleanFileCache();
 CORE_API UBOOL appFindPackageFile( const TCHAR* In, const FGuid* Guid, TCHAR* Out );
+#if !U2_RETAIL
+CORE_API UBOOL appCheckPackageFileGUID( const TCHAR* Filename, const FGuid* Guid );
+#endif
 CORE_API UBOOL appCreateBitmap( const TCHAR* Pattern, INT Width, INT Height, DWORD* Data, FFileManager* FileManager = GFileManager );
 
 /*-----------------------------------------------------------------------------
@@ -413,6 +416,19 @@ CORE_API INT appAtoi( const TCHAR* Str );
 CORE_API TCHAR* appItoa( const INT Num );
 CORE_API FLOAT appAtof( const TCHAR* Str );
 CORE_API INT appStrtoi( const TCHAR* Start, TCHAR** End, INT Base );
+#if !U2_RETAIL
+CORE_API QWORD appStrtoq( const TCHAR* Start, TCHAR** End, INT Base );
+CORE_API TCHAR* appQtoa( QWORD Num, INT Base );
+// The character after "^#" in a text color code (UObject::execColorCode) for color index i, and the index back:
+// i+255 where TCHAR is 16 bits (the Community Edition's), i itself where it is a byte.
+#if UNICODE
+	#define COLORCODE_CHAR(i)	((TCHAR)((i)+255))
+	#define COLORCODE_INDEX(c)	((INT)(_WORD)(c)-255)
+#else
+	#define COLORCODE_CHAR(i)	((TCHAR)(i))
+	#define COLORCODE_INDEX(c)	((INT)(BYTE)(c))
+#endif
+#endif
 CORE_API INT appStrnicmp( const TCHAR* A, const TCHAR* B, INT Count );
 CORE_API INT appSprintf( TCHAR* Dest, const TCHAR* Fmt, ... );
 CORE_API void appTrimSpaces( ANSICHAR* String);

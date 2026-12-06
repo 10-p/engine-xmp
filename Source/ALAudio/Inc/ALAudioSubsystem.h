@@ -36,7 +36,11 @@ typedef ALenum (*EAXGet)(const GUID*, ALuint, ALuint, ALvoid*, ALuint);
 #define MAX_AUDIOCHANNELS 32
 
 // Maximum number of audio streams.
+#if U2_RETAIL
 #define MAX_AUDIOSTREAMS 8
+#else
+#define MAX_AUDIOSTREAMS 1		// (CE ALAudio.dll, Init 0x10008910: one stream, the music's)
+#endif
 
 // Maximum sound velocity in meters/ seconds.
 #define MAX_SOUND_SPEED 300.f
@@ -45,7 +49,7 @@ typedef ALenum (*EAXGet)(const GUID*, ALuint, ALuint, ALvoid*, ALuint);
 #if U2_RETAIL
 #define BUFFERS_PER_STREAM 2	// (the stock ALAudio.dll's: two buffers of 64 KB, RegisterSound 0x10003df0)
 #else
-#define BUFFERS_PER_STREAM 4
+#define BUFFERS_PER_STREAM 128	// (CE ALAudio.dll, RegisterSound 0x10007050: 8 MB of a stream queued at once)
 #endif
 
 // Size in bytes per buffer in stream.
@@ -344,6 +348,8 @@ class ALAUDIO_API UALAudioSubsystem : public UAudioSubsystem
 	void UnregisterSound( USound* Sound );
 	UBOOL PlaySound( AActor* Actor, INT Id, USound* Sound, FVector Location, FLOAT Volume, FLOAT Radius, FLOAT Pitch, INT Flags, FLOAT FadeDuration, FLOAT Priority = 0.f );
 	UBOOL StopSound( AActor* Actor, USound* Sound );
+	void PauseAudio( UBOOL bPauseMusic );
+	void UnPauseAudio();
 
 	INT PlayMusic( FString Song, FLOAT FadeInTime );
 	UBOOL StopMusic( INT SongHandle, FLOAT FadeOutTime );
@@ -364,6 +370,7 @@ class ALAUDIO_API UALAudioSubsystem : public UAudioSubsystem
 	void StopSound( INT Index );
 	FLOAT SoundPriority( UViewport* Viewport, FVector Location, FLOAT Volume, FLOAT Radius, INT Flags );
 	INT GetNewStream();
+	INT NumStreamsAvailable();
 	void SetI3DL2Listener( UI3DL2Listener* Listener );
 	UBOOL alError( TCHAR* Text, UBOOL Log = true );
 

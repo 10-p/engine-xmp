@@ -1221,6 +1221,7 @@ void AActor::execSetBoneDirection( FFrame& Stack, RESULT_DECL )
 // native final function GetAnimParams( int Channel, out name Sequence, out float AnimFrame, out float AnimRate );
 
 // Stock 0x10419df0: with bDeprecated, the values Legend's Golem instance keeps for the old animation interface.
+#if U2_RETAIL
 void AActor::execGetAnimParams( FFrame& Stack, RESULT_DECL )
 {
 	guardSlow(AActor::execGetAnimParams);
@@ -1229,22 +1230,17 @@ void AActor::execGetAnimParams( FFrame& Stack, RESULT_DECL )
 	P_GET_NAME_REF( OutSeqName );
 	P_GET_FLOAT_REF( OutAnimFrame );
 	P_GET_FLOAT_REF( OutAnimRate );
-#if U2_RETAIL
 	P_GET_FLOAT_REF( OutAnimBlend );
 	P_GET_UBOOL_OPTX( bDeprecated, 0 );
-#endif
 	P_FINISH;	
 
 	*OutSeqName = NAME_None;
 	*OutAnimFrame = 0.0f;
 	*OutAnimRate = 0.0f;
-#if U2_RETAIL
 	*OutAnimBlend = 0.0f;
-#endif
 	
 	if( Mesh )		
 	{	
-#if U2_RETAIL
 		UMeshInstance* Inst = Mesh->MeshGetInstance(this);
 		if( bDeprecated )
 		{
@@ -1260,16 +1256,52 @@ void AActor::execGetAnimParams( FFrame& Stack, RESULT_DECL )
 			*OutAnimRate = Inst->GetActiveAnimRate( Channel );
 			*OutAnimBlend = Inst->GetActiveAnimBlend( Channel );
 		}
-#else
-		Mesh->MeshGetInstance(this);
-
-		*OutSeqName = MeshInstance->GetActiveAnimSequence( Channel );
-		*OutAnimFrame = MeshInstance->GetActiveAnimFrame( Channel );
-		*OutAnimRate = MeshInstance->GetActiveAnimRate( Channel );
-#endif
 	}
 	unguardexecSlow;	
 }
+#else
+// (CE Engine.dll 0x104c0900)
+void AActor::execGetAnimParams( FFrame& Stack, RESULT_DECL )
+{
+	guardSlow(AActor::execGetAnimParams);
+
+	P_GET_INT(Channel);
+	P_GET_NAME_REF( OutSeqName );
+	P_GET_FLOAT_REF( OutAnimFrame );
+	P_GET_FLOAT_REF( OutAnimRate );
+	P_FINISH;
+
+	GetAnimParams( Channel, OutSeqName, OutAnimFrame, OutAnimRate );
+
+	unguardexecSlow;
+}
+
+// (CE Engine.dll 0x104c0770) The sequence, frame and rate the channel plays; none without a mesh.
+void AActor::GetAnimParams( INT Channel, FName* OutSeqName, FLOAT* OutAnimFrame, FLOAT* OutAnimRate )
+{
+	*OutSeqName = NAME_None;
+	*OutAnimFrame = 0.0f;
+	*OutAnimRate = 0.0f;
+	if( Mesh )
+	{
+		Mesh->MeshGetInstance(this);
+		*OutSeqName = MeshInstance->GetActiveAnimSequence( Channel );
+		*OutAnimFrame = MeshInstance->GetActiveAnimFrame( Channel );
+		*OutAnimRate = MeshInstance->GetActiveAnimRate( Channel );
+	}
+}
+
+// (CE Engine.dll 0x104c0830) The sequence the channel plays.
+FName AActor::GetAnimSequence( INT Channel )
+{
+	guard(AActor::GetAnimSequence);
+	FName SeqName;
+	FLOAT AnimFrame, AnimRate;
+	GetAnimParams( Channel, &SeqName, &AnimFrame, &AnimRate );
+	return SeqName;
+	unguard;
+}
+#endif
 
 
 // native final function bool AnimIsInGroup( int Channel, name GroupName ); 
@@ -1891,6 +1923,9 @@ void AActor::execTestLocation( FFrame& Stack, RESULT_DECL )
 #endif
 
 // Stock 0x10423000.
+#if !U2_RETAIL
+// (CE Engine.dll 0x104c6690) A part of a conglomerate moves without the encroachment check.
+#endif
 void AActor::execSetRelativeLocation( FFrame& Stack, RESULT_DECL )
 {
 	guardSlow(AActor::execSetLocation);
@@ -1915,9 +1950,12 @@ void AActor::execSetRelativeLocation( FFrame& Stack, RESULT_DECL )
 			NewLocation = Base->Location + NewLocation.X * Coords.XAxis + NewLocation.Y * Coords.YAxis + NewLocation.Z * Coords.ZAxis;
 #if U2_RETAIL
 		}
-#endif
 		*(DWORD*)Result = GetLevel()->FarMoveActor( this, NewLocation,false,false,true );
-#if !U2_RETAIL
+#else
+			if ( ConglomerateID )
+				*(DWORD*)Result = GetLevel()->FarMoveActor( this, NewLocation,false,true,true );
+			else
+				*(DWORD*)Result = GetLevel()->FarMoveActor( this, NewLocation,false,false,true );
 		if ( Base )
 			RelativeLocation = Location - Base->Location;
 #endif
@@ -1938,6 +1976,9 @@ void AActor::execSetRotation( FFrame& Stack, RESULT_DECL )
 }
 
 // Stock 0x10423210.
+#if !U2_RETAIL
+// (CE Engine.dll 0x104c6980) A part of a conglomerate turns by its hard attachment matrix and moves without failing.
+#endif
 void AActor::execSetRelativeRotation( FFrame& Stack, RESULT_DECL )
 {
 	guardSlow(AActor::execSetRelativeRotation);
@@ -1955,7 +1996,7 @@ void AActor::execSetRelativeRotation( FFrame& Stack, RESULT_DECL )
 		if ( Base )
 		{
 #if !U2_RETAIL
-			if(bHardAttach && !bBlockActors && !bBlockPlayers)
+			if( ConglomerateID || (bHardAttach && !bBlockActors && !bBlockPlayers) )
 			{
 				FVector currentRelLoc;
 				currentRelLoc.X = HardRelMatrix.M[3][0];
@@ -1981,8 +2022,21 @@ void AActor::execSetRelativeRotation( FFrame& Stack, RESULT_DECL )
 			}
 #endif
 		}
+#if U2_RETAIL
 		FCheckResult Hit(1.0f);
 		*(DWORD*)Result = GetLevel()->MoveActor( this, FVector(0,0,0), NewRotation, Hit );
+#else
+		if( ConglomerateID )
+		{
+			FCheckResult Hit(1.0f);
+			*(DWORD*)Result = GetLevel()->MoveActor( this, FVector(0,0,0), NewRotation, Hit, 0, 1, 0, 1 );
+		}
+		else
+		{
+			FCheckResult Hit(1.0f);
+			*(DWORD*)Result = GetLevel()->MoveActor( this, FVector(0,0,0), NewRotation, Hit );
+		}
+#endif
 	}
 
 	unguardexecSlow;
@@ -2065,6 +2119,9 @@ void AActor::execSetOwner( FFrame& Stack, RESULT_DECL )
 //////////////////
 
 // Stock 0x10423740.
+#if !U2_RETAIL
+// (CE Engine.dll 0x104cb720) The script may give the trace flags.
+#endif
 void AActor::execTrace( FFrame& Stack, RESULT_DECL )
 {
 	guardSlow(AActor::execTrace);
@@ -2076,23 +2133,13 @@ void AActor::execTrace( FFrame& Stack, RESULT_DECL )
 	P_GET_UBOOL_OPTX(bTraceActors,bCollideActors);
 	P_GET_VECTOR_OPTX(TraceExtent,FVector(0,0,0));
 	P_GET_OBJECT_REF(UMaterial, Material);
-#if U2_RETAIL
 	P_GET_INT_OPTX(TraceFlags,0);
-#endif
 	P_FINISH;
 
 	// Trace the line.
 	FCheckResult Hit(1.0f);
-#if U2_RETAIL
 	if( !TraceFlags )
 		TraceFlags = bTraceActors ? TRACE_ProjTargets : TRACE_World;
-#else
-	DWORD TraceFlags;
-	if( bTraceActors )
-		TraceFlags = TRACE_ProjTargets;
-	else
-		TraceFlags = TRACE_World;
-#endif
 	if( Material )
 		TraceFlags |= TRACE_Material;
 
@@ -3496,29 +3543,29 @@ void AActor::execForceFeedbackSupported( FFrame& Stack, RESULT_DECL )
 //
 // Request a CD Key challenge response from the client.
 //
+// (CE Engine.dll 0x104cc1b0)
 void APlayerController::execClientValidate(FFrame& Stack,RESULT_DECL)
 {
 	guard(APlayerController::execClientValidate);
 	P_GET_STR( Challenge );
 	P_FINISH;
-//	eventServerValidationResponse( GetCDKeyHash(),  GetCDKeyResponse(*Challenge) );
+	eventServerValidationResponse( GetCDKeyResponse(*Challenge) );
 	unguard;
 }
 
 //
 // CD Key Challenge response received from the client.
 //
+// (CE Engine.dll 0x104ca130)
 void APlayerController::execServerValidationResponse(FFrame& Stack,RESULT_DECL)
 {
 	guard(APlayerController::execServerValidationResponse);
-	P_GET_STR( CDKeyHash );
 	P_GET_STR( Response );
 	P_FINISH;
 	UNetConnection* Conn = Cast<UNetConnection>(Player);
 	if( Conn )
 	{
 		// Store it in the connection.  The uplink will pick this up.
-		Conn->CDKeyHash     = CDKeyHash;
 		Conn->CDKeyResponse = Response;
 	}
 	unguard;
@@ -4678,6 +4725,62 @@ void AActor::execSingleLineCheck( FFrame& Stack, RESULT_DECL )
 	P_FINISH;
 	*Hit = FCheckResult(1.f);
 	*(DWORD*)Result = XLevel->SingleLineCheck( *Hit, Source, End, Start, TraceFlags, Extent );
+	unguardexecSlow;
+}
+#endif
+#if !U2_RETAIL
+
+// (CE Engine.dll 0x104c14e0) The offset from the base that NewLocation, relative to the base's rotation, stands at.
+void AActor::execConvertRelativeLocation( FFrame& Stack, RESULT_DECL )
+{
+	guardSlow(AActor::execConvertRelativeLocation);
+	P_GET_VECTOR(NewLocation);
+	P_FINISH;
+	if( Base )
+	{
+		FCoords Coords = GMath.UnitCoords / Base->Rotation;
+		FVector WorldLocation = Base->Location + NewLocation.X*Coords.XAxis + NewLocation.Y*Coords.YAxis + NewLocation.Z*Coords.ZAxis;
+		*(FVector*)Result = WorldLocation - Base->Location;
+	}
+	unguardexecSlow;
+}
+
+// (CE Engine.dll 0x104c5f00)
+void AActor::execPauseAudio( FFrame& Stack, RESULT_DECL )
+{
+	guard(AActor::execPauseAudio);
+	P_GET_UBOOL_OPTX(bPauseMusic,1);
+	P_FINISH;
+	if( XLevel->Engine->Audio )
+		XLevel->Engine->Audio->PauseAudio( bPauseMusic );
+	unguardexec;
+}
+
+// (CE Engine.dll 0x104c6060)
+void AActor::execUnPauseAudio( FFrame& Stack, RESULT_DECL )
+{
+	guard(AActor::execUnPauseAudio);
+	P_FINISH;
+	if( XLevel->Engine->Audio )
+		XLevel->Engine->Audio->UnPauseAudio();
+	unguardexec;
+}
+
+// (CE Engine.dll 0x104cab10) The actor shows on the radar: the level's RadarActorList holds it.
+void AActor::execRadarAddActor( FFrame& Stack, RESULT_DECL )
+{
+	guardSlow(AActor::execRadarAddActor);
+	P_FINISH;
+	XLevel->GetLevelInfo()->RadarActorList.AddItem( this );
+	unguardexecSlow;
+}
+
+// (CE Engine.dll 0x104cc7c0)
+void AActor::execRadarRemoveActor( FFrame& Stack, RESULT_DECL )
+{
+	guardSlow(AActor::execRadarRemoveActor);
+	P_FINISH;
+	XLevel->GetLevelInfo()->RadarActorList.RemoveItem( this );
 	unguardexecSlow;
 }
 #endif

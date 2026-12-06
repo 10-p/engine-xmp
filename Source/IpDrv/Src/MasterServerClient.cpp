@@ -114,6 +114,8 @@ public:
 		OutstandingPings.Empty();
 		unguard;
 	}
+	// (CE IpDrv.dll 0x10710a60) The delegate is told which query the reply answers; a rules reply carries the ping
+	// time, and a ping reply keeps the flags the master server put above MaxPlayers' low byte.
 	void OnReceivedData( FIpAddr SrcAddr, BYTE* Data, INT Count )
 	{
 		guard(FServerQueryLink::OnReceivedData);
@@ -185,17 +187,19 @@ public:
 						if( NewState.MapName.Caps() == CurrentState->MapName.Caps() )
 							NewState.MapName = CurrentState->MapName;
 
+						NewState.MaxPlayers |= CurrentState->MaxPlayers & 0xffffff00;
 						NewState.PlayerInfo = CurrentState->PlayerInfo;
 						NewState.ServerInfo = CurrentState->ServerInfo;
-						Actor->delegateOnReceivedPingInfo(OutstandingPings(i).ServerID, OutstandingPings(i).PingCause, NewState );
+						Actor->delegateOnReceivedPingInfo(OutstandingPings(i).ServerID, OutstandingPings(i).PingCause, QI_Ping, NewState );
 					}
 					else
-						Actor->delegateOnReceivedPingInfo( -1, PC_Unknown, NewState );
+						Actor->delegateOnReceivedPingInfo( -1, PC_Unknown, QI_Ping, NewState );
 				}
 				break;
 			case QI_Rules:
 				if( CurrentState )
 				{
+					CurrentState->Ping = Ping;
 					TArray<FKeyValuePair> NewInfo;
 					while( !ArRecv.AtEnd() && !ArRecv.IsError() )
 					{
@@ -234,7 +238,7 @@ public:
 						CurrentState->ServerInfo(ci).Value = FString::Printf(TEXT("%s:%d"), *CurrentState->IP, CurrentState->Port);
 					}
 
-					Actor->delegateOnReceivedPingInfo(OutstandingPings(i).ServerID, OutstandingPings(i).PingCause, *CurrentState );
+					Actor->delegateOnReceivedPingInfo(OutstandingPings(i).ServerID, OutstandingPings(i).PingCause, QI_Rules, *CurrentState );
 				}
 				else
 					GWarn->Logf(TEXT("Couldn't find outstanding request for rules from %s"), *SrcAddr.GetString(1) );
@@ -267,7 +271,7 @@ public:
 						CurrentState->PlayerInfo(cp) = NewInfo(np);
 					}
 
-					Actor->delegateOnReceivedPingInfo(OutstandingPings(i).ServerID, OutstandingPings(i).PingCause, *CurrentState );
+					Actor->delegateOnReceivedPingInfo(OutstandingPings(i).ServerID, OutstandingPings(i).PingCause, QI_Players, *CurrentState );
 				}
 				else
 					GWarn->Logf(TEXT("Couldn't find outstanding request for players from %s"), *SrcAddr.GetString(1) );
@@ -433,6 +437,7 @@ public:
 		appSaveStringToFile( s, DOWNLOADLISTFILE );
 	}
 
+	// (CE IpDrv.dll 0x1070ee30) A compressed server line ends with a flags byte, kept in MaxPlayers' top byte.
 	void OnDataReceived()
 	{
 		while( DataAvailable() )
@@ -573,6 +578,7 @@ public:
 							_WORD QueryPort;
 							BYTE CurrentPlayers;
 							BYTE MaxPlayers;
+							BYTE Flags = 0;
 
 							*ArRecv << IP << Port << QueryPort;
 							if( ArRecv->IsError() )
@@ -598,7 +604,8 @@ public:
 							}
 							*ArRecv << Server.GameType
 									<< CurrentPlayers
-									<< MaxPlayers;
+									<< MaxPlayers
+									<< Flags;
 
 							INT j = Server.MapName.InStr(TEXT("-"));
 							UBOOL HasPrefix = (j==2 || j==3);
@@ -643,7 +650,7 @@ public:
 							Server.Port = Port;
 							Server.QueryPort = QueryPort;
 							Server.CurrentPlayers = CurrentPlayers;
-							Server.MaxPlayers = MaxPlayers;
+							Server.MaxPlayers = ((DWORD)Flags << 24) | MaxPlayers;
 						}
 						else
 							*ArRecv << Server;

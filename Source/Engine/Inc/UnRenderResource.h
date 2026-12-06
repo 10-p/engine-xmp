@@ -53,6 +53,12 @@ public:
 	{}
 	FColor( DWORD InColor )
 	{ DWColor() = InColor; }
+#if !U2_RETAIL
+
+	// The colours the text colour codes name: two empty ones, then the named colours from AliceBlue to YellowGreen.
+	enum { NUM_STATIC_COLORS=142 };
+	static FColor StaticColors[NUM_STATIC_COLORS];
+#endif
 
 	// Serializer.
 	friend FArchive& operator<< (FArchive &Ar, FColor &Color )

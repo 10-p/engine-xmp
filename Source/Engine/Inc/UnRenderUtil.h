@@ -508,8 +508,14 @@ public:
 	virtual ~FUIRenderer(){}
 
 	virtual void		DrawQuad( UMaterial* Material, const FQuadInfo &Quad, FLOAT Z=0, DWORD PolyFlags=0, FColor Color=FColor(255,255,255,255) )=0;
+#if U2_RETAIL
 	virtual void		DrawTile( FImage* Image, const FRectangle &Loc, FLOAT Z=0, DWORD PolyFlags=0, FColor Color=FColor(255,255,255,255) )=0;
 	virtual INT			DrawString( const TCHAR* Text, FLOAT DrawX, FLOAT DrawY, class UFont* Font, FLOAT Z=0, DWORD PolyFlags=0, FColor Color=FColor(255,255,255,255), UBOOL bClip=false, UBOOL bHandleApersand=true )=0;
+#else
+	// bNoClip draws the whole tile past the clip rectangle; bColorCodes applies the text's "^#" color codes.
+	virtual void		DrawTile( FImage* Image, const FRectangle &Loc, FLOAT Z=0, DWORD PolyFlags=0, FColor Color=FColor(255,255,255,255), UBOOL bNoClip=false )=0;
+	virtual INT			DrawString( const TCHAR* Text, FLOAT DrawX, FLOAT DrawY, class UFont* Font, FLOAT Z=0, DWORD PolyFlags=0, FColor Color=FColor(255,255,255,255), UBOOL bColorCodes=true )=0;
+#endif
 	virtual void		PushClip( const FRectangle &R )=0;
 	virtual void		PopClip()=0;
 	virtual void		PushScale( const FDimension &Scale )=0;

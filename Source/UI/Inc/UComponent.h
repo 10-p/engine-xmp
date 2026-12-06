@@ -85,6 +85,7 @@ INT GetAccessorIndex( DWORD Type )
 		Accessor->OnEvent(&P); \
 	SIMPLE_ACCESSOR_END
 
+#if U2_RETAIL
 #define IMPLEMENT_ACCESSOR_BEGIN(name,type) \
 	SIMPLE_ACCESSOR_BEGIN(name) \
 		struct FuncParms { type ReturnValue; } Parms; \
@@ -118,6 +119,33 @@ INT GetAccessorIndex( DWORD Type )
 		/* restore flag */ \
 		AccessFlags |= ACCESSOR_##name; \
 	SIMPLE_ACCESSOR_END
+#else
+// The value the accessor gives is set with all of the component's accessors off (no recursion through any).
+#define IMPLEMENT_ACCESSOR_BEGIN(name,type) \
+	SIMPLE_ACCESSOR_BEGIN(name) \
+		type Result; \
+		Accessor->OnEvent(&Result); \
+		DWORD OldAccessFlags = AccessFlags; \
+		AccessFlags = 0;
+
+#define IMPLEMENT_ACCESSOR_BEGIN_ENABLED(name,type) \
+	SIMPLE_ACCESSOR_BEGIN_ENABLED(name) \
+		type Result; \
+		Accessor->OnEvent(&Result); \
+		DWORD OldAccessFlags = AccessFlags; \
+		AccessFlags = 0;
+
+#define IMPLEMENT_ACCESSOR_BEGINX(name,type,init) \
+	SIMPLE_ACCESSOR_BEGIN(name) \
+		type Result = init; \
+		Accessor->OnEvent(&Result); \
+		DWORD OldAccessFlags = AccessFlags; \
+		AccessFlags = 0;
+
+#define IMPLEMENT_ACCESSOR_END(name) \
+		AccessFlags = OldAccessFlags; \
+	SIMPLE_ACCESSOR_END
+#endif
 
 #define IMPLEMENT_ACCESSOR(name,type) \
 	IMPLEMENT_ACCESSOR_BEGIN(name,type) \
@@ -129,6 +157,7 @@ INT GetAccessorIndex( DWORD Type )
 		Set##name(Result); \
 	IMPLEMENT_ACCESSOR_END(name)
 
+#if U2_RETAIL
 #define IMPLEMENT_ACCESSOR_C(name,type,other) \
 	IMPLEMENT_ACCESSOR_BEGIN(name,type) \
 		DWORD OldAccessFlags = AccessFlags; \
@@ -144,6 +173,14 @@ INT GetAccessorIndex( DWORD Type )
 		Set##name(Result); \
 		AccessFlags = OldAccessFlags; \
 	IMPLEMENT_ACCESSOR_END(name)
+#else
+// (All of the accessors are off while the value is set, so the other parts' are too.)
+#define IMPLEMENT_ACCESSOR_C(name,type,other) \
+	IMPLEMENT_ACCESSOR(name,type)
+
+#define IMPLEMENT_ACCESSOR_C3(name,type,other1,other2) \
+	IMPLEMENT_ACCESSOR(name,type)
+#endif
 
 
 ////////////////////
@@ -163,6 +200,7 @@ enum LockMasks
 	LOCK_AlphaPct	=BIT(5),
 	LOCK_Alignment	=BIT(6),
 	LOCK_SendEvent	=BIT(7),
+#if U2_RETAIL
 	//not implemented yet.
 	LOCK_X			=BIT(8),
 	LOCK_Y			=BIT(9),
@@ -175,6 +213,22 @@ enum LockMasks
 	LOCK_AlignmentY	=BIT(16),
 	//selector
 	LOCK_Borders	=BIT(17),
+#else
+	LOCK_Enabled	=BIT(8),
+	LOCK_Visibility	=BIT(9),
+	//not implemented yet.
+	LOCK_X			=BIT(10),
+	LOCK_Y			=BIT(11),
+	LOCK_Width		=BIT(12),
+	LOCK_Height		=BIT(13),
+	LOCK_R			=BIT(14),
+	LOCK_G			=BIT(15),
+	LOCK_B			=BIT(16),
+	LOCK_AlignmentX	=BIT(17),
+	LOCK_AlignmentY	=BIT(18),
+	//selector
+	LOCK_Borders	=BIT(19),
+#endif
 };
 
 void Lock(DWORD Func){ LockFlags |= Func; }
@@ -248,6 +302,9 @@ void	SendEvent( uiEvent Event );									// Sends the given Event to all listeni
 public:
 
 UContainer*			GetParent(uiClass* Type=NULL);
+#if !U2_RETAIL
+UContainer*			GetParentNamed(uiName N);
+#endif
 UComponent*			GetRoot();
 UConsole*			GetConsole();
 UUIConsole*			GetUIConsole();
@@ -500,6 +557,9 @@ void SetMouseExitEvent		( UMouseCursor* M, ActionEvent* Event );
 void SetMousePressEvent		( UMouseCursor* M, ActionEvent* Event );
 void SetMouseReleaseEvent	( UMouseCursor* M, ActionEvent* Event );
 void SetMouseClickEvent		( UMouseCursor* M, ActionEvent* Event );
+#if !U2_RETAIL
+void SetMouseDblClickEvent	( UMouseCursor* M, ActionEvent* Event );
+#endif
 
 // MouseClick helper event callbacks.
 void UI_CALLBACK MouseClick_Enter  (void*){ bMouseClick_Over=true; }
@@ -512,6 +572,7 @@ void UI_CALLBACK MouseClick_Press  (void* P)
 //?		((MouseNotifyParms*)P)->bHandled=true;
 	}
 }
+#if U2_RETAIL
 void UI_CALLBACK MouseClick_Release(void* P)
 {
 	if( bMouseClick_Over && bMouseClick_PressedWhileOver )
@@ -521,5 +582,18 @@ void UI_CALLBACK MouseClick_Release(void* P)
 	}
 	bMouseClick_PressedWhileOver=false;
 }
+#else
+// (CE UI.dll 0x10005731)
+void UI_CALLBACK MouseClick_Release(void* P)
+{
+	if( bMouseClick_Over && bMouseClick_PressedWhileOver )
+	{
+		((MouseNotifyParms*)P)->Component=this;
+		SIMPLE_ACCESSORX(MouseClick,P)
+//?		((MouseNotifyParms*)P)->bHandled=true;
+	}
+	bMouseClick_PressedWhileOver=false;
+}
+#endif
 
 

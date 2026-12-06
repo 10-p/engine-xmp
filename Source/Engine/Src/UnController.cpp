@@ -2477,6 +2477,17 @@ void APlayerController::execGetDefaultURL( FFrame& Stack, RESULT_DECL )
 	*(FString*)Result = FString( URL.GetOption(*(Option + FString(TEXT("="))), TEXT("")) );
 	unguard;
 }
+#if !U2_RETAIL
+
+// (CE Engine.dll 0x104bf2f0) The default URL protocol ("unreal").
+void APlayerController::execGetURLProtocol( FFrame& Stack, RESULT_DECL )
+{
+	guard(APlayerController::execGetURLProtocol);
+	P_FINISH;
+	*(FString*)Result = FURL::DefaultProtocol;
+	unguard;
+}
+#endif
 
 void APlayerController::execGetEntryLevel( FFrame& Stack, RESULT_DECL )
 {

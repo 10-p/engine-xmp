@@ -795,6 +795,7 @@ void VARARGS UCanvas::WrappedPrintf( UFont* Font, FLOAT ScaleX, FLOAT ScaleY, UB
 	unguard;
 }
 
+// (CE Engine.dll 0x103fa530) Colour codes take no room.
 void StaticClippedStrLen( UFont* Font, FLOAT ScaleX, FLOAT ScaleY, FLOAT SpaceX, INT& XL, INT& YL, const TCHAR* Text )
 #endif
 	{
@@ -810,12 +811,21 @@ void StaticClippedStrLen( UFont* Font, FLOAT ScaleX, FLOAT ScaleY, FLOAT SpaceX,
 #if !U2_RETAIL
 	for( INT i=0; Text[i]; i++)
 	{
+		// A colour code: "^#" and the colour's character.
+		if( Text[i]=='^' && Text[i+1]=='#' )
+		{
+			i += 2;
+			if( !Text[i] )
+				return;
+			continue;
+		}
+
     	INT W, H;
 
 		GetCharSize( Font, Text[i], W, H );
 
 		if( Text[i + 1] )
-	        W = (INT)((FLOAT)(W + SpaceX + Font->Kerning) * ScaleX);
+	        W = (INT)((FLOAT)(Font->Kerning + W + SpaceX) * ScaleX);
 		else
 			W = (INT)((FLOAT)(W) * ScaleX);
 

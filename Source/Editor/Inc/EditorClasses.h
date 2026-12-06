@@ -20,12 +20,15 @@ AUTOGENERATE_NAME(Build)
 AUTOGENERATE_NAME(CreateMaterial)
 
 #ifndef NAMES_ONLY
+#ifndef RETAIL_LAYOUT
+#define RETAIL_LAYOUT(x) static_assert( x, "the retail layout: " #x )
+#endif
 
 
 class EDITOR_API UAnimNotifyProps : public UObject
 {
 public:
-    class UAnimNotify* Notify GCC_PACK(4);
+    class UAnimNotify* Notify;
     DECLARE_CLASS(UAnimNotifyProps,UObject,0,Editor)
     NO_DEFAULT_CONSTRUCTOR(UAnimNotifyProps)
 };
@@ -43,7 +46,7 @@ struct UMaterialFactory_eventCreateMaterial_Parms
 class EDITOR_API UMaterialFactory : public UObject
 {
 public:
-    FStringNoInit Description GCC_PACK(4);
+    FStringNoInit Description;
     DECLARE_FUNCTION(execConsoleCommand);
     class UMaterial* eventCreateMaterial(class UObject* InOuter, const FString& InPackage, const FString& InGroup, const FString& InName)
     {
@@ -68,7 +71,7 @@ struct UBrushBuilder_eventBuild_Parms
 class EDITOR_API UBrushBuilder : public UObject
 {
 public:
-    FStringNoInit BitmapFilename GCC_PACK(4);
+    FStringNoInit BitmapFilename;
     FStringNoInit ToolTip;
     TArrayNoInit<FVector> Vertices;
     TArrayNoInit<FBuilderPoly> Polys;
@@ -170,6 +173,9 @@ DECLARE_NATIVE_TYPE(Editor,UBrushBuilder);
 	UTextBufferExporterTXT::StaticClass(); \
 	UStripSourceCommandlet::StaticClass(); \
 	UPkgCommandlet::StaticClass(); \
+	UChecksumPackageCommandlet::StaticClass(); \
+	UUpdateUModCommandlet::StaticClass(); \
+	UMasterCommandlet::StaticClass(); \
 	UMapConvertCommandlet::StaticClass(); \
 	UMakeCommandlet::StaticClass(); \
 	URearrangeIntCommandlet::StaticClass(); \

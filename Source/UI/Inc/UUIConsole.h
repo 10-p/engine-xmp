@@ -58,6 +58,12 @@ void RemoveActionTickListener( ActionEvent* Listener );
 void RegisterRenderListener( UObject* TargetObj, FString TargetStr );
 void UnRegisterRenderListener( UObject* TargetObj, FString TargetStr );
 void AddWatch( FName ObjName, FName VarName, INT ArrayIndex=0 );
+#if !U2_RETAIL
+void ThrowKeyEvent( EInputKey Key, EInputAction Action, FLOAT Delta );
+void ThrowKeyType( EInputKey Key );
+void TopPriority( UComponent* C );
+UComponent* AddFlashbang( INT Width, INT Height, FString Image, FString ParentName );
+#endif
 
 
 APlayerController*	GetPlayerOwner()	{ return Viewport->Actor; }

@@ -5,8 +5,8 @@
 #   mkrun-xmp.sh <name> native [<build dir>] [--link]
 #   mkrun-xmp.sh <name> msvcabi|prebuilt
 #   mkrun-xmp.sh <name> swap <Dll>...
-# The game folder is $U2_XMP_GAME, by default the XMP source drop's own game (<work>/source-drops/U2XMP_all/depot,
-# build 3239); the Community Edition (build 7710) is <work>/xmp_community_edition_2_0_rc2/extracted/Game.
+# The game folder is $U2_XMP_GAME, by default the Community Edition's (build 7710, the one XMP's code follows:
+# <work>/xmp_community_edition_2_0_rc2/extracted/Game); the source drop's own game is build 3239.
 # native:   u2xmp-bin, ucc-bin and libopenal.so.1 of a native build (default <repo>/build-native), copied (--link
 #           links them); U2XMP.ini names the SDL2 client and the OpenGL renderer, with the renderer's options as the
 #           shipped ini sets D3DDrv's (the driver's own defaults are antialiasing, 16x anisotropy and cubic lightmap
@@ -24,7 +24,7 @@ set -eu
 name=$1; kind=$2; shift 2
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 work=$(cd "$repo/.." && pwd)
-game=$(cd "${U2_XMP_GAME:-$work/source-drops/U2XMP_all/depot}" && pwd)
+game=$(cd "${U2_XMP_GAME:-$work/xmp_community_edition_2_0_rc2/extracted/Game}" && pwd)
 tree=$work/run/$name
 # The stock-layout build the msvcabi and swap trees take their binaries from.
 abi=${U2_XMP_BUILD:-$repo/build-msvcabi}
@@ -104,7 +104,13 @@ INI
     # `ucc-bin make` reads <tree>/<Package>/Classes.
     for p in Core Engine Fire Editor UI ParticleSystems UnrealEd IpDrv UWeb Legend U2 Vehicles Weapons Deployables Pawns; do
       ln -sfn "$repo/Source/$p" "$tree/$p"
-    done ;;
+    done
+    # The engine reads the packages' checksums (Packages.md5) at start. A game folder without them (the Community
+    # Edition's installer writes them at install) gets them from the tree's ucc-bin, over the tree's packages.
+    if [ ! -e "$game/System/Packages.md5" ] && [ -x ./ucc-bin ]; then
+      rm -f Packages.md5
+      ./ucc-bin mastermd5 -c '*.u' >/dev/null || { echo "ucc-bin mastermd5 failed" >&2; exit 2; }
+    fi ;;
   prebuilt) ;;
   msvcabi)
     # Every program and DLL from the stock-layout build; from the game only the libraries that have no source

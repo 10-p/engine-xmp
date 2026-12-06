@@ -82,6 +82,10 @@ ULevel* UNetPendingLevel::NotifyGetLevel()
 	return NULL;
 	unguard;
 }
+#if !U2_RETAIL
+// (CE Engine.dll 0x10551cf0) The console hears why a connection failed; the challenge is answered with AUTH (the CD
+// key hash, and the stats login when the server keeps stats).
+#endif
 void UNetPendingLevel::NotifyReceivedText( UNetConnection* Connection, const TCHAR* Text )
 {
 	guard(UNetPendingLevel::NotifyReceivedText);
@@ -104,12 +108,22 @@ void UNetPendingLevel::NotifyReceivedText( UNetConnection* Connection, const TCH
 		{
 			// Downgrade message.
 			Engine->SetProgress( LocalizeError(TEXT("ConnectionFailed"),TEXT("Engine")), LocalizeError(TEXT("ServerOutdated"),TEXT("Engine")), 6.f );
+#if !U2_RETAIL
+			FString URLString( *URL.String() );
+			CastChecked<UConsole>(Engine->Client->Viewports(0)->Console)->eventConnectFailure( FString(Text), URLString );
+#endif
 		}
 	}
 	else if( ParseCommand(&Text,TEXT("FAILURE")) )
 	{
 		// Report problem to user.
+#if U2_RETAIL
 		Engine->SetProgress( TEXT("Rejected By Server"), Text, 10.f );
+#else
+		Engine->SetProgress( LocalizeError(TEXT("ConnectionFailed"),TEXT("Engine")), Text, 10.f );
+		FString URLString( *URL.String() );
+		CastChecked<UConsole>(Engine->Client->Viewports(0)->Console)->eventConnectFailure( FString(Text), URLString );
+#endif
 	}
 	else if( ParseCommand(&Text,TEXT("FAILCODE")) )
 	{
@@ -123,6 +137,10 @@ void UNetPendingLevel::NotifyReceivedText( UNetConnection* Connection, const TCH
 			for( INT i=NewURL.Op.Num()-1; i>=0; i-- )
 				if( NewURL.Op(i).Left(9).Caps() ==TEXT("PASSWORD=") )
 					NewURL.Op.Remove( i );
+#if !U2_RETAIL
+			FString URLString( *NewURL.String() );
+			CastChecked<UConsole>(Engine->Client->Viewports(0)->Console)->eventConnectFailure( FString(Text), URLString );
+#endif
 		}
 	}
 	else if( ParseCommand( &Text, TEXT("USES") ) )
@@ -183,6 +201,13 @@ void UNetPendingLevel::NotifyReceivedText( UNetConnection* Connection, const TCH
 		Parse( Text, TEXT("STATS="), RemoteStats );
 		Parse( Text, TEXT("SEC="),Sec);
 		CastChecked<UGameEngine>( Engine )->bCheatProtection = UBOOL(Sec);
+
+		// Authenticate: the CD key's hash, and the stats login (its password encrypted with the CD key's hash).
+		APlayerController* PC = Engine->Client->Viewports(0)->Actor;
+		if( RemoteStats==1 && PC->StatsUsername.Len()>0 && PC->StatsPassword.Len()>0 )
+			NetDriver->ServerConnection->Logf( TEXT("AUTH HASH=%s USERNAME=%s PASSWORD=%s"), *GetCDKeyHash(), *PC->StatsUsername, *EncryptWithCDKeyHash(*PC->StatsPassword,TEXT("STATS")) );
+		else
+			NetDriver->ServerConnection->Logf( TEXT("AUTH HASH=%s USERNAME= PASSWORD="), *GetCDKeyHash() );
 #endif
 
 		FURL PartialURL(URL);

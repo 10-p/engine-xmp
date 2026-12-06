@@ -1007,6 +1007,7 @@ void FStats::RenderFrameRate( class UViewport* Viewport, class UEngine* Engine )
 //---------------------------------------------------------------------------
 
 //NOTE (mdf): called once per frame from FPlayerSceneNode::Render
+// (CE Engine.dll 0x1050ba60) The render statistics have a UI section, the memory statistics the small object allocator's.
 void FStats::Render(class UViewport* Viewport, class UEngine* Engine)
 {
 	guard(FStats::Render);
@@ -1159,12 +1160,78 @@ void FStats::Render(class UViewport* Viewport, class UEngine* Engine)
 		DRAW_HEADLINE( TEXT("- Particle -----") );
 		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_Particle_DrawCycles			) ));
 		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_Particle_TickCycles			) ));
-		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_Particle_RadiatorTick		) ));
+		if( GEngineStats.STATS_Particle_RadiatorTick != INDEX_NONE )	// (never registered, CE's neither)
+		{
+			DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_Particle_RadiatorTick		) ));
+		}
 		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_Particle_ForceCycles			) ));
 		DRAW_STRING( (DWORD_PRINTF, DWORD_ARGUMENTS( STATS_Particle_NumForces			) ));
 		DRAW_STRING( (DWORD_PRINTF, DWORD_ARGUMENTS( STATS_Particle_NumParticles		) ));
 		DRAW_STRING( (DWORD_PRINTF, DWORD_ARGUMENTS( STATS_Particle_Flushes				) ));
 		DRAW_STRING( (DWORD_PRINTF, DWORD_ARGUMENTS( STATS_Particle_Projectors			) ));
+
+		DRAW_HEADLINE( TEXT("- UI -----------") );
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_GameCycles				) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_RenderCycles				) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_DrawQuadCycles			) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_DrawTileCycles			) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_DrawStringCycles			) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_InRenderCycles			) ));
+		DRAW_STRING( (DWORD_PRINTF, DWORD_ARGUMENTS( STATS_UI_Triangles					) ));
+		DRAW_STRING( (DWORD_PRINTF, DWORD_ARGUMENTS( STATS_UI_NumFlushes				) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_GetScreenCoordsCycles		) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_FindNameCycles			) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_CreateNameCycles			) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_CreateTransientNameCycles	) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_TermWidthCycles			) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_TermHeightCycles			) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_TermXCycles				) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_TermYCycles				) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_TermScreenXCycles			) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_TermScreenYCycles			) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_TermAlphaCycles			) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_TermRCycles				) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_TermGCycles				) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_TermBCycles				) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_TermACycles				) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_TermSliderValueCycles		) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_TermSliderNormValueCycles	) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_TermSliderIntValueCycles	) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_TermSliderStringValueCycles	) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_TermParentCycles			) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_TermRootCycles			) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_TermStateCycles			) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_ExprWidthCycles			) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_ExprHeightCycles			) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_ExprXCycles				) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_ExprYCycles				) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_ExprScreenXCycles			) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_ExprScreenYCycles			) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_ExprAlphaCycles			) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_ExprRCycles				) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_ExprGCycles				) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_ExprBCycles				) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_ExprACycles				) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_ExprSliderValueCycles		) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_ExprSliderNormValueCycles	) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_ExprSliderIntValueCycles	) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_ExprSliderStringValueCycles	) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_ExprParentCycles			) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_ExprRootCycles			) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_ExprStateCycles			) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_ExprFieldCycles			) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_ExprParentNamedCycles		) ));
+		DRAW_STRING( (TIME_PRINTF , TIME_ARGUMENTS ( STATS_UI_ExpressionEventCycles		) ));
+		DRAW_STRING( (DWORD_PRINTF, DWORD_ARGUMENTS( STATS_UI_NumExpressions			) ));
+		DRAW_STRING( (DWORD_PRINTF, DWORD_ARGUMENTS( STATS_UI_FindLooseComponents		) ));
+		DRAW_STRING( (DWORD_PRINTF, DWORD_ARGUMENTS( STATS_UI_Unused0					) ));
+		DRAW_STRING( (DWORD_PRINTF, DWORD_ARGUMENTS( STATS_UI_Unused1					) ));
+		DRAW_STRING( (DWORD_PRINTF, DWORD_ARGUMENTS( STATS_UI_Unused2					) ));
+		DRAW_STRING( (DWORD_PRINTF, DWORD_ARGUMENTS( STATS_UI_Unused3					) ));
+		DRAW_STRING( (DWORD_PRINTF, DWORD_ARGUMENTS( STATS_UI_Unused4					) ));
+		DRAW_STRING( (DWORD_PRINTF, DWORD_ARGUMENTS( STATS_UI_Unused5					) ));
+		DRAW_STRING( (DWORD_PRINTF, DWORD_ARGUMENTS( STATS_UI_Unused6					) ));
+		DRAW_STRING( (DWORD_PRINTF, DWORD_ARGUMENTS( STATS_UI_Unused7					) ));
 
 		DRAW_HEADLINE( TEXT("- Mesh ---------") );
 		CalcMovingAverage( GEngineStats.STATS_Mesh_SkinCycles	,40);
@@ -1901,6 +1968,9 @@ void FStats::Render(class UViewport* Viewport, class UEngine* Engine)
 
 		ParseToken(Str, tmp, 20, 0);
 		DRAW_STRING( FString::Printf(TEXT("0.%s  Memory Load"), tmp));
+
+		DRAW_HEADLINE( TEXT("- Loki ---------") );
+		DRAW_STRING( Loki::SmallObject::GetStats() );
 #endif
 		}
 #if U2_RETAIL
@@ -1981,6 +2051,7 @@ FEngineStats::FEngineStats()
 	unguard;
 }
 
+// (CE Engine.dll 0x10502f00) The UI section has its drawing and expression-term timings.
 void FEngineStats::Init()
 {
 	guard(FEngineStats::Init);
@@ -2119,8 +2190,67 @@ void FEngineStats::Init()
 	STATS_Particle_Flushes						= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("Flushes"			), TEXT("Particle"	), STATSUNIT_Default						);
 	STATS_Particle_Projectors					= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("Projectors"		), TEXT("Particle"	), STATSUNIT_Default						);
 
-	STATS_UI_GameCycles							= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("UIGame"			), TEXT("Game"	), STATSUNIT_Default					);
-	STATS_UI_RenderCycles						= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("UIRender"			), TEXT("Game"	), STATSUNIT_Default					);
+	STATS_UI_GameCycles							= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("UIGame"			), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_RenderCycles						= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("UIRender"			), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_DrawQuadCycles						= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("DrawQuad"			), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_DrawTileCycles						= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("DrawTile"			), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_DrawStringCycles					= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("DrawString"		), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_InRenderCycles						= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("InRender"			), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_Triangles							= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("Triangles"			), TEXT("UI"		), STATSUNIT_Default					);
+	STATS_UI_NumFlushes							= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("NumFlushes"		), TEXT("UI"		), STATSUNIT_Default					);
+	STATS_UI_GetScreenCoordsCycles				= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("GetScreenCoords"	), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_FindNameCycles						= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("FindName"			), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_CreateNameCycles					= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("CreateName"		), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_CreateTransientNameCycles			= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("CreateTransientName"	), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_TermWidthCycles					= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("TermWidth"			), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_TermHeightCycles					= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("TermHeight"		), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_TermXCycles						= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("TermX"				), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_TermYCycles						= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("TermY"				), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_TermScreenXCycles					= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("TermScreenX"		), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_TermScreenYCycles					= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("TermScreenY"		), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_TermAlphaCycles					= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("TermAlpha"			), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_TermRCycles						= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("TermR"				), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_TermGCycles						= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("TermG"				), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_TermBCycles						= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("TermB"				), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_TermACycles						= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("TermA"				), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_TermSliderValueCycles				= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("TermSliderValue"	), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_TermSliderNormValueCycles			= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("TermSliderNormValue"	), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_TermSliderIntValueCycles			= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("TermSliderIntValue"	), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_TermSliderStringValueCycles		= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("TermSliderStringValue"	), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_TermParentCycles					= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("TermParent"		), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_TermRootCycles						= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("TermRoot"			), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_TermStateCycles					= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("TermState"			), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_ExprWidthCycles					= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("ExprWidth"			), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_ExprHeightCycles					= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("ExprHeight"		), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_ExprXCycles						= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("ExprX"				), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_ExprYCycles						= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("ExprY"				), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_ExprScreenXCycles					= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("ExprScreenX"		), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_ExprScreenYCycles					= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("ExprScreenY"		), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_ExprAlphaCycles					= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("ExprAlpha"			), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_ExprRCycles						= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("ExprR"				), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_ExprGCycles						= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("ExprG"				), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_ExprBCycles						= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("ExprB"				), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_ExprACycles						= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("ExprA"				), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_ExprSliderValueCycles				= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("ExprSliderValue"	), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_ExprSliderNormValueCycles			= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("ExprSliderNormValue"	), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_ExprSliderIntValueCycles			= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("ExprSliderIntValue"	), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_ExprSliderStringValueCycles		= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("ExprSliderStringValue"	), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_ExprParentCycles					= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("ExprParent"		), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_ExprRootCycles						= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("ExprRoot"			), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_ExprStateCycles					= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("ExprState"			), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_ExprFieldCycles					= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("ExprField"			), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_ExprParentNamedCycles				= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("ExprParentNamed"	), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_ExpressionEventCycles				= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("ExpressionEvent"	), TEXT("UI"		), STATSUNIT_MSec						);
+	STATS_UI_NumExpressions						= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("NumExpressions"	), TEXT("UI"		), STATSUNIT_Default					);
+	STATS_UI_FindLooseComponents				= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("FindLooseComponents"	), TEXT("UI"		), STATSUNIT_Default					);
+	STATS_UI_Unused0							= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("Unused"			), TEXT("UI"		), STATSUNIT_Default					);
+	STATS_UI_Unused1							= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("Unused"			), TEXT("UI"		), STATSUNIT_Default					);
+	STATS_UI_Unused2							= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("Unused"			), TEXT("UI"		), STATSUNIT_Default					);
+	STATS_UI_Unused3							= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("Unused"			), TEXT("UI"		), STATSUNIT_Default					);
+	STATS_UI_Unused4							= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("Unused"			), TEXT("UI"		), STATSUNIT_Default					);
+	STATS_UI_Unused5							= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("Unused"			), TEXT("UI"		), STATSUNIT_Default					);
+	STATS_UI_Unused6							= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("Unused"			), TEXT("UI"		), STATSUNIT_Default					);
+	STATS_UI_Unused7							= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("Unused"			), TEXT("UI"		), STATSUNIT_Default					);
 	
 	STATS_StaticMesh_BatchedRenderCycles		= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("BatchedRender"				), TEXT("StaticMesh"), STATSUNIT_MSec				);
 	STATS_StaticMesh_BatchedSortCycles			= GStats.RegisterStats( STATSTYPE_Render, STATSDATATYPE_DWORD, TEXT("BatchedSort"				), TEXT("StaticMesh"), STATSUNIT_MSec				);

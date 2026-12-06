@@ -280,6 +280,9 @@
 	virtual McdModelID getKModel() const;
 
 	void KWake();
+#if !U2_RETAIL
+	void KSleep();
+#endif
 	void KGetRigidBodyState(FKRigidBodyState* state);
 	UBOOL KIsAwake();
 	void KDrawRigidBodyState(FKRigidBodyState* state, UBOOL AltColour);
@@ -315,6 +318,10 @@
 	FVector SuggestFallVelocity(FVector Dest, FVector Start, FLOAT XYSpeed, FLOAT BaseZ, FLOAT JumpZ, FLOAT MaxXYSpeed);
 
 	// Animation functions
+#if !U2_RETAIL
+	virtual void GetAnimParams( INT Channel, FName* OutSeqName, FLOAT* OutAnimFrame, FLOAT* OutAnimRate );
+	virtual FName GetAnimSequence( INT Channel );
+#endif
 #if 1 //NEW (mdf)
 	virtual UBOOL PlayAnim(INT Channel,FName SequenceName, FLOAT PlayAnimRate, FLOAT TweenTime, INT Loop);
 #else

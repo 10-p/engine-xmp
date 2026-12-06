@@ -1219,6 +1219,9 @@ public:
 	DECLARE_FUNCTION(execCaps)
 	DECLARE_FUNCTION(execChr)
 	DECLARE_FUNCTION(execAsc)
+#if !U2_RETAIL
+	DECLARE_FUNCTION(execColorCode)
+#endif
 	DECLARE_FUNCTION(execSplit)
 	DECLARE_FUNCTION(execStrArray)
 	DECLARE_FUNCTION(execInterpCurveEval)
@@ -1263,6 +1266,9 @@ public:
 	DECLARE_FUNCTION(execGetEnum)
 	DECLARE_FUNCTION(execDynamicLoadObject)
 	DECLARE_FUNCTION(execFindObject)
+#if !U2_RETAIL
+	DECLARE_FUNCTION(execGetPackageContents)
+#endif
 	DECLARE_FUNCTION(execIsInState)
 	DECLARE_FUNCTION(execGetStateName)
 	DECLARE_FUNCTION(execLineNumber)

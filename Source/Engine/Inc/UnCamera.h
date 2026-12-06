@@ -501,6 +501,7 @@ class ENGINE_API UClient : public UObject
 	BITFIELD	DecoLayers:1;
 	BITFIELD	Projectors:1;
 	BITFIELD	PlayerShadows:1;
+	BITFIELD	VehicleShadows:1;
 	BITFIELD	ReportDynamicUploads:1;
 #endif
 	INT			WindowedViewportX GCC_PACK(4);
@@ -585,6 +586,12 @@ class ENGINE_API UClient : public UObject
 		return DefaultClient;
 	}
 };
+#if _MSC_VER && !U2_RETAIL
+
+// clang numbers the block of GetDefaultSettings' static one higher than Visual C++ 7 did: a DLL that inlines it
+// imports the static by Visual C++ 7's name, the one CE's Engine.dll (and ours, build.py) exports.
+#pragma comment(linker, "/alternatename:__imp_?DefaultClient@?2??GetDefaultSettings@UClient@@SAPAV2@XZ@4PAV2@A=__imp_?DefaultClient@?1??GetDefaultSettings@UClient@@SAPAV2@XZ@4PAV2@A")
+#endif
 
 /*-----------------------------------------------------------------------------
 	The End.

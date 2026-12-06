@@ -949,6 +949,7 @@ void FOctreeNode::ActorZeroExtentLineCheck(FCollisionOctree* o,
 	Recursive NON-ZERO EXTENT line checker
 -----------------------------------------------------------------------------*/
 // This assumes that the ray check overlaps this node.
+// (CE Engine.dll 0x1045d2e0) Only actors whose box, grown by the extent, reaches the start of the line are checked.
 void FOctreeNode::ActorNonZeroExtentLineCheck(FCollisionOctree* o, const FPlane* nodeBox)
 {
 	guard(FOctreeNode::ActorNonZeroExtentLineCheck);
@@ -967,6 +968,9 @@ void FOctreeNode::ActorNonZeroExtentLineCheck(FCollisionOctree* o, const FPlane*
 				!o->ChkActor->IsOwnedBy(testActor) &&
 				testActor->ShouldTrace(o->ChkActor, o->ChkTraceFlags) )
 			{
+				FLOAT RadiiSq = (testActor->OctreeBoxRadii + o->ChkExtent).SizeSquared();
+				if( (testActor->OctreeBoxCenter - o->ChkStart).SizeSquared() > RadiiSq )
+					continue;
 			
 #if TIME_OCTREE				
 				DWORD Time = 0;			
@@ -1085,6 +1089,7 @@ void FOctreeNode::ActorNonZeroExtentLineCheck(FCollisionOctree* o, const FPlane*
 /*-----------------------------------------------------------------------------
 	Recursive encroachment check
 -----------------------------------------------------------------------------*/
+// (CE Engine.dll 0x1045d6f0) Dynamic world geometry is always checked, also against encroachers.
 void FOctreeNode::ActorEncroachmentCheck(FCollisionOctree* o, const FPlane* nodeBox)
 {
 	guard(FOctreeNode::ActorEncroachmentCheck);
@@ -1099,8 +1104,8 @@ void FOctreeNode::ActorEncroachmentCheck(FCollisionOctree* o, const FPlane* node
 		// or this is an encroacher and the other thing is the world (static mesh, terrain etc.)
 		if(	testActor->CollisionTag != o->CollisionTag && 
 			!testActor->IsJoinedTo(o->ChkActor) &&
-			testActor->ShouldTrace(o->ChkActor,o->ChkTraceFlags) &&
-			!(o->ChkActor->IsEncroacher() && testActor->bWorldGeometry) )
+			(testActor->bDynamicWorldGeometry || testActor->ShouldTrace(o->ChkActor,o->ChkTraceFlags)) &&
+			(testActor->bDynamicWorldGeometry || !(o->ChkActor->IsEncroacher() && testActor->bWorldGeometry)) )
 		{
 			testActor->CollisionTag = o->CollisionTag;
 

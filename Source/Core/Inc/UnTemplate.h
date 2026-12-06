@@ -317,6 +317,13 @@ public:
 		unguardSlow;
 	}
 	void Remove( INT Index, INT Count, INT ElementSize );
+#if !U2_RETAIL
+	// (CE Core.dll 0x10109c20) Moves Count elements from SrcIndex to DestIndex, ranges that may overlap.
+	void Move( INT DestIndex, INT SrcIndex, INT Count, INT ElementSize )
+	{
+		appMemmove( (BYTE*)Data+DestIndex*ElementSize, (BYTE*)Data+SrcIndex*ElementSize, Count*ElementSize );
+	}
+#endif
 protected:
 	void Realloc( INT ElementSize );
 	FArray( INT InNum, INT ElementSize )
@@ -418,6 +425,13 @@ public:
 		return ((T*)Data)[ArrayNum-c-1];
 		unguardSlow;
 	}
+#if !U2_RETAIL
+	// (CE Core.dll 0x101169b0, TArray<WORD>) The first element.
+	T* Start() const
+	{
+		return (T*)Data;
+	}
+#endif
 	void Shrink()
 	{
 		guardSlow(TArray::Shrink);
@@ -500,6 +514,7 @@ public:
 		return FArray::Add( n, sizeof(T) );
 		unguardSlow;
 	}
+#if U2_RETAIL
 	void Reserve( INT Count )
 	{
 		guardSlow(TArray::Reserve);
@@ -507,6 +522,30 @@ public:
 			FArray::Add( (Count - ArrayNum), sizeof(T) );
 		unguardSlow;
 	}
+#else
+	// (CE Core.dll 0x10116be0, TArray<WORD>) Grows the array to Count elements; whether it grew.
+	INT Reserve( INT Count )
+	{
+		guardSlow(TArray::Reserve);
+		if( Count > ArrayNum )
+		{
+			FArray::Add( (Count - ArrayNum), sizeof(T) );
+			return 1;
+		}
+		return 0;
+		unguardSlow;
+	}
+	// (CE Core.dll 0x10116b90, TArray<WORD>) Sets the number of elements to Count, growing the memory if needed.
+	void Resize( INT Count )
+	{
+		ArrayNum = Count;
+		if( ArrayNum>ArrayMax )
+		{
+			ArrayMax = ArrayNum + 3*ArrayNum/8 + 32;
+			Realloc( sizeof(T) );
+		}
+	}
+#endif
 	void Insert( INT Index, INT Count=1 )
 	{
 		guardSlow(TArray::Insert);
@@ -533,6 +572,18 @@ public:
 		FArray::Remove( Index, Count, sizeof(T) );
 		unguardSlow;
 	}
+#if !U2_RETAIL
+	// (CE Core.dll 0x10116ea0, TArray<WORD>) Moves the element at OldIndex to NewIndex, shifting the ones between.
+	void MoveItem( INT NewIndex, INT OldIndex )
+	{
+		T Item = (*this)(OldIndex);
+		if( NewIndex < OldIndex )
+			FArray::Move( NewIndex+1, NewIndex, OldIndex-NewIndex, sizeof(T) );
+		else
+			FArray::Move( OldIndex, OldIndex+1, NewIndex-OldIndex, sizeof(T) );
+		(*this)(NewIndex) = Item;
+	}
+#endif
 	void Empty( INT Slack=0 )
 	{
 		guardSlow(TArray::Empty);

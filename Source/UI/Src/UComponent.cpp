@@ -217,6 +217,7 @@ void			UComponent::SetParent			( class UContainer* P	)
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
 //------------------------------------------------------------------------------
+#if U2_RETAIL
 void			UComponent::SetVisibility		( UBOOL bVisible		)
 {
 	guard(UComponent::SetVisibility);
@@ -224,6 +225,17 @@ void			UComponent::SetVisibility		( UBOOL bVisible		)
 	SetVisibilityI(bVisible);
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
+#else
+// (CE UI.dll 0x10002c57)
+void			UComponent::SetVisibility		( UBOOL bVisible		)
+{
+	guard(UComponent::SetVisibility);
+	NOTE(debugf(TEXT("(%s)UComponent::SetVisibility( %s )"), *GetFullName(), bVisible ? TEXT("True") : TEXT("False") ));
+	if(!Locked(LOCK_Visibility))
+		SetVisibilityI(bVisible);
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+#endif
 //------------------------------------------------------------------------------
 UBOOL			UComponent::IsVisible			( void					)
 {
@@ -249,6 +261,7 @@ UBOOL			UComponent::IsDisplayable		( void					)
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
 //------------------------------------------------------------------------------
+#if U2_RETAIL
 void			UComponent::SetEnabled			( UBOOL bEnabled		)
 {
 	guard(UComponent::SetEnabled);
@@ -269,6 +282,26 @@ void			UComponent::SetEnabled			( UBOOL bEnabled		)
 #endif
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
+#else
+// (CE UI.dll 0x10009d22)
+void			UComponent::SetEnabled			( UBOOL bEnabled		)
+{
+	guard(UComponent::SetEnabled);
+	NOTE(debugf(TEXT("(%s)UComponent::SetEnabled( %s )"), *GetFullName(), bEnabled ? TEXT("True") : TEXT("False") ));
+	if(Locked(LOCK_Enabled))
+		return;
+	SetEnabledI(bEnabled);
+	if(IsEnabled())
+	{
+		SIMPLE_ACCESSOR(OnEnabled)
+	}
+	else
+	{
+		SIMPLE_ACCESSOR(OnDisabled)
+	}
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+#endif
 //------------------------------------------------------------------------------
 UBOOL			UComponent::IsEnabled			( void					)
 {
@@ -674,6 +707,7 @@ void UComponent::SendNotification( FString FuncName )
 }
 
 //------------------------------------------------------------------------------
+#if U2_RETAIL
 void UComponent::RegisterEvent( uiEvent Event, UComponent* C )
 {
 	guard(UComponent::RegisterEvent);
@@ -695,6 +729,33 @@ void UComponent::RegisterEvent( uiEvent Event, UComponent* C )
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
+#else
+// (CE UI.dll 0x10007149) No event is no registration.
+void UComponent::RegisterEvent( uiEvent Event, UComponent* C )
+{
+	guard(UComponent::RegisterEvent);
+	NOTE(debugf(TEXT("(%s)UComponent::RegisterEvent( %d, %s )"), *GetFullName(), Event, C ? *C->GetFullName() : TEXT("None") ));
+
+	if( Event!=EVENT_None )
+	{
+		if( !EventTable )
+			EventTable = new TMap< uiEvent, TArray<UComponent*>* >();
+
+		TArray<UComponent*>* EventListeners = EventTable->FindRef( Event );
+
+		if( !EventListeners )
+		{
+			EventListeners = new TArray<UComponent*>();
+			EventTable->Set( Event, EventListeners );
+		}
+
+		EventListeners->AddItem( C );	// Fix ARL: Disallow duplicates?
+		C->Senpai.AddItem(this);		// record dependence.
+	}
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+#endif
 
 //------------------------------------------------------------------------------
 void UComponent::RemoveEventListener( UComponent* C )
@@ -1365,6 +1426,15 @@ void UComponent::SetMouseClickEvent( UMouseCursor* M, ActionEvent* Event )
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
+#if !U2_RETAIL
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10008643) A click event sent on the second of two quick clicks.
+void UComponent::SetMouseDblClickEvent( UMouseCursor* M, ActionEvent* Event )
+{
+	SetMouseClickEvent( M, new DblClickEvent(Event) );
+}
+#endif
 
 
 ///////////////////////
@@ -1431,6 +1501,25 @@ UContainer* UComponent::GetParent(uiClass* Type)
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
+#if !U2_RETAIL
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10004b8d) This component or the nearest of its parents that is a container whose name, the
+// number aside, is N's.
+UContainer* UComponent::GetParentNamed(uiName N)
+{
+	guard(UComponent::GetParentNamed);
+
+	UContainer* C=DynamicCast<UContainer>(this);
+	if( C && C->Name.LooseCompare(N) )
+		return C;
+	if( Parent )
+		return Parent->GetParentNamed(N);
+	return NULL;
+
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+#endif
 
 //------------------------------------------------------------------------------
 UComponent* UComponent::GetRoot()

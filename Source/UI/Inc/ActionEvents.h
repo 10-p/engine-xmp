@@ -248,6 +248,26 @@ public:	// should be private, but exposed for serialization.
 	UComponent* Owner;
 };
 
+// Calls a script function of the object a radar component shows its blips for (URadarMgr).
+class UI_API RadarMgrEvent : public ActionEvent
+{
+public:	// should be private, but needed for serialization.
+	RadarMgrEvent(){}
+public:
+	RadarMgrEvent( DWORD Type, FString InFuncName, UComponent* InOwner ): ActionEvent(Type), FuncName(InFuncName), Owner(InOwner) {}
+	void OnEvent( void* Parms=NULL );
+	BYTE GetID() const { return 9; }
+	// (The cast is to another class, so this calls itself through the table, as the stock code does.)
+	UBOOL operator==( const ActionEvent& Other ) const
+		{ if(GetID()==Other.GetID()) return *this==*(PlayerIDEvent*)&Other; else return false; }
+	UBOOL operator==( const RadarMgrEvent& Other ) const
+		{ return FuncName==Other.FuncName && Owner==Other.Owner; }
+	virtual void Serialize( FArchive &Ar );
+public:	// should be private, but exposed for serialization.
+	FString FuncName;
+	UComponent* Owner;
+};
+
 class UI_API KeyframeEvent : public CachedEvent
 #endif
 {
@@ -265,7 +285,7 @@ public:
 #if U2_RETAIL
 	BYTE GetID() const { return 8; }
 #else
-	BYTE GetID() const { return 9; }
+	BYTE GetID() const { return 10; }
 #endif
 	UBOOL operator==( const ActionEvent& Other ) const
 		{ if(GetID()==Other.GetID()) return *this==*(KeyframeEvent*)&Other; else return false; }
@@ -347,7 +367,11 @@ public:
 #if U2_RETAIL
 	UBOOL NeedsUpdate();
 #endif
+#if U2_RETAIL
 	BYTE GetID() const { return 10; }
+#else
+	BYTE GetID() const { return 11; }
+#endif
 	UBOOL operator==( const ActionEvent& Other ) const
 		{ if(GetID()==Other.GetID()) return *this==*(ExpressionEvent*)&Other; else return false; }
 	UBOOL operator==( const ExpressionEvent& Other ) const
@@ -377,7 +401,11 @@ public:
 #endif
 	void OnEvent( void* Parms=NULL );
 	void Reset(){ Game=NULL; }
+#if U2_RETAIL
 	BYTE GetID() const { return 11; }
+#else
+	BYTE GetID() const { return 12; }
+#endif
 	UBOOL operator==( const ActionEvent& Other ) const
 		{ if(GetID()==Other.GetID()) return *this==*(GameFlagEvent*)&Other; else return false; }
 	UBOOL operator==( const GameFlagEvent& Other ) const
@@ -406,7 +434,7 @@ public:
 		: CachedEvent(Type), FlagName(_FlagName), Default(_Default), GRI(NULL){}
 	void OnEvent( void* Parms=NULL );
 	void Reset(){ GRI=NULL; }
-	BYTE GetID() const { return 12; }
+	BYTE GetID() const { return 13; }
 	UBOOL operator==( const ActionEvent& Other ) const
 		{ if(GetID()==Other.GetID()) return *this==*(GRIFlagEvent*)&Other; else return false; }
 	UBOOL operator==( const GRIFlagEvent& Other ) const
@@ -437,7 +465,7 @@ public:
 #if U2_RETAIL
 	BYTE GetID() const { return 12; }
 #else
-	BYTE GetID() const { return 13; }
+	BYTE GetID() const { return 14; }
 #endif
 	UBOOL operator==( const ActionEvent& Other ) const
 		{ if(GetID()==Other.GetID()) return *this==*(PlayerCommandEvent*)&Other; else return false; }
@@ -462,7 +490,7 @@ public:
 #if U2_RETAIL
 	BYTE GetID() const { return 13; }
 #else
-	BYTE GetID() const { return 14; }
+	BYTE GetID() const { return 15; }
 #endif
 	UBOOL operator==( const ActionEvent& Other ) const
 		{ if(GetID()==Other.GetID()) return *this==*(EventDisabler*)&Other; else return false; }
@@ -484,7 +512,7 @@ public:
 #if U2_RETAIL
 	BYTE GetID() const { return 14; }
 #else
-	BYTE GetID() const { return 15; }
+	BYTE GetID() const { return 16; }
 #endif
 	UBOOL operator==( const ActionEvent& Other ) const
 		{ if(GetID()==Other.GetID()) return *this==*(EventEnabler*)&Other; else return false; }
@@ -504,7 +532,7 @@ public:	// should be private, but needed for serialization.
 public:
 	TriggerEvent( DWORD Type, FName InEvent ): ActionEvent(Type), Event(InEvent){}
 	void OnEvent( void* Parms=NULL );
-	BYTE GetID() const { return 16; }
+	BYTE GetID() const { return 17; }
 	UBOOL operator==( const ActionEvent& Other ) const
 		{ if(GetID()==Other.GetID()) return *this==*(TriggerEvent*)&Other; else return false; }
 	UBOOL operator==( const TriggerEvent& Other ) const
@@ -516,6 +544,53 @@ public:
 	}
 private:
 	FName Event;
+};
+
+// A mouse click event that passes on the second of two clicks within a quarter of a second
+// (UComponent::SetMouseDblClickEvent).
+class UI_API DblClickEvent : public ActionEvent
+{
+public:	// should be private, but needed for serialization.
+	DblClickEvent(){}
+public:
+	DblClickEvent( ActionEvent* InEvent ): ActionEvent(ACCESSOR_MouseClick), LastClickTime(0), Event(InEvent){}
+	void OnEvent( void* Parms=NULL );
+	BYTE GetID() const { return 18; }
+	UBOOL operator==( const ActionEvent& Other ) const
+		{ if(GetID()==Other.GetID()) return *this==*(DblClickEvent*)&Other; else return false; }
+	UBOOL operator==( const DblClickEvent& Other ) const
+		{ return Event==Other.Event; }
+	virtual void Serialize( FArchive &Ar )
+	{
+		Ar << LastClickTime << Event;
+		ActionEvent::Serialize(Ar);
+	}
+public:	// should be private, but exposed for serialization.
+	FLOAT LastClickTime;
+	ActionEvent* Event;
+};
+
+// Writes Format with the key bound to Binding into the FString it is given.
+class UI_API KeybindTextEvent : public CachedEvent
+{
+public:	// should be private, but needed for serialization.
+	KeybindTextEvent(){}
+public:
+	KeybindTextEvent( DWORD Type, FString InFormat, FString InBinding ): CachedEvent(Type), Format(InFormat), Binding(InBinding){}
+	void OnEvent( void* Parms=NULL );
+	BYTE GetID() const { return 19; }
+	UBOOL operator==( const ActionEvent& Other ) const
+		{ if(GetID()==Other.GetID()) return *this==*(KeybindTextEvent*)&Other; else return false; }
+	UBOOL operator==( const KeybindTextEvent& Other ) const
+		{ return Format==Other.Format && Binding==Other.Binding; }
+	virtual void Serialize( FArchive &Ar )
+	{
+		Ar << Format << Binding;
+		ActionEvent::Serialize(Ar);
+	}
+public:	// should be private, but exposed for serialization.
+	FString Format;
+	FString Binding;
 #endif
 };
 

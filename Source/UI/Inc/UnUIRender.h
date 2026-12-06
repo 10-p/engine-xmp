@@ -89,6 +89,8 @@ public:
 		
 #if U2_RETAIL
 		Stats->UI_NumFlushes++;
+#else
+		GStats.DWORDStats(GEngineStats.STATS_UI_NumFlushes)++;
 #endif
 
 		Render();
@@ -107,6 +109,11 @@ public:
 #endif
 
 		if(bReleased) return;
+#if !U2_RETAIL
+
+		// (CE UI.dll 0x100e2c90)
+		clock(GStats.DWORDStats(GEngineStats.STATS_UI_DrawQuadCycles));
+#endif
 
 		SetVertexStream(Material,PolyFlags,4,6);
 
@@ -141,6 +148,10 @@ public:
 		AddIndex(I1);
 		AddIndex(I3);
 		AddIndex(I4);
+#if !U2_RETAIL
+
+		unclock(GStats.DWORDStats(GEngineStats.STATS_UI_DrawQuadCycles));
+#endif
 		
 		unguardSlow;
 	}
@@ -148,11 +159,10 @@ public:
 	//FImage Image(TEXT("TEMP"),Material,Tex.X,Tex.Y,Tex.Width,Tex.Height);
 
 	// NOTE[aleiby]: Broken out so it can be timed separately from DrawString.
+#if U2_RETAIL
 	void DrawTile( FImage* Image, const FRectangle &Loc, FLOAT Z=0, DWORD PolyFlags=0, FColor Color=FColor(255,255,255,255) )
 	{
-#if U2_RETAIL
 		FClock Clock(Stats->UI_DrawTileCycles);
-#endif
 		DrawTileEx(Image,Loc,Z,PolyFlags,Color);
 	}
 	void DrawTileEx( FImage* Image, const FRectangle &Loc, FLOAT Z=0, DWORD PolyFlags=0, FColor Color=FColor(255,255,255,255) )
@@ -166,6 +176,32 @@ public:
 		FRectangle R=Clip->Intersection(Loc);
 		if(R==FRectangle(0,0,0,0))
 			return;
+#else
+	// (CE UI.dll 0x100e3e10)
+	void DrawTile( FImage* Image, const FRectangle &Loc, FLOAT Z=0, DWORD PolyFlags=0, FColor Color=FColor(255,255,255,255), UBOOL bNoClip=false )
+	{
+		clock(GStats.DWORDStats(GEngineStats.STATS_UI_DrawTileCycles));
+		DrawTileEx(Image,Loc,Z,PolyFlags,Color,bNoClip);
+		unclock(GStats.DWORDStats(GEngineStats.STATS_UI_DrawTileCycles));
+	}
+	// (CE UI.dll 0x100e3430) bNoClip draws the whole tile, past the clip rectangle.
+	void DrawTileEx( FImage* Image, const FRectangle &Loc, FLOAT Z=0, DWORD PolyFlags=0, FColor Color=FColor(255,255,255,255), UBOOL bNoClip=false )
+	{
+		guardSlow(FDefaultUIRenderer::DrawTile);
+
+		if(bReleased) return;
+
+		// Clip tile.
+		FRectangle R;
+		if( bNoClip )
+			R = Loc;
+		else
+		{
+			R=Clip->Intersection(Loc);
+			if(R==FRectangle(0,0,0,0))
+				return;
+		}
+#endif
 
 		// Prefetch/calc components.
 		FLOAT	X0 = R.X,
@@ -245,14 +281,13 @@ public:
 		unguardSlow;
 	}
 
+#if U2_RETAIL
 	INT DrawString( const TCHAR* Text, FLOAT DrawX, FLOAT DrawY, UFont* Font, FLOAT Z=0, DWORD PolyFlags=0, FColor Color=FColor(255,255,255,255), UBOOL bClip=false, UBOOL bHandleApersand=true )
 	{
 		guardSlow(FDefaultUIRenderer::DrawString);
 		NOTE(debugf(TEXT("FDefaultUIRenderer::DrawString( %s, %f, %f, %s, %d, %s, %s, %s )"),Text,DrawX,DrawY,Font?Font->GetFullName():TEXT("None"),PolyFlags,*Color.String(),bClip?TEXT("True"):TEXT("False"),bHandleApersand?TEXT("True"):TEXT("False")));
 
-#if U2_RETAIL
 		FClock Clock(Stats->UI_DrawStringCycles);
-#endif
 
 		if(bReleased) return 0;
 
@@ -288,6 +323,73 @@ public:
 
 		unguardSlow;
 	}
+#else
+	// (CE UI.dll 0x100e3170) "^#" and a code character is a color code, not drawn: with bColorCodes, code 1 goes back
+	// to the given color and the others select FColor::StaticColors (keeping the alpha); code 0 ends the text.
+	INT DrawString( const TCHAR* Text, FLOAT DrawX, FLOAT DrawY, UFont* Font, FLOAT Z=0, DWORD PolyFlags=0, FColor Color=FColor(255,255,255,255), UBOOL bColorCodes=true )
+	{
+		guardSlow(FDefaultUIRenderer::DrawString);
+
+		if(bReleased) return 0;
+
+		clock(GStats.DWORDStats(GEngineStats.STATS_UI_DrawStringCycles));
+
+		FColor InColor = Color;
+
+		// Draw all characters in string.
+		INT LineX = 0;
+		for( INT i=0; Text[i]; i++ )
+		{
+			if( Text[i]=='^' && Text[i+1]=='#' )
+			{
+				if( !Text[i+2] )
+					break;
+				INT Code = COLORCODE_INDEX(Text[i+2]);
+				i += 2;
+				if( Code==0 )
+					break;
+				if( bColorCodes )
+				{
+					if( Code==1 )
+						Color = InColor;
+					else if( Code>1 && Code<FColor::NUM_STATIC_COLORS )
+					{
+						Color = FColor::StaticColors[Code];
+						Color.A = InColor.A;
+					}
+				}
+				continue;
+			}
+
+			INT Ch = (TCHARU)Font->RemapChar(Text[i]);
+
+			// Process character if it's valid.
+			if( Ch < Font->Characters.Num() )
+			{
+				FFontCharacter& Char = Font->Characters(Ch);
+				UTexture* PageMaterial;
+				if( Char.TextureIndex < Font->Textures.Num() && (PageMaterial=Font->Textures(Char.TextureIndex))!=NULL )
+				{
+					INT	CharUSize=Char.USize+Font->XPad,
+						CharVSize=Char.VSize+Font->YPad;
+					FImage Image(TEXT("TEMP"),PageMaterial,Char.StartU,Char.StartV,CharUSize,CharVSize);
+					DrawTileEx
+						(	&Image
+						,	FRectangle(DrawX+LineX,DrawY,CharUSize,CharVSize)
+						,	Z,PolyFlags,Color
+						);
+					LineX += Char.USize;
+				}
+			}
+		}
+
+		unclock(GStats.DWORDStats(GEngineStats.STATS_UI_DrawStringCycles));
+
+		return LineX;
+
+		unguardSlow;
+	}
+#endif
 	
 	void PushClip(const FRectangle &R)
 	{
@@ -351,6 +453,11 @@ private:
 #endif
 
 		if(!bNeedsRender) return;
+#if !U2_RETAIL
+
+		// (CE UI.dll 0x100df130)
+		clock(GStats.DWORDStats(GEngineStats.STATS_UI_InRenderCycles));
+#endif
 
 		RI->UnlockDynamicStream(SpriteVertices);
 		RI->UnlockDynamicIndexBuffer(SpriteIndices,SpriteVertices->GetBaseIndex());
@@ -428,6 +535,8 @@ private:
 
 #if U2_RETAIL
 			Stats->UI_Triangles += NumPrims;
+#else
+			GStats.DWORDStats(GEngineStats.STATS_UI_Triangles) += NumPrims;
 #endif
 
 			BaseIndex += VertexStreamChunk::INDICES;
@@ -438,6 +547,10 @@ private:
 		delete SpriteIndices;
 
 		bNeedsRender=false;
+#if !U2_RETAIL
+
+		unclock(GStats.DWORDStats(GEngineStats.STATS_UI_InRenderCycles));
+#endif
 
 		unguard;
 	}

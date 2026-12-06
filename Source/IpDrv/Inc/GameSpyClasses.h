@@ -22,10 +22,19 @@ typedef struct FRC4Key
 
 FString GameSpyGameName()
 {
+#if U2_RETAIL
 #if DEMOVERSION
 	return TEXT("ut2d");
 #else
 	return TEXT("ut2");
+#endif
+#else
+	// (CE IpDrv.dll 0x107050d0)
+#if DEMOVERSION
+	return TEXT("ut2d");
+#else
+	return TEXT("unreal2");
+#endif
 #endif
 }
 
@@ -45,6 +54,7 @@ void GenerateSecretKey( BYTE* key )
 	*key = '3';
 	key++;
 #else
+#if U2_RETAIL
 	*key = 'L';
 	key++;
 	*key = 'w';
@@ -57,6 +67,23 @@ void GenerateSecretKey( BYTE* key )
 	key++;
 	*key = 'R';
 	key++;
+#else
+	// (CE IpDrv.dll 0x10705100) The Community Edition's key, seven characters.
+	*key = 'Y';
+	key++;
+	*key = 'e';
+	key++;
+	*key = 'l';
+	key++;
+	*key = '3';
+	key++;
+	*key = '0';
+	key++;
+	*key = 'y';
+	key++;
+	*key = 'U';
+	key++;
+#endif
 #endif
 	*key = '\0';
 }

@@ -64,6 +64,9 @@ public:
 	virtual INT  RemoveAllTimers( UObject* Target );
 	virtual FLOAT TimeRemaining( FNotifyInfo NotifyInfo );
 	virtual void Tick( FLOAT DeltaSeconds );
+#if !U2_RETAIL
+	virtual void Reset( FLOAT NewTime );
+#endif
 	static FTimerManager* GetInstance();
 	static void FreeInstance();
 	static INT NumTimers() { return GetInstance()->Timers.Num()-1; }

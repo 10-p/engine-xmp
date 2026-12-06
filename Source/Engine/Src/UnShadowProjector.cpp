@@ -440,6 +440,9 @@ public:
 //	UShadowBitmapMaterial::Get
 //
 
+#if !U2_RETAIL
+// (CE Engine.dll 0x104cfcd0)
+#endif
 UBitmapMaterial* UShadowBitmapMaterial::Get(FTime Time,UViewport* Viewport)
 {
 	guard(UShadowBitmapMaterial::Get);
@@ -734,6 +737,13 @@ UBitmapMaterial* UShadowBitmapMaterial::Get(FTime Time,UViewport* Viewport)
 
 		FVector ShadowLocation = MeshInstance ? MeshInstance->GetBoneCoords(0).Origin : ShadowActor->Location + FVector(0,0,5),
 				FrustumOrigin = ShadowLocation + LightDirection * LightDistance;
+
+		// A vehicle's shadow comes from its root bone moved by its SpawnOffset (turned with the vehicle).
+		if( ShadowActor->IsA(AVehicle::StaticClass()) )
+		{
+			ShadowLocation = Cast<AVehicle>(ShadowActor)->SpawnOffset.TransformVectorBy(GMath.UnitCoords * ShadowActor->Rotation) + MeshInstance->GetBoneCoords(0).Origin;
+			FrustumOrigin = ShadowLocation + LightDirection * LightDistance;
+		}
 
 		Viewport->Actor->Location = FrustumOrigin;
 		Viewport->Actor->Rotation = (-LightDirection).Rotation();

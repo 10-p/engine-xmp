@@ -688,6 +688,7 @@ struct FBatchReference
 #include "Retail/UnActorTypes.h"		// (types the retail actor classes' functions take)
 #include "Retail/EngineClasses.h"		// All actor classes.
 #else
+#include "EngineStructs.h"		// Script structs the generated header leaves out.
 #include "EngineClasses.h"		// All actor classes.
 #endif
 #if U2_RETAIL

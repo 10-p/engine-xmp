@@ -681,6 +681,19 @@ void UMouseCursor::MouseAction()
 	unguard;
 }
 
+#if !U2_RETAIL
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10009e94) An enabled mouse cursor's listeners go first.
+void UMouseCursor::SetEnabledI( UBOOL bEnabled )
+{
+	guard(UMouseCursor::SetEnabledI);
+	Super::SetEnabledI(bEnabled);
+	if( IsEnabled() )
+		GetUIConsole()->TopPriority(this);
+	unguard;
+}
+#endif
 
 #if MOUSECURSOR_PARTICLESYSTEMS
 

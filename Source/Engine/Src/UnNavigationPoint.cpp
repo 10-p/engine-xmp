@@ -889,28 +889,12 @@ void AJumpDest::SetupForcedPath(APawn* Scout, UReachSpec* Path)
 	unguard;
 }
 
+// (CE Engine.dll 0x1045b930) A jump pad's paths are a navigation point's; its JumpVelocity is set in the editor.
 void AJumpPad::addReachSpecs(APawn * Scout, UBOOL bOnlyChanged)
 {
 	guard(AJumpPad::addReachspecs);
 
 	ANavigationPoint::addReachSpecs(Scout,bOnlyChanged);
-	Scout->JumpZ = 10000.f;
-	Scout->SetCollisionSize(HUMANRADIUS,HUMANHEIGHT);
-	if ( (PathList.Num() > 0) && GetLevel()->FarMoveActor(Scout, Location) )
-	{
-		JumpTarget = PathList(0)->End;
-		FVector XYDir = JumpTarget->Location - Location;
-		FLOAT ZDiff = XYDir.Z;
-		FLOAT Time = 2.5f * JumpZModifier * appSqrt(Abs(ZDiff/PhysicsVolume->Gravity.Z));
-		JumpVelocity = XYDir/Time; 
-		JumpVelocity.Z = ZDiff/Time - 0.5f * PhysicsVolume->Gravity.Z * Time;
-	}
-	else 
-	{
-		GWarn->MapCheck_Add( MCTYPE_ERROR, this, TEXT("No forced destination for this jumppad!"));
-		JumpVelocity = FVector(0.f,0.f,3.f*TESTJUMPZ);
-	}
-	Scout->JumpZ = TESTJUMPZ;
 	unguard;
 }
 

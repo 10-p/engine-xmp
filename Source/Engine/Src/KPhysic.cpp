@@ -144,6 +144,38 @@ void AActor::KWake()
 
 	unguard;
 }
+#if !U2_RETAIL
+
+// (CE Engine.dll 0x103c27c0) Puts the actor's Karma body (or a set-up rag-doll's first body) to sleep.
+void AActor::KSleep()
+{
+	guard(AActor::KSleep);
+
+	McdModelID m = this->getKModel();
+	if(m && McdModelGetBody(m))
+	{
+		if(MdtBodyIsEnabled(McdModelGetBody(m)))
+			MdtBodyDisable(McdModelGetBody(m));
+		return;
+	}
+
+	if(this->Physics == PHYS_KarmaRagDoll && this->MeshInstance)
+	{
+		USkeletalMeshInstance *skelInst = Cast<USkeletalMeshInstance>(this->MeshInstance);
+		if(skelInst && skelInst->KSkelIsInitialised)
+		{
+			m = skelInst->KSkelModels(0);
+			if(m && McdModelGetBody(m))
+			{
+				MdtBodyDisable(McdModelGetBody(m));
+				return;
+			}
+		}
+	}
+
+	unguard;
+}
+#endif
 
 void AActor::KGetRigidBodyState(FKRigidBodyState* RBstate)
 {
@@ -526,7 +558,40 @@ void AActor::preKarmaStep(FLOAT DeltaTime)
 	unguard;
 }
 
+// (CE Engine.dll 0x103c2fa0) Whether a Karma vehicle must not pass through the actor: the level, terrain, and
+// Karma-blocking volumes and meshes that Karma collides with.
+static UBOOL KShouldStopKarma( AActor* actor )
+{
+	guard(KShouldStopKarma);
+	check(actor);
+
+	if( actor->IsA(ATerrainInfo::StaticClass()) || actor->IsA(ALevelInfo::StaticClass()) )
+		return 1;
+
+	if( !actor->bBlockKarma )
+		return 0;
+
+	if( actor->IsA(ABlockingVolume::StaticClass()) )
+		return 1;
+
+	UPrimitive* prim = actor->GetPrimitive();
+	if( !prim )
+		return 0;
+
+	UStaticMesh* smesh = Cast<UStaticMesh>(prim);
+	if( smesh )
+		return !smesh->UseSimpleKarmaCollision || smesh->KPhysicsProps;
+
+	USkeletalMesh* skelMesh = Cast<USkeletalMesh>(prim);
+	if( skelMesh )
+		return skelMesh->KPhysicsProps != NULL;
+
+	return 0;
+	unguard;
+}
+
 // Called just after the actor has finished being simulated.
+// (CE Engine.dll 0x103c3120) A vehicle whose step would cross the world falls out of it.
 void AActor::postKarmaStep()
 {
 	guard(AActor::postKarmaStep);
@@ -570,6 +635,36 @@ void AActor::postKarmaStep()
 	// Keep bounding box up to date!
 	if(McdGeometryGetTypeId(McdModelGetGeometry(model)) != kMcdGeometryTypeNull)
 		McdModelUpdate(model);
+
+	// A vehicle checks that the move does not take it through the world: a line from its centre, then a thin box.
+	if( Cast<AVehicle>(this) && Role == ROLE_Authority )
+	{
+		ULevel* XLev = GetLevel();
+		FBox Box = GetPrimitive()->GetCollisionBoundingBox(this);
+		FVector Center = Box.GetCenter();
+		FMemMark Mark(GMem);
+		FCheckResult* Check;
+		for( Check = XLev->MultiLineCheck(GMem, Center + moveBy, Center, FVector(0,0,0), Level, TRACE_World, this); Check; Check = Check->GetNext() )
+			if( KShouldStopKarma(Check->Actor) )
+				break;
+		if( Check )
+		{
+			for( Check = XLev->MultiLineCheck(GMem, Center + moveBy, Center, FVector(1,1,1), Level, TRACE_World, this); Check; Check = Check->GetNext() )
+				if( KShouldStopKarma(Check->Actor) )
+					break;
+			if( Check )
+			{
+				if( Hit.Actor )
+					debugf(TEXT("postKarmaStep: Karma Actor (%s) passed through %s."), GetName(), Hit.Actor->GetName());
+				else
+					debugf(TEXT("postKarmaStep: Actor (%s) passed through world."), GetName());
+				eventFellOutOfWorld(0);
+			}
+		}
+		Mark.Pop();
+		if(this->bDeleteMe || this->getKModel() != model || McdModelGetBody(model) != body)
+			return;
+	}
 
 	// Actually move the actor. 
 	// This could actually destroy the actor due to Touch etc. - so we check afterwards.

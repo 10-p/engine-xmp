@@ -22,7 +22,11 @@ UBOOL AParticleGenerator::Tick( FLOAT DeltaSeconds, ELevelTick TickType )
 
 	return Super::Tick( DeltaSeconds, TickType );
 
+#if U2_RETAIL
 	unguard;
+#else
+	unguardf(( TEXT("(%s:%s)"), GetFullName(), *Tag ));	// (CE ParticleSystems.dll 0x10011a10: the generator named on a crash)
+#endif
 }
 
 //------------------------------------------------------------------------------
@@ -542,11 +546,7 @@ void AParticleGenerator::AddForce( UForce* F )
 
 	if( F && Forces.FindItemIndex(F)==INDEX_NONE && !ForceIsIgnored( F ) )
 	{
-#if U2_RETAIL
 		OrderedForces().AddItem( F );
-#else
-		Forces.AddItem( F );
-#endif
 		F->NotifyAttachedToSystem( this );
 	}
 
@@ -604,11 +604,7 @@ void AParticleGenerator::AddTemplate( UParticleTemplate* T )
 	NOTE(debugf(TEXT("(%s)AParticleGenerator::AddTemplate( %s )"), GetFullName(), T ? T->GetFullName() : TEXT("None")));
 	if( T )
 	{
-#if U2_RETAIL
 		OrderedTemplates().AddItem( T );
-#else
-		ParticleTemplates.AddItem( T );
-#endif
 		T->NotifyAddedToSystem( this );
 	}
 	unguard;
@@ -695,11 +691,7 @@ void AParticleGenerator::Conform( AParticleGenerator* Image, UBOOL bDeleteExisti
 	Tag = Image->Tag;
 
 	// Delete existing inner objects.	
-#if U2_RETAIL
 	{TArray<UParticleTemplate*> Remove=ParticleTemplates;
-#else
-	{TOrderedArray<UParticleTemplate*> Remove=ParticleTemplates;
-#endif
 	for( INT i=0; i<Remove.Num(); i++ )
 		if( Remove(i)->IsIn( this ) )
 			Remove(i)->DeleteUObject();}
@@ -708,17 +700,10 @@ void AParticleGenerator::Conform( AParticleGenerator* Image, UBOOL bDeleteExisti
 	ParticleTemplates.Empty();
 	for( INT i=0; i<Image->ParticleTemplates.Num(); i++ )
 		if( Image->ParticleTemplates(i) )
-#if U2_RETAIL
 			OrderedTemplates().AddItem( Image->ParticleTemplates(i)->Duplicate( this ) );
 
 	// Delete existing inner objects.	
 	{TArray<UForce*> Remove=Forces;
-#else
-			ParticleTemplates.AddItem( Image->ParticleTemplates(i)->Duplicate( this ) );
-
-	// Delete existing inner objects.	
-	{TOrderedArray<UForce*> Remove=Forces;
-#endif
 	for( INT i=0; i<Remove.Num(); i++ )
 		if( Remove(i)->IsIn( this ) )
 			Remove(i)->DeleteUObject();}
@@ -727,11 +712,7 @@ void AParticleGenerator::Conform( AParticleGenerator* Image, UBOOL bDeleteExisti
 	Forces.Empty();
 	for( INT i=0; i<Image->Forces.Num(); i++ )
 		if( Image->Forces(i) )
-#if U2_RETAIL
 			OrderedForces().AddItem( Image->Forces(i)->Duplicate( this ) );
-#else
-			Forces.AddItem( Image->Forces(i)->Duplicate( this ) );
-#endif
 
 	// Copy IgnoredForces?
 

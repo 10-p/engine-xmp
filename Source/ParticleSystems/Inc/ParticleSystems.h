@@ -356,9 +356,17 @@ inline FVector CalcPerpAxis( FVector& A, FVector& B )
 #define GET_FORCEVARS(type,particle) \
 	type* Vars = (type*)particle->AdditionalVars.FindRef( this );
 
+#if U2_RETAIL
 #define GET_FORCEVARS_CHECKED(type,particle) \
 	type* Vars = (type*)particle->AdditionalVars.FindRef( this ); \
 	if(!Vars){ debugf(NAME_Warning,TEXT("Failed to get ForceVars (%s) of %s!"),TEXT(#type),particle?*particle->GetClassName():TEXT("NULL")); return; }
+#else
+// (CE ParticleSystems.dll, e.g. UFadeOutForce::Apply 0x10051530) A particle without the force's vars ends the
+// force's work, with no warning.
+#define GET_FORCEVARS_CHECKED(type,particle) \
+	type* Vars = (type*)particle->AdditionalVars.FindRef( this ); \
+	if(!Vars) return;
+#endif
 //	check(Vars!=NULL);	/*checkSlow(Vars!=NULL);*/
 
 #define ATTACH_FORCEVARS(type,particle) \
@@ -555,6 +563,40 @@ inline FVector CalcPerpAxis( FVector& A, FVector& B )
 #if U2_RETAIL
 #include "Retail/ParticleSystemsClasses.h"
 #else
+// The package's exported script structs, which the class header's exporter does not write (the DLL exports their
+// members).
+struct PARTICLESYSTEMS_API FTConnectionInfo
+{
+    FVector Start;
+    FVector End;
+    FLOAT Length;
+    class AActor* StartActor;
+    class AActor* EndActor;
+};
+struct PARTICLESYSTEMS_API FProjSettings
+{
+    BYTE MaterialBlendingOp;
+    BYTE FrameBufferBlendingOp;
+    class UMaterial* ProjTexture GCC_PACK(4);
+    INT FOV;
+    INT MaxTraceDistance;
+    BITFIELD bProjectBSP:1 GCC_PACK(4);
+    BITFIELD bProjectTerrain:1;
+    BITFIELD bProjectStaticMesh:1;
+    BITFIELD bProjectParticles:1;
+    BITFIELD bProjectActor:1;
+    BITFIELD bClipBSP:1;
+    BITFIELD bClipStaticMesh:1;
+    BITFIELD bProjectOnUnlit:1;
+    BITFIELD bGradient:1;
+    BITFIELD bProjectOnBackfaces:1;
+    BITFIELD bProjectOnAlpha:1;
+    BITFIELD bProjectOnParallelBSP:1;
+    FName ProjectTag GCC_PACK(4);
+    FName ExcludedActorsTag;
+    FRange Size;
+    FRange Alpha;
+};
 #include "ParticleSystemsClasses.h"
 #endif
 

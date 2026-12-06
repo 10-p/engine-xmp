@@ -78,7 +78,14 @@ UComponent* UMultiStateComponent::Global_GetState()
 	guard(UMultiStateComponent::Global_GetState);
 	NOTE(debugf(TEXT("(%s)UMultiStateComponent::Global_GetState NumStates=%d"), *GetFullName(), States.Num()));
 #if !U2_RETAIL
-	IMPLEMENT_ACCESSOR_ENABLED(State,INT)
+	// (CE UI.dll 0x100021b7) The state accessor starts from the current state.
+	SIMPLE_ACCESSOR_BEGIN_ENABLED(State)
+		INT Result = CurrentState;
+		Accessor->OnEvent(&Result);
+		DWORD OldAccessFlags = AccessFlags;
+		AccessFlags = 0;
+		SetState(Result);
+	IMPLEMENT_ACCESSOR_END(State)
 #endif
 
 	return States(CurrentState);

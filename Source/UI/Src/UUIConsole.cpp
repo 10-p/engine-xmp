@@ -1,6 +1,11 @@
 #include "UI.h"
 #include "ImportUI.h"
 #include "UnUIRender.h"
+#if !U2_RETAIL && defined(_MSC_VER) && defined(__clang__)
+// UUIConsole::Tick inlines UConsole::Tick, whose guard name the stock Engine.dll exports under Visual C++ 7's block
+// number (2); clang numbers that block 3.
+#pragma comment(linker, "/alternatename:__imp_?__FUNC_NAME__@?3??Tick@UConsole@@UAEXM@Z@4QBGB=__imp_?__FUNC_NAME__@?2??Tick@UConsole@@UAEXM@Z@4QBGB")
+#endif
 
 ///////////////
 // Main loop //
@@ -258,6 +263,7 @@ void UUIConsole::CollectAsset( UObject* A )
 ///////////////
 
 //------------------------------------------------------------------------------
+#if U2_RETAIL
 void UUIConsole::_Init( UViewport* Viewport )
 {
 	guard(UIConsole::_Init);
@@ -265,36 +271,68 @@ void UUIConsole::_Init( UViewport* Viewport )
 	Super::_Init(Viewport);
 
 	// The first console made is the one the UI works on, and scripts of the UI files know it as "Console".
-#if U2_RETAIL
 	if( !GetGConsole() )
 	{
 		GetGConsole() = this;
 		GetObjMap().Set( TEXT("Console"), this );
 	}
+
+	GetGTransient()=0;
+	Root = LoadComponent(Filename);
+	GetGTransient()=1;
+
+	unguard;
+}
 #else
+// (CE UI.dll 0x100056dc) With serialization on, the UI comes from its compiled file (<Filename>.uix, its
+// textures from <Filename>T) when there is one, else it is imported and compiled.
+void UUIConsole::_Init( UViewport* Viewport )
+{
+	guard(UIConsole::_Init);
+
+	Super::_Init(Viewport);
+
 	debugf(NAME_Init,TEXT("Initializing UI subsystem..."));
 	
 	if( !GConfig->GetString(TEXT("Core.System"),TEXT("UIPath"),GetGUIPath()) )
 		appErrorf(TEXT("UIPath not specified!"));
-#endif
 
 	GetGTransient()=0;
-	Root = LoadComponent(Filename);
-#if !U2_RETAIL
-	if(Root) Root->Shrink();
-#endif
+	FString CompiledName = Filename + TEXT(".uix");
+	if( SerializationEnabled && GFileManager->FileSize(*CompiledName)>=0 )
+	{
+		UObject::LoadPackage( NULL, *(Filename+TEXT("T")), LOAD_NoWarn );
+		LoadUI Loader(*CompiledName);
+		Loader << Root;
+		Loader.Fixup();
+	}
+	else
+	{
+		Root = LoadComponent(Filename,TEXT("Root"));
+		if( SerializationEnabled )
+		{
+			UPackage* Textures = Cast<UPackage>(UObject::StaticFindObject( UPackage::StaticClass(), NULL, *(Filename+TEXT("T")) ));
+			if( Textures )
+				UObject::SavePackage( Textures, NULL, RF_Standalone, *FString::Printf(TEXT("..\\Textures\\%sT.utx"),*Filename), NULL, NULL );
+			SaveUI Saver(*CompiledName);
+			Saver << Root;
+			Saver.Fixup();
+		}
+	}
 	GetGTransient()=1;
-#if !U2_RETAIL
+
+	AddFlashbang( 4096, 4096, TEXT("WHITE"), TEXT("Root") );
+
 	for(INT i=0;i<EventQueue.Num();i++)
 		SendEvent(EventQueue(i));
 	EventQueue.Empty();
 
 	// Not sure why this doesn't get called for the first level loaded.
 	LevelBegin();
-#endif
 
 	unguard;
 }
+#endif
 
 //------------------------------------------------------------------------------
 UComponent* UUIConsole::LoadComponent( FString Filename, FString ComponentName, FString* Overrides )
@@ -518,9 +556,12 @@ void UUIConsole::LevelBegin()
 		LevelComponents.Add(NumComponents);
 		for( INT i=0; i<NumComponents; i++ )
 			LevelComponents(i) = LoadComponent( TEXT("UI"), Level->UIComponents(i).Component );
+		// (CE UI.dll 0x100083e6)
 		for( INT i=0; i<NumComponents; i++ )
 		{
 			UContainer* Parent = DynamicCast<UContainer>(Root->FindLooseComponent( Level->UIComponents(i).Parent ));
+			if( !Parent )
+				appErrorf(TEXT("Couldn't find parent component '%s' for level-specific component '%s'! [%d]"),*Level->UIComponents(i).Parent,*Level->UIComponents(i).Component,i);
 			Parent->AddComponent( LevelComponents(i) );
 		}
 	}
@@ -1472,11 +1513,13 @@ void UUIConsole::execGetClient( FFrame& Stack, RESULT_DECL )
 	unguardexec;
 }
 #if !U2_RETAIL
+// (CE UI.dll 0x10006744) [hh:mm:ss], or [hh:mm] without the seconds.
 void UUIConsole::execSecondsToTime( FFrame& Stack, RESULT_DECL )
 {
 	guard(UUIConsole::execSecondsToTime);
 
 	P_GET_FLOAT(TimeSeconds);
+	P_GET_UBOOL_OPTX(bNoSeconds,0);
 	P_FINISH;
 
 	UBOOL bNegative = (TimeSeconds < 0.f);
@@ -1489,7 +1532,14 @@ void UUIConsole::execSecondsToTime( FFrame& Stack, RESULT_DECL )
 		Seconds	= Seconds - (Minutes * 60);
 		Minutes	= Minutes - (Hours * 60);
 
-	if( bNegative )
+	if( bNoSeconds )
+	{
+		if( bNegative )
+			*(FString*)Result = FString::Printf(TEXT("[-%02d:%02d]"),Hours,Minutes);
+		else
+			*(FString*)Result = FString::Printf(TEXT("[%02d:%02d]"),Hours,Minutes);
+	}
+	else if( bNegative )
 		*(FString*)Result = FString::Printf(TEXT("[-%02d:%02d:%02d]"),Hours,Minutes,Seconds);
 	else
 		*(FString*)Result = FString::Printf(TEXT("[%02d:%02d:%02d]"),Hours,Minutes,Seconds);
@@ -1519,6 +1569,122 @@ void UUIConsole::execGetComponentSize( FFrame& Stack, RESULT_DECL )
 
 	unguardexec;
 }
+#if !U2_RETAIL
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10002711) A key event as if the input system had sent it.
+void UUIConsole::ThrowKeyEvent( EInputKey Key, EInputAction Action, FLOAT Delta )
+{
+	guard(UUIConsole::ThrowKeyEvent);
+	KeyEvent( Key, Action, Delta );
+	unguard;
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x100024fa)
+void UUIConsole::ThrowKeyType( EInputKey Key )
+{
+	guard(UUIConsole::ThrowKeyType);
+	KeyType( Key );
+	unguard;
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x100076c1) C's listener goes first in each list of input action listeners.
+void UUIConsole::TopPriority( UComponent* C )
+{
+	guard(UUIConsole::AddKeyListener);
+	if( InputActionListenerTable )
+	{
+		for( TMap<EInputAction,NotifyList>::TIterator It(*InputActionListenerTable); It; ++It )
+		{
+			NotifyList Listeners = It.Value();
+			if( !Listeners )
+				continue;
+			for( INT i=0; i<Listeners->Num(); i++ )
+			{
+				NotifyType Listener = (*Listeners)(i);
+				if( Listener->GetTarget()==C )
+				{
+					(*Listeners)(i) = (*Listeners)(0);
+					(*Listeners)(0) = Listener;
+					break;
+				}
+			}
+		}
+	}
+	unguard;
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10009700) An image component of Width by Height over the container named ParentName, shown and
+// faded by the player's pawn (its FlashbangEnabled and FlashbangAlpha).
+UComponent* UUIConsole::AddFlashbang( INT Width, INT Height, FString Image, FString ParentName )
+{
+	guard(UUIConsole::AddFlashbangComponent);
+
+	if( !GetGConsole()->Root )
+	{
+		debugf(NAME_Warning,TEXT("AddFlashbang: Root is NULL!"));
+		return NULL;
+	}
+
+	UContainer* Parent = DynamicCast<UContainer>(GetGConsole()->Root->FindLooseComponent(uiName(ParentName)));
+	if( !Parent )
+	{
+		debugf(NAME_Warning,TEXT("AddFlashbang: Parent container not found! Parent='%s'"),*ParentName);
+		return NULL;
+	}
+
+	UImageComponent* C = NEW_COMPONENT(UImageComponent);
+	if( C )
+	{
+		C->SetSize( FDimension(Width,Height) );
+		C->SetImage( GetFImageMap().FindRef(Image) );
+		C->DrawOrder = 1.f;
+		C->SetAlignment( FAlignment(ALMT_HardCenter,ALMT_HardCenter) );
+		FString Accessor;
+		Accessor = TEXT("PlayerPawn,FlashbangEnabled");
+		C->AddAccessor( GetActionEvent(ACCESSOR_Enabled,&Accessor) );
+		Accessor = TEXT("PlayerPawn,FlashbangAlpha");
+		C->AddAccessor( GetActionEvent(ACCESSOR_Alpha,&Accessor) );
+	}
+
+	if( !Parent->AddComponent(C) )
+	{
+		debugf(NAME_Warning,TEXT("AddFlashbang: Unable to add flashbang component %s to parent %s"),*C->GetName(),*ParentName);
+		return NULL;
+	}
+
+	return C;
+
+	unguard;
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x10002d8d)
+void UUIConsole::execThrowKeyEvent( FFrame& Stack, RESULT_DECL )
+{
+	guard(UUIConsole::execThrowKeyEvent);
+	P_GET_BYTE(Key);
+	P_GET_BYTE(Action);
+	P_GET_FLOAT(Delta);
+	P_FINISH;
+	GetGConsole()->ThrowKeyEvent( (EInputKey)Key, (EInputAction)Action, Delta );
+	unguardexec;
+}
+
+//------------------------------------------------------------------------------
+// (CE UI.dll 0x100074f5)
+void UUIConsole::execThrowKeyType( FFrame& Stack, RESULT_DECL )
+{
+	guard(UUIConsole::execThrowKeyType);
+	P_GET_BYTE(Key);
+	P_FINISH;
+	GetGConsole()->ThrowKeyType( (EInputKey)Key );
+	unguardexec;
+}
+#endif
 
 
 IMPLEMENT_CLASS(UUIConsole);
