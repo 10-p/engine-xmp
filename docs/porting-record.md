@@ -847,6 +847,14 @@ section of their area as they go; the newest entry of a section goes last.
     and the recovered Karma share. Its angle setters store the sine and the cosine of the half-angle, and its
     stiffness and damping sit at 0x184–0x190. So the bodies a ragdoll's joint limits hold move differently from
     the stock's. No source of that revision is in the SDK or the source drop. XMP: the same.
+- XMP: the recovered Karma's convex hull (its hand-written `kd_convexhull.c`, which replaces qhull) built none of the
+  133 hulls XMP-Garden asks for (static meshes, the Raptor, turrets: "Could not create Convex geometry", so no
+  collision), where the stock qhull builds them all: a mesh is flat only to float rounding, and a tolerance test per
+  triangle let one point see two separate patches. Pinned to the revision that decides what a point sees exactly and
+  takes qhull's own float tolerances (metoolkit-karma-decomp `e5d7055`, branch `xmp-hull-coplanar`; its gates and
+  numbers in that repository). XMP-Garden: no hull fails, and the 120-tick test run ends on the same random number.
+  One mesh's hull is larger than the stock's: qhull leaves 4 of its 28 points outside. XMP: yes; retail: the same
+  library, not measured.
 
 ## Launcher and platform layer (SDL2)
 
