@@ -1276,7 +1276,8 @@ INT ULevel::ServerTickClients( FLOAT DeltaSeconds )
 					ThisTime += 0.023f;
 #else
 					PriorityList  [ConsiderCount] = FActorPriority( ViewPos, ViewDir, Connection, Channel, Actor );
-							PriorityActors[ConsiderCount] = PriorityList + ConsiderCount++;
+							PriorityActors[ConsiderCount] = PriorityList + ConsiderCount;
+							ConsiderCount++;
 #endif
 				}
 			}
@@ -1343,7 +1344,8 @@ INT ULevel::ServerTickClients( FLOAT DeltaSeconds )
 						ConsiderCount++;
 #else
 							PriorityList  [ConsiderCount] = FActorPriority( ViewPos, ViewDir, Connection, Channel, Actor );
-							PriorityActors[ConsiderCount] = PriorityList + ConsiderCount++;
+							PriorityActors[ConsiderCount] = PriorityList + ConsiderCount;
+							ConsiderCount++;
 #endif
 					}
 				}

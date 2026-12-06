@@ -485,6 +485,12 @@ section of their area as they go; the newest entry of a section goes last.
   snow and the HUD's corners, and in a burst the muzzle flash leaves the barrel at both; the world 90 is drawn at
   112.62, the weapon's 60 at 81.79. The web's AutoFOV tests (4:3 kept, a live resize to 24:9 widened, the off
   switch) pass. XMP: could (the same paths).
+- XMP: `ULevel::ServerTickClients` filled its replication priority list with `PriorityActors[ConsiderCount] =
+  PriorityList + ConsiderCount++;`. Since C++17 the right side of an assignment is evaluated first, so GCC stored
+  each pointer one slot later than Visual C++ 7 did, the first slot stayed unset and the priority `Sort` read it:
+  a native dedicated server crashed at the first tick a client was in. The increment is its own statement now (as
+  the retail branch has it); a syntax-only GCC pass with `-Wsequence-point` over every source finds no other such
+  expression. Checked: two native clients join a native server and stay. XMP: this is XMP.
 
 ## Golem (GlmLib) and FEAST
 
