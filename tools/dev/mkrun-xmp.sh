@@ -71,6 +71,11 @@ for a in $addons; do
   done
 done
 chmod u+w ./*.ini
+# A run tree is for tests: its servers do not announce themselves to the internet master servers
+# ($U2_XMP_UPLINK=1 keeps the game's own setting).
+if [ "${U2_XMP_UPLINK:-0}" != 1 ]; then
+  sed -i -e 's/^DoUplink=True/DoUplink=False/' -e 's/^UplinkToGamespy=True/UplinkToGamespy=False/' U2XMP.ini
+fi
 case $kind in
   native)
     build=$repo/build-native; mode=copy

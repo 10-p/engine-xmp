@@ -200,7 +200,9 @@ and, when the game folder has no `Packages.md5` (the packages' checksums the eng
 Community Edition's installer writes), writes one with the tree's `ucc-bin mastermd5 -c '*.u'`; `msvcabi`, `prebuilt`
 and `swap <Dll>...` make trees of the stock-layout build, of the game's own binaries, and of the game's binaries with
 some of ours (its header). `$U2_XMP_ADDONS` names folders laid out as a game folder whose files go over the game's,
-such as the bot package (its script packages are offered to clients as `ServerPackages`).
+such as the bot package (its script packages are offered to clients as `ServerPackages`). A run tree is for tests: its
+servers do not announce themselves to the internet master servers (`DoUplink=False`; `$U2_XMP_UPLINK=1` keeps the
+game's own setting).
 
 The retail game (`U2_GAME=retail`):
 
