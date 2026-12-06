@@ -11,8 +11,9 @@ declaration that does not give the retail layout does not compile.
   retail-structs.py <layout dump> <header> <Source dir> [--skip FName,FName...] [--xmp]
 
 A struct is declared in front of the first top-level declaration of the header that uses it. Structs that a
-header under <Source dir> (outside Retail/) already declares are left to that header. The header is rewritten
-in place; running the tool again on its own output changes nothing.
+header under <Source dir> (outside Retail/) already declares are left to that header; with --xmp only the headers
+of the package and of the packages it depends on (build.py) count, the ones it is compiled with. The header is
+rewritten in place; running the tool again on its own output changes nothing.
 """
 import glob, os, re, sys
 
@@ -109,16 +110,21 @@ def main():
         if s['kind'] == 'S':
             by_name.setdefault('F' + path.split('.')[-1], []).append(path)
     # What hand-written headers and the header itself declare already.
+    package = os.path.basename(header).replace('Classes.h', '')
+    compiled_with = None
+    if BEGIN == BEGIN_XMP:
+        import build
+        compiled_with = {package} | set(build.PACKAGES.get(package, {}).get('deps', []))
     declared = set(re.findall(r'^(?:struct|class)\s+(?:\w+_API\s+)?(F\w+)\s*(?::[^;{]*)?$', text, re.M))
     for f in glob.glob(os.path.join(source, '*', 'Inc', '*.h')):
         if os.path.realpath(f) == os.path.realpath(header):
             continue                    # (an XMP header lies among them: its own earlier blocks do not count)
+        if compiled_with is not None and os.path.basename(os.path.dirname(os.path.dirname(f))) not in compiled_with:
+            continue                    # (a package this one is not compiled with declares nothing for it)
         h = open(f, encoding='latin-1').read()
         declared |= set(re.findall(r'^\s*(?:struct|class)\s+(?:\w+_API\s+)?(F\w+)\b(?!\s*;)', h, re.M))
         declared |= set(re.findall(r'^\s*typedef\b[^;{]*?\b(F\w+)\s*;', h, re.M))
         declared |= set(re.findall(r'^\s*}\s*(F\w+)\s*;', h, re.M))   # (the end of a typedef struct _F... { } F...;)
-
-    package = os.path.basename(header).replace('Classes.h', '')
 
     def start_of(i):       # the top-level declaration a line belongs to
         while i > 0 and not re.match(r'(class|struct|enum)\s', lines[i]):
