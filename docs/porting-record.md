@@ -186,6 +186,15 @@ section of their area as they go; the newest entry of a section goes last.
   MaxConnPerIPPerMinute, LogMaxConnPerIPPerMin; 188 bytes against the stock 172) and `UTcpipConnection` is 8 bytes
   larger; making them the retail ones means porting the stock IpDrv.dll (no decompile exists). Single player does not
   use them. XMP: no.
+- Host resolution (`UnIpDrv.h`, `FResolveInfo`): the POSIX resolve thread is created detached, and `Resolved()`
+  joined it every time it was polled after the thread finished, which is invalid (AddressSanitizer aborts there at a
+  dedicated server's first master-server lookup; bionic aborts too). `Resolved()` only reads the completion flag now,
+  as engine-ut2004's does. XMP: yes; retail: the same code.
+- XMP's CD key: the game server only stores each client's hash (`AUTH HASH=`, `ULevel::NotifyReceivedText`) and
+  uses it as the salt of the package checksums it sends; nothing compares two clients' hashes. Only the internet
+  master server (GameSpy's, gone) approved keys. Natively and on the web there is no registry key, so every client
+  sends the empty key's hash: two native clients with the same blank key and name join a native dedicated server
+  and stay (four minutes, no kick). XMP: this is XMP.
 
 ## Core: compiler portability (GCC/clang outside MSVC)
 
