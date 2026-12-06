@@ -255,9 +255,12 @@ Engine.dll in place of DirectMusic. Always give `--out` a folder of your own.
 | `ucc-bin verifyclasses` | the C++ layouts of the native classes against the game's script packages |
 | `tools/dev/sync-android-ini.py --check` | `Engine/Config/android/` is the native set with its Android differences |
 
-`U2_DISPLAY=egl` runs a native program with no X display at all, drawing on the GPU through EGL's device platform
-(SDL's offscreen driver): for a machine whose desktop has no output to pace frames by, where a rootful Xwayland
-presents about one frame a second (`tools/test/private-display.sh`; not for wine).
+The private displays (`tools/test/private-display.sh`) draw on the GPU: a rootful Xwayland on the desktop where a
+Wayland session runs (`U2_DISPLAY=gpu`); else a nested KWin with a virtual framebuffer, whose Xwayland listens on the
+display the caller names (`U2_DISPLAY=kwin`, `tools/test/kwin-display.py`), for a machine whose desktop has no output
+to pace frames by (there a rootful Xwayland presents about one frame a second). `U2_DISPLAY=egl` runs a native program
+with no X display at all, drawing through EGL's device platform (SDL's offscreen driver; not for wine);
+`U2_DISPLAY=soft` is Xvfb with software GL.
 
 `tools/test/xrun.sh <System> <seconds> <program> [args]` runs anything on a private Xvfb display (a `.exe` under
 wine, `WINEPREFIX` default `<repo>/../.cache/wine`).

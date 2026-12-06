@@ -2257,5 +2257,8 @@ glue injected on `Module.UE` (the frontend's `docs/02`, `docs/05`, `docs/10`). R
 - XMP: `U2_DISPLAY=egl` (`tools/test/private-display.sh`, `xrun.sh`): no X display, the native program draws on the
   GPU through EGL's device platform (`SDL_VIDEODRIVER=offscreen`; NVIDIA's 32-bit `libEGL_nvidia`). On a machine
   whose KWin has no output (no monitor), a rootful Xwayland presents about one frame a second and a test run crawls
-  (the game waits in `SDL_GL_SwapWindow`); offscreen, XMP-Garden's 310 fixed ticks take five seconds. Wine still needs
-  an X display. XMP: yes.
+  (the game waits in `SDL_GL_SwapWindow`); offscreen, XMP-Garden's 310 fixed ticks take five seconds. For X clients
+  (wine, the scenarios' xdotool) `U2_DISPLAY=kwin` (the default without a Wayland session): `tools/test/kwin-display.py`
+  starts `kwin_wayland --virtual --xwayland` with the X display's listening sockets made beforehand
+  (`--xwayland-fd`, `--xwayland-display`), so the caller's `:N` is a GPU display with a virtual output's pacing
+  (the same 310 ticks: ten seconds, the same random number as offscreen). XMP: yes.
