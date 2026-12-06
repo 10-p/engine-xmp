@@ -21,7 +21,7 @@
 #include <string.h>
 #include <strings.h>
 #include <locale.h>
-#if U2_RETAIL && defined(__i386__) && !defined(__SSE2_MATH__)
+#if defined(__i386__) && !defined(__SSE2_MATH__)
 #include <fpu_control.h>
 #endif
 
@@ -163,7 +163,6 @@ static void ApplyIniOverrides()
 	unguard;
 }
 
-#if U2_RETAIL
 //
 // Whether an ini's device names a package only the Windows game has.
 //
@@ -174,10 +173,10 @@ static UBOOL IsWindowsDevice( const TCHAR* Device, const TCHAR* Package )
 }
 
 //
-// The retail inis name Windows devices ([Engine.Engine] ViewportManager=WinDrv.WindowsClient,
-// RenderDevice=D3DDrv.D3DRenderDevice, ...): this build's take their place, and the client's settings of
-// [WinDrv.WindowsClient] carry over to [SDL2Drv.SDL2Client] where that section does not set them.
-// (ALAudio.ALAudioSubsystem is this build's too.)
+// The game's inis name Windows devices ([Engine.Engine] ViewportManager=WinDrv.WindowsClient,
+// RenderDevice=D3DDrv.D3DRenderDevice, and XMP's software renderer PixoDrv): this build's take their place, and the
+// client's settings of [WinDrv.WindowsClient] carry over to [SDL2Drv.SDL2Client] where that section does not set
+// them. (ALAudio.ALAudioSubsystem is this build's too.)
 //
 static void ReplaceWindowsDevices()
 {
@@ -241,7 +240,7 @@ static void ReplaceWindowsDevices()
 		for( INT i=0; i<ARRAY_COUNT(Keys); i++ )
 		{
 			FString Device = GConfig->GetStr( TEXT("Engine.Engine"), Keys[i], TEXT("System") );
-			UBOOL Replace = IsWindowsDevice( *Device, TEXT("D3DDrv") );
+			UBOOL Replace = IsWindowsDevice( *Device, TEXT("D3DDrv") ) || IsWindowsDevice( *Device, TEXT("PixoDrv") );
 #if defined(__ANDROID__) || defined(__EMSCRIPTEN__)
 			Replace = Replace || IsWindowsDevice( *Device, TEXT("OpenGLDrv") );
 #endif
@@ -292,7 +291,6 @@ static void AddPadBindings()
 		debugf( NAME_Init, TEXT("[Engine.Input]: %i game pad bindings of DefUser.ini added to the user ini"), Added );
 	unguard;
 }
-#endif
 
 /*-----------------------------------------------------------------------------
 	The launcher's commands on the game's console.
@@ -332,10 +330,8 @@ static UEngine* InitEngine()
 		delete Ar;
 #endif
 
-#if U2_RETAIL
 	ReplaceWindowsDevices();
 	AddPadBindings();
-#endif
 
 	// Update first-run.
 	INT FirstRun=0;
@@ -537,7 +533,7 @@ int main( int argc, char* argv[] )
 	INT ErrorLevel = 0;
 	GIsStarted     = 1;
 
-#if U2_RETAIL && defined(__i386__) && !defined(__SSE2_MATH__)
+#if defined(__i386__) && !defined(__SSE2_MATH__)
 	// The x87 as Windows sets it for a process, and so as the stock game computes: 53-bit precision, round to
 	// nearest, every exception masked (0x27f; its Direct3D device keeps it, D3DCREATE_FPU_PRESERVE). Linux starts
 	// at 64 bits. Threads made later inherit it.
@@ -567,6 +563,13 @@ int main( int argc, char* argv[] )
 #if defined(__EMSCRIPTEN__)
 		// The web's program is Emscripten's "this.program": the game's name all the same.
 		strcpy( GModule, "Unreal2" );
+#endif
+#else
+		// As U2XMP.exe has it: U2XMP.ini, U2XMP.log, the files the game ships.
+		if( !strcasecmp( GModule, "u2xmp" ) )
+			strcpy( GModule, "U2XMP" );
+#if defined(__EMSCRIPTEN__)
+		strcpy( GModule, "U2XMP" );
 #endif
 #endif
 	}

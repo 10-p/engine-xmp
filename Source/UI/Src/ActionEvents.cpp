@@ -357,11 +357,8 @@ void CutsceneTimedEvent::Tick( float DeltaTime )
 #define WITH_FEAST 0
 #endif
 #else
-#if _MSC_VER
+// FEAST: the drop's MSVC libraries in the stock-layout build, ours (Source/Feast, portable) elsewhere.
 #define WITH_FEAST 1
-#else
-#define WITH_FEAST 0
-#endif
 #endif
 #if WITH_FEAST
 #include "FeastExpressions.h"
