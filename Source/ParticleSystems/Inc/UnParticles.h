@@ -96,7 +96,9 @@ public:
 	virtual void Serialize( FArchive& Ar )
 	{
 		Ar << Location << LastLocation << Velocity << LifeSpan << StasisTimer << AdditionalVars;
+#if U2_RETAIL
 		if( Ar.LicenseeVer() >= LVERSION_PARTICLE_CHILD )
+#endif
 			Ar << bChild;
 	}
 	virtual void Destroy();
@@ -125,7 +127,9 @@ public:
 	{
 		Super::Serialize(Ar);
 		Ar << SpriteIndex << CoronaIndex << Color << Alpha << Size << InitialLifeSpan;
+#if U2_RETAIL
 		if( Ar.LicenseeVer() >= LVERSION_PARTICLE_CORONA_OPTIMIZATION )
+#endif
 			Ar << LastTraceTime << LastTraceResult;
 
 		// These should never have been serialized -- since it Level.TimeSeconds may get really large while editing a level.
@@ -435,6 +439,7 @@ public:
 -----------------------------------------------------------------------------*/
 
 //------------------------------------------------------------------------------
+#if U2_RETAIL
 inline bool ABreakableGlass::NearHitLocation( FVector& P, INT Depth )
 {
 	guard(ABreakableGlass::NearHitLocation);
@@ -469,4 +474,5 @@ inline FLOAT ABreakableGlass::CalcStasisTime( UParticle* Particle )
 
 	unguard;
 }
+#endif
 

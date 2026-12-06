@@ -29,9 +29,14 @@ IMPLEMENT_CLASS(UGameEngine);
 void UGameEngine::PaintProgress()
 {
 	guard(PaintProgress);
+#if !U2_RETAIL
+    if( !Client || Client->Viewports.Num()==0 )
+        return;
+#endif
 
 	UViewport* Viewport=Client->Viewports(0);
 
+#if U2_RETAIL
 	FVector SavedFlashFog   = Viewport->Actor->FlashFog;
 	Viewport->Actor->FlashFog = FVector(0.f,0.1f,0.25f);
 	FVector SavedFlashScale = Viewport->Actor->FlashScale;
@@ -40,7 +45,22 @@ void UGameEngine::PaintProgress()
 	Draw( Viewport, 1, NULL, NULL );
 	if( FramePresentPending )
 	{
+#else
+    if( !Viewport || !Viewport->Canvas || !Viewport->RI )
+        return;
+
+    Viewport->Canvas->Update();
+	Viewport->RI->Clear(0,FColor(0,0,0),1,1.0f);
+
+	Draw(Viewport);
+
+    //if ( Viewport->Canvas->pCanvasUtil )
+    //    Viewport->Canvas->pCanvasUtil->Flush();
+
+	if( Viewport->PendingFrame )
+#endif
 		Viewport->Present();
+#if U2_RETAIL
 		FramePresentPending = 0;
 	}
 
@@ -104,6 +124,7 @@ void UGameEngine::UpdateProgress()
 			FramePresentPending = 0;
 		}
 	}
+#endif
 
 	unguard;
 }
@@ -265,26 +286,40 @@ static void ValidateIP()
 // Initialize the game engine.
 //
 // (0x10640d90 of the stock DLL; UGameEngine::Init reads it from the ini file and nothing of the code read so far uses it.)
+#if U2_RETAIL
 static FString GEngineHeader;
 
 // The dynamic music (retail only; Src/Retail/UnMusicScript.cpp).
 ENGINE_API void DMSendEvents( ULevel* Level );
 ENGINE_API void DMShutdown();
+#endif
 
 void UGameEngine::Init()
 {
 	guard(UGameEngine::Init);
 
 	// (The retail game's Init: stock 0x1038f460.)
+#if U2_RETAIL
 	check(sizeof(*this)==GetClass()->GetPropertiesSize());
 
 	// Core's table of native function pointers.
 	InitGNativeUFunctionPtrs();
+#else
+	if(sizeof(*this) != GetClass()->GetPropertiesSize())
+		appErrorf(TEXT("GameEngine size mismatch: UScript=%i Native=%i"),GetClass()->GetPropertiesSize(),sizeof(*this));
+#endif
 
 	// Call base.
 	UEngine::Init();
 
+#if U2_RETAIL
 	GEngineHeader = GConfig->GetStr( TEXT("Engine.Engine"), TEXT("Header") );
+#else
+#if IP_CHECKING
+	// Validate user's ip address.
+	ValidateIP();
+#endif
+#endif
 
 	// Init variables.
 	GLevel = NULL;
@@ -299,6 +334,9 @@ void UGameEngine::Init()
 		LoadClass<UClient>( NULL, TEXT("Engine.Client"), NULL, LOAD_NoFail, NULL );
 		UClass* ClientClass = StaticLoadClass( UClient::StaticClass(), NULL, TEXT("ini:Engine.Engine.ViewportManager"), NULL, LOAD_NoFail, NULL );
 		Client = ConstructObject<UClient>( ClientClass );
+#if !U2_RETAIL
+		VERIFY_CLASS_OFFSET(U,Client,LastCurrent);
+#endif
 		Client->Init( this );
 
 		// Init Render Device
@@ -313,6 +351,28 @@ void UGameEngine::Init()
 
 	// Load the entry level.
 	FString Error;
+#if !U2_RETAIL
+	MD5Package = LoadPackage( NULL, TEXT("Packages.md5"), 0 );
+
+	if (!MD5Package)
+        appErrorf(LocalizeError(TEXT("FailedMD5Load"),TEXT("Engine")), TEXT("Packages.md5"));
+    else
+    {
+	    // Build the PackageValidation Array for quick lookup
+	    for( FObjectIterator It; It; ++It )
+	    {
+		    UPackageCheckInfo *Info = Cast<UPackageCheckInfo>(*It);
+		    if(Info && Info->IsIn( MD5Package ) )
+			    PackageValidation.AddItem(Info);
+	    }
+    }
+
+	DefaultMD5();
+
+	bCheatProtection = !(ParseParam( appCmdLine(), TEXT("nocheat") ) );	
+	if (!bCheatProtection)
+		GWarn->Logf(TEXT("Cheat protection disabled"));
+#endif
 	if( Client )
 	{
 		if( !LoadMap( FURL(TEXT("Entry")), NULL, NULL, Error ) )
@@ -320,6 +380,7 @@ void UGameEngine::Init()
 		Exchange( GLevel, GEntry );
 
 		// The controller the loading screens are seen through: at the entry level's LevelLoadingView, if it has one.
+#if U2_RETAIL
 		if( !LevelLoadingController )
 		{
 			TObjectIterator<ALevelLoadingView> It;
@@ -328,6 +389,7 @@ void UGameEngine::Init()
 			else
 				LevelLoadingController = (APlayerController*)GEntry->SpawnActor( APlayerController::StaticClass(), NAME_None, FVector(0,0,0), FRotator(0,0,0) );
 		}
+#endif
 	}
 
 	// Create default URL.
@@ -367,23 +429,42 @@ void UGameEngine::Init()
 		// Create console.
 		UClass* ConsoleClass = StaticLoadClass( UConsole::StaticClass(), NULL, TEXT("ini:Engine.Engine.Console"), NULL, LOAD_NoFail, NULL );
 		Viewport->Console = ConstructObject<UConsole>( ConsoleClass );
+#if !U2_RETAIL
+		InitAudio();
+		if( Audio )
+			Audio->SetViewport( Viewport );
+#endif
 
 		// Spawn play actor.
 		FString Error;
 		if( !GLevel->SpawnPlayActor( Viewport, ROLE_SimulatedProxy, URL, Error ) )
 			appErrorf( TEXT("%s"), *Error );
+#if !U2_RETAIL
+		if( Audio )
+			Audio->SetViewport( Viewport );
+#endif
 
 		Viewport->Console->_Init( Viewport );
+#if U2_RETAIL
 		GLevel->GetLevelInfo()->Game->eventNotifyHack();
+#endif
 
 		Viewport->Input->Init( Viewport );
 		Viewport->OpenWindow( 0, 0, (INT) INDEX_NONE, (INT) INDEX_NONE, (INT) INDEX_NONE, (INT) INDEX_NONE );
+#if U2_RETAIL
 		GLevel->DetailChange( Viewport->RenDev->HighDetailActors );
 
 		// Initialize Audio.
 		InitAudio();
 		if( Audio )
 			Audio->SetViewport( Viewport );
+#else
+		GLevel->DetailChange(
+			Viewport->RenDev->SuperHighDetailActors ? DM_SuperHigh :
+			Viewport->RenDev->HighDetailActors ? DM_High :
+			DM_Low
+			);
+#endif
 	}
 	debugf( NAME_Init, TEXT("Game engine initialized") );
 
@@ -532,7 +613,11 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	}
 	else if( (GIsServer && !GIsClient) && ParseCommand( &Str, TEXT("SAY") ) )
 	{
+#if U2_RETAIL
 		GLevel->GetLevelInfo()->Game->eventBroadcast(NULL, Str, NAME_None);
+#else
+		GLevel->GetLevelInfo()->Game->eventBroadcast(NULL, Str, NAME_None, NULL);
+#endif
 		return 1;
 	}
 	else if( ParseCommand(&Str, TEXT("DISCONNECT")) )
@@ -791,6 +876,158 @@ static void MatchViewportsToActors( UClient* Client, ULevel* Level, const FURL& 
 	}
 	unguardf(( TEXT("(%s)"), *Level->URL.Map ));
 }
+#if !U2_RETAIL
+void UGameEngine::DefaultMD5()
+{
+	guard(GameEngine::DefaultMD5);
+
+	TArray<FString> EditPackages;
+	TMultiMap<FString,FString>* Sec = GConfig->GetSectionPrivate(TEXT("Editor.EditorEngine"),0,1);
+	Sec->MultiFind( FString(TEXT("EditPackages")), EditPackages );
+
+	UMasterMD5Commandlet* MasterMD5 = new UMasterMD5Commandlet;
+
+	FString MD5;
+	FString GUID;
+
+	for (INT i=0; i<EditPackages.Num(); i++)
+	{
+		if (MasterMD5->DoQuickMD5(*FString::Printf(TEXT("%s.u"),*EditPackages(i)), MD5, GUID) )
+			AddMD5(*GUID,*MD5,0);
+	}
+
+	unguard;
+}
+
+void UGameEngine::AddMD5(const TCHAR* GUID, const TCHAR* MD5, int Revision)
+{
+	guard(GameEngine::AddMD5);
+
+	for (INT i=0;i<PackageValidation.Num();i++)
+	{
+		if (!appStricmp(GUID, *PackageValidation(i)->PackageID) )
+		{
+			if (PackageValidation(i)->RevisionLevel < Revision)
+			{
+				debugf(TEXT("Updating Revision level for %s to %i"),GUID, Revision);
+				PackageValidation(i)->RevisionLevel = Revision;
+			}
+
+			for (INT j=0;j<PackageValidation(i)->AllowedIDs.Num();j++)
+			{
+				if (!appStricmp(MD5, *PackageValidation(i)->AllowedIDs(j)) )
+				{
+					debugf(TEXT("Updating Revision level for %s to %i"),GUID, Revision);
+					return;		// Already in DB
+				}
+			}
+
+			debugf(TEXT("Updating MD5 for %s [%s]"),GUID,MD5);
+			new(PackageValidation(i)->AllowedIDs)FString( FString::Printf(TEXT("%s"),MD5));
+			return;
+		}
+	}
+
+	// Add everything
+
+	debugf(TEXT("Adding MD5 Entry for %s [%s]"),GUID,MD5);
+
+	INT Index = PackageValidation.Num();
+	PackageValidation.AddItem(ConstructObject<UPackageCheckInfo>(UPackageCheckInfo::StaticClass(),MD5Package,NAME_None,RF_Public));
+	PackageValidation(Index)->PackageID = FString::Printf(TEXT("%s"),GUID);
+	new(PackageValidation(Index)->AllowedIDs)FString(FString::Printf(TEXT("%s"),MD5));
+
+	PackageValidation(Index)->Native = true;
+	PackageValidation(Index)->RevisionLevel = Revision;
+
+	unguard;
+}
+
+// 
+// Save the MD5 database to disk
+
+void UGameEngine::SaveMD5Database()
+{
+	guard(GameEngine::SaveMD5Database);
+
+	if (MD5Package)
+	{
+		debugf(TEXT("Saving Packages.md5..."));
+		SavePackage(MD5Package,NULL,RF_Public,TEXT("Packages.md5"),GWarn,NULL);
+	}
+	else
+		debugf(TEXT("Could not save Packages.MD5"));
+
+	unguard;
+}
+
+//
+// Updates the MD5 database with any MD5's loaded in memory.
+
+void UGameEngine::ServerUpdateMD5()
+{
+
+	guard(UGameEngine::ServerUpdateMD5);
+
+	// Check to see if any "Non-Approved" packages are laying around
+
+	TArray<UObject*> ObjLoaders = UObject::GetLoaderList(); 
+
+	int Found;
+	for( INT i=0; i<ObjLoaders.Num(); i++ )
+	{
+		ULinker* Linker = CastChecked<ULinker>( ObjLoaders(i) );
+		if ( Linker->LinksToCode() )
+		{
+			Found=-1;
+			for (INT k=0;k<PackageValidation.Num();k++)
+			{
+				if ( !appStricmp(Linker->Summary.Guid.String(),*PackageValidation(k)->PackageID) )
+				{
+					Found = k;
+					break;
+				}
+			}
+
+			if (Found>=0)	// Check the MD5
+			{
+				INT l;
+				for (l=0;l<PackageValidation(Found)->AllowedIDs.Num();l++)
+				{
+					if ( !appStricmp(*PackageValidation(Found)->AllowedIDs(l),*Linker->QuickMD5()) )
+					{
+						Found=-1;
+						break;
+					}
+				}
+
+				if ( Found>=0 )	// We need to add this id
+				{
+					new(PackageValidation(Found)->AllowedIDs)FString(Linker->QuickMD5());
+					debugf(TEXT("Adding temporary MD5 entry for %s"),Linker->LinkerRoot->GetFullName());
+				}
+			}
+			else	// Create a whole new entry
+			{
+
+				Found = PackageValidation.Num();
+				PackageValidation.AddItem(ConstructObject<UPackageCheckInfo>(UPackageCheckInfo::StaticClass(),MD5Package,NAME_None,RF_Public));
+				PackageValidation(Found)->PackageID = FString::Printf(TEXT("%s"),Linker->Summary.Guid.String());
+				new(PackageValidation(Found)->AllowedIDs)FString(Linker->QuickMD5());
+				PackageValidation(Found)->Native = false;
+				PackageValidation(Found)->RevisionLevel = 0;
+
+				debugf(TEXT("Adding temporary MD5 Database record for %s [%s]"),Linker->LinkerRoot->GetFullName(),*Linker->QuickMD5());
+			}
+				
+		}
+	}
+
+	unguard;
+
+
+}
+#endif
 
 //
 UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FString& Error )
@@ -798,6 +1035,10 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 	guard(UGameEngine::Browse);
 	Error = TEXT("");
 	const TCHAR* Option;
+#if !U2_RETAIL
+	if( Audio )
+		Audio->LeaveVoiceChat();
+#endif
 
 	// Convert .unreal link files.
 	const TCHAR* LinkStr = TEXT(".unreal");//!!
@@ -862,7 +1103,11 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 		if( GLevel && GLevel->GetLevelInfo()->HubStackLevel>0 )
 		{
 			TCHAR Filename[256], SavedPortal[256];
+#if U2_RETAIL
 			appSprintf( Filename, TEXT("%s\\Game%i.usa"), *GSys->SavePath, GLevel->GetLevelInfo()->HubStackLevel-1 );	// (a URL: a '/' would start its portal)
+#else
+			appSprintf( Filename, TEXT("%s") PATH_SEPARATOR TEXT("Game%i.usa"), *GSys->SavePath, GLevel->GetLevelInfo()->HubStackLevel-1 );
+#endif
 			appStrcpy( SavedPortal, *URL.Portal );
 			URL = FURL( &URL, Filename, TRAVEL_Partial );
 			URL.Portal = SavedPortal;
@@ -874,8 +1119,10 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 	{
 		// Handle restarting.
 		guard(RestartURL);
+#if U2_RETAIL
 		if( GLevel->GetLevelInfo()->Game )
 			GLevel->GetLevelInfo()->Game->eventNotifyLevelRestart();
+#endif
 		URL = LastURL;
 		unguard;
 	}
@@ -883,7 +1130,11 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 	{
 		// Handle loadgame.
 		guard(LoadURL);
+#if U2_RETAIL
 		FString Error, Temp=FString::Printf( TEXT("%s\\Save%i.usa?load"), *GSys->SavePath, appAtoi(Option) );	// (a URL: a '/' would start its portal)
+#else
+		FString Error, Temp=FString::Printf( TEXT("%s") PATH_SEPARATOR TEXT("Save%i.usa?load"), *GSys->SavePath, appAtoi(Option) );
+#endif
 		if( LoadMap(FURL(&LastURL,*Temp,TRAVEL_Partial),NULL,NULL,Error) )
 		{
 			// Copy the hub stack.
@@ -914,7 +1165,16 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 	{
 		// Local map file.
 		guard(LocalMapURL);
+#if U2_RETAIL
 		return LoadMap( URL, NULL, TravelInfo, Error )!=NULL;
+#else
+		UBOOL MapRet = LoadMap( URL, NULL, TravelInfo, Error )!=NULL;
+
+		//if (MapRet && GIsServer)
+		//	ServerUpdateMD5();
+
+		return MapRet;
+#endif
 		unguard;
 	}
 	else if( URL.IsInternal() && GIsClient )
@@ -945,7 +1205,9 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 	{
 		// External URL.
 		guard(ExternalURL);
+#if U2_RETAIL
 		Client->Viewports(0)->Exec(TEXT("ENDFULLSCREEN"));
+#endif
 		appLaunchURL( *URL.String(), TEXT(""), &Error );
 		unguard;
 		return 0;
@@ -959,15 +1221,27 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 void UGameEngine::NotifyLevelChange()
 {
 	guard(UGameEngine::NotifyLevelChange);
+#if !U2_RETAIL
+	if( Client && Client->Viewports.Num() )
+		for( INT x = 0 ; x < Client->Viewports.Num() ; x++ )
+			Client->Viewports(x)->bRenderCinematics = 0;
+#endif
 
 	if( Client && Client->Viewports.Num() && Client->Viewports(0)->Console )
+#if U2_RETAIL
 	{
+#endif
 		Client->Viewports(0)->Console->eventNotifyLevelChange();
+#if U2_RETAIL
 		GLevel->GetLevelInfo()->Game->eventNotifyLevelChange();
 
 		// Make sure cinematic view is turned off when the level changes
 		Client->Viewports(0)->bRenderCinematics = 0;
 	}
+#else
+	if ( Audio )
+		Audio->Exec(TEXT("StopMusic"));
+#endif
 
 	unguard;	
 }
@@ -978,9 +1252,12 @@ void UGameEngine::NotifyLevelChange()
 //
 void UGameEngine::FixUpLevel( )
 {
+#if U2_RETAIL
 	guard(UGameEngine::FixUpLevel);
+#endif
 
 	debugf(TEXT("Level is %s"), GLevel->GetFullName());
+#if U2_RETAIL
 #if U2_RETAIL
 	// The stock logs the path sizes here (ULevel's slot 0xb0) and leaves the actor list as loaded: the empty
 	// slots after the level info stay, so no dynamic actor ends up among the first two, which are never ticked.
@@ -1021,6 +1298,7 @@ void UGameEngine::FixUpLevel( )
 		appErrorf( TEXT("Level contains %d navigation points with errors. See log file for details."), NumErrors );
 
 	unguard;
+#endif
 }
 //
 // Load a map.
@@ -1032,6 +1310,7 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 	// (The retail game's LoadMap: stock 0x10390f00.)
 
 	// The loading bar: how many actors the level had when it was loaded last (UpdateProgress counts them again).
+#if U2_RETAIL
 	FString LevelName = URL.Map.InStr(TEXT("."))>=0 ? URL.Map.Left(URL.Map.InStr(TEXT("."))) : URL.Map;
 	if( LevelName==TEXT("") )
 		LevelName = TEXT("Default");
@@ -1041,12 +1320,14 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 		debugf( NAME_Init, TEXT("Warning: [%s] Level-loading information not found, progress bar will not function properly"), *LevelName );
 	}
 	LevelLoadingActorCount = 0;
+#endif
 
 	Error = TEXT("");
 	debugf( NAME_Log, TEXT("LoadMap: %s"), *URL.String() );
 	GInitRunaway();
 
 	// Notify of the level change, before we dissociate Viewport actors
+#if U2_RETAIL
 	guard(NotifyLevelChange);
 	if( GLevel )
 		NotifyLevelChange();
@@ -1054,11 +1335,13 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 
 	if( Audio )
 		Audio->Exec( TEXT("MP3 STOP") );
+#endif
 
 	// Remember current level's stack level.
 	INT SavedHubStackLevel = GLevel ? GLevel->GetLevelInfo()->HubStackLevel : 0;
 
 	// Display loading screen.
+#if U2_RETAIL
 	guard(LoadingScreen);
 	if( Client && Client->Viewports.Num() && GLevel )
 	{
@@ -1070,6 +1353,7 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 		GLevel->GetLevelInfo()->LevelAction = LEVACT_None;
 	}
 	unguard;
+#endif
 
 	// Get network package map.
 	UPackageMap* PackageMap = NULL;
@@ -1080,7 +1364,11 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 	UObject* MapParent = NULL;
 	guard(VerifyPackages);
 	try
+#if U2_RETAIL
 	{ APP_THROWF_CATCHER
+#else
+	{
+#endif
 		BeginLoad();
 		if( Pending )
 		{
@@ -1116,9 +1404,33 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
         #else
         TCHAR *e = ANSI_TO_TCHAR(CatchError);
         #endif
+#if !U2_RETAIL
+		debugf( TEXT("LoadMap failed: %s"), e );
+#endif
 		SetProgress( LocalizeError(TEXT("UrlFailed"),TEXT("Core")), e, 6.f );
 		return NULL;
 	}
+#if !U2_RETAIL
+	unguard;
+
+	// Display loading screen.
+	guard(LoadingScreen);
+	if( Client && Client->Viewports.Num() && GLevel && !URL.HasOption(TEXT("quiet")) )
+	{
+		GLevel->GetLevelInfo()->LevelAction = LEVACT_Loading;
+		GLevel->GetLevelInfo()->Pauser = NULL;
+		PaintProgress();
+		if( Audio )
+			Audio->SetViewport( Audio->GetViewport() );
+		GLevel->GetLevelInfo()->LevelAction = LEVACT_None;
+	}
+	unguard;
+
+	// Notify of the level change, before we dissociate Viewport actors
+	guard(NotifyLevelChange);
+	if( GLevel )
+		NotifyLevelChange();
+#endif
 	unguard;
 
 	// Dissociate Viewport actors.
@@ -1164,32 +1476,56 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 			appSprintf( Filename, TEXT("%s") PATH_SEPARATOR TEXT("Game%i.usa"), *GSys->SavePath, SavedHubStackLevel );
 			SavePackage( GLevel->GetOuter(), GLevel, 0, Filename, GLog );
 		}
+#if !U2_RETAIL
+#ifdef WITH_KARMA
+		if(!GIsEditor) // dont need to do this in editor - no Karma runs.
+		{
+			// To save memory, we remove Karma from all actors before loading the new level.
+			for( INT iActor=0; iActor<GLevel->Actors.Num(); iActor++ )
+			{
+				AActor* actor = GLevel->Actors(iActor);
+				if(actor)
+				{
+					KTermActorKarma(actor);
+				}
+			}
+		}
+#endif
+#endif
 		GLevel = NULL;
 	}
 	unguard;
 
 	// The old level's timers go with it.
+#if U2_RETAIL
 	FTimerManager::FreeInstance();
+#endif
 
 	// Load the level and all objects under it, using the proper Guid. The entry level shows the loading message
 	// meanwhile, and every actor that is loaded moves the loading bar (GIsLoadingLevel).
 	guard(LoadLevel);
+#if U2_RETAIL
 	GIsLoadingLevel = 1;
 	if( GEntry )
 		GEntry->GetLevelInfo()->LevelAction = LEVACT_Loading;
+#endif
 	GLevel = LoadObject<ULevel>( MapParent, TEXT("MyLevel"), *URL.Map, LOAD_NoFail, NULL );
+#if U2_RETAIL
 	if( GEntry )
 		GEntry->GetLevelInfo()->LevelAction = LEVACT_None;
 	GIsLoadingLevel = 0;
+#endif
 	unguard;
 
 	// Remember the count of actors for the next time's loading bar.
+#if U2_RETAIL
 	if( LevelLoadingActorCount )
 		GConfig->SetInt( TEXT("LevelLoadingData"), *LevelName, LevelLoadingActorCount );
 
 	if( GEntry )
 		GEntry->GetLevelInfo()->LevelAction = LEVACT_Initializing;
 	UpdateProgress();
+#endif
 
 	// If pending network level.
 	if( Pending )
@@ -1285,12 +1621,65 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 	if( TravelInfo )
 		GLevel->TravelInfo = *TravelInfo;
 	unguard;
+#if !U2_RETAIL
+	if( GLevel->Engine->GRenDev && GLevel->Engine->GRenDev->Is3dfx )
+	{
+		for( TObjectIterator<UModifier> It; It; ++It )
+		{
+			if( It->Material && It->Material->IsA(UCubemap::StaticClass()) )
+				It->Material = NULL;
+		}
+
+		for( TObjectIterator<UCombiner> It; It; ++It )
+		{
+			if( It->Material1 && It->Material1->IsA(UCubemap::StaticClass()) )
+			{
+				It->Material1 = It->Material2;
+				It->Material2 = NULL;
+			}
+			if( It->Material2 && It->Material2->IsA(UCubemap::StaticClass()) )
+				It->Material2 = NULL;
+		}
+
+		for( TObjectIterator<UShader> It; It; ++It )
+		{
+			if( It->Diffuse && It->Diffuse->IsA(UCubemap::StaticClass()) )
+				It->Diffuse = NULL;
+
+			if( It->Opacity && It->Opacity->IsA(UCubemap::StaticClass()) )
+				It->Opacity = NULL;
+
+			if( It->Specular && It->Specular->IsA(UCubemap::StaticClass()) )
+				It->Specular = NULL;
+
+			if( It->SpecularityMask && It->SpecularityMask->IsA(UCubemap::StaticClass()) )
+				It->SpecularityMask = NULL;
+
+			if( It->SelfIllumination && It->SelfIllumination->IsA(UCubemap::StaticClass()) )
+				It->SelfIllumination = NULL;
+
+			if( It->SelfIlluminationMask && It->SelfIlluminationMask->IsA(UCubemap::StaticClass()) )
+				It->SelfIlluminationMask = NULL;
+
+			if( It->Detail && It->Detail->IsA(UCubemap::StaticClass()) )
+				It->Detail = NULL;
+		}
+	}
+#endif
 
 	// Purge unused objects and flush caches.
 	guard(Cleanup);
 	if( appStricmp(GLevel->GetOuter()->GetName(),TEXT("Entry"))!=0 )
 	{
 		Flush(0);
+#if !U2_RETAIL
+		UViewport* Viewport = NULL;
+		if ( Audio )
+		{
+			Viewport = Audio->GetViewport();
+			Audio->SetViewport( NULL );
+		}
+#endif
 		{for( TObjectIterator<AActor> It; It; ++It )
 			if( It->IsIn(GLevel->GetOuter()) )
 				It->SetFlags( RF_EliminateObject );}
@@ -1298,6 +1687,19 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 			if( GLevel->Actors(i) )
 				GLevel->Actors(i)->ClearFlags( RF_EliminateObject );}
 		CollectGarbage( RF_Native );
+#if !U2_RETAIL
+		if( Audio )
+		{
+			for( INT i=0; i<Client->Viewports.Num(); i++ )
+			{
+				if( Client->Viewports(i) == Viewport )
+				{
+					Audio->SetViewport( Viewport );
+					break;
+				}
+			}
+		}
+#endif
 	}
 	unguard;
 
@@ -1306,6 +1708,7 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 		Audio->CleanUp();
 
 	// An actor that is in the list twice would be ticked and destroyed twice.
+#if U2_RETAIL
 	INT NumDuplicates = 0;
 	for( INT i=0; i<GLevel->Actors.Num(); i++ )
 		if( GLevel->Actors(i) )
@@ -1317,6 +1720,7 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 				}
 	if( NumDuplicates )
 		appErrorf( TEXT("Actor list contains multiple entries (%d). See log file for details. Use clean command to fix."), NumDuplicates, GLevel->GetOuter()->GetName() );
+#endif
 
 	// Init collision.
 	GLevel->SetActorCollision( 1 );
@@ -1408,9 +1812,26 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 	unguard;
 
 	// Init detail.
+#if U2_RETAIL
 	Info->bHighDetailMode = 1;
 	if(Client && Client->Viewports.Num() && Client->Viewports(0)->RenDev && !Client->Viewports(0)->RenDev->HighDetailActors)
 		Info->bHighDetailMode = 0;
+#else
+	Info->DetailMode = DM_SuperHigh;
+	if(Client && Client->Viewports.Num() && Client->Viewports(0)->RenDev)
+	{
+		if(Client->Viewports(0)->RenDev->SuperHighDetailActors)
+			Info->DetailMode = DM_SuperHigh;
+		else if(Client->Viewports(0)->RenDev->HighDetailActors)
+			Info->DetailMode = DM_High;
+		else
+			Info->DetailMode = DM_Low;
+	}
+
+	// Clear any existing stat graphs.
+	if(GStatGraph)
+		GStatGraph->Reset();
+#endif
 
 	// Init level gameplay info.
 	guard(BeginPlay);
@@ -1422,6 +1843,7 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 		FixUpLevel();
 
 		// Check that paths are valid: the level's stamp against the one this build asks for.
+#if U2_RETAIL
 		if( Info->NavigationPointList && Info->PathsRebuiltStamp < Info->RequiredPathsRebuiltStamp )
 		{
 			FString MapName = URL.String().Mid( 0, URL.String().InStr(TEXT("?")) );
@@ -1456,15 +1878,21 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 #else
 		debugf( NAME_Log, TEXT("|-------------------------------------------------------------------------------") );
 #endif
+#endif
 		debugf( NAME_Log, TEXT("Bringing %s up for play (%i)..."), GLevel->GetFullName(), appRound(GetMaxTickRate()) );
+#if !U2_RETAIL
+		GLevel->FinishedPrecaching = 0;
+#endif
 		GLevel->TimeSeconds = 0;
 		GLevel->GetLevelInfo()->TimeSeconds = 0;
 		GLevel->GetLevelInfo()->GetDefaultPhysicsVolume()->bNoDelete = true;
 
 		// The level's settings of sound range and clipping planes.
+#if U2_RETAIL
 		GAudioMaxRadiusMultiplier	= GLevel->GetLevelInfo()->AudioMaxRadiusMultiplier;
 		NEAR_CLIPPING_PLANE			= GLevel->GetLevelInfo()->NearClippingPlane;
 		FAR_CLIPPING_PLANE			= GLevel->GetLevelInfo()->FarClippingPlane;
+#endif
 
 		// Kill off actors that aren't interesting to the client.
 		if( !GLevel->IsServer() )
@@ -1538,6 +1966,13 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 		// Begin scripting.
 		for( INT i=0; i<GLevel->Actors.Num(); i++ )
 			if( GLevel->Actors(i) && !GLevel->Actors(i)->bScriptInitialized )
+#if !U2_RETAIL
+				GLevel->Actors(i)->eventPostNetBeginPlay();
+
+		// Begin scripting.
+		for( INT i=0; i<GLevel->Actors.Num(); i++ )
+			if( GLevel->Actors(i) && !GLevel->Actors(i)->bScriptInitialized )
+#endif
 				GLevel->Actors(i)->eventSetInitialState();
 
 		// Find bases
@@ -1550,6 +1985,7 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 					//find actor to attach self onto: by tag, then by name
 					for( INT j=0; j<GLevel->Actors.Num(); j++ )
 					{
+#if U2_RETAIL
 						if( GLevel->Actors(j) && GLevel->Actors(j)->Tag == GLevel->Actors(i)->AttachTag )
 						{
 							GLevel->Actors(i)->SetBase(GLevel->Actors(j), FVector(0,0,1), 0);
@@ -1561,15 +1997,23 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 						for( INT j=0; j<GLevel->Actors.Num(); j++ )
 						{
 							if( GLevel->Actors(j) && GLevel->Actors(j)->GetName() == *GLevel->Actors(i)->AttachTag )
+#else
+						if( GLevel->Actors(j) 
+							&& ((GLevel->Actors(j)->Tag == GLevel->Actors(i)->AttachTag) || (GLevel->Actors(j)->GetFName() == GLevel->Actors(i)->AttachTag))  )
+#endif
 							{
 								GLevel->Actors(i)->SetBase(GLevel->Actors(j), FVector(0,0,1), 0);
 								break;
 							}
 						}
 					}
+#if U2_RETAIL
 				}
 				else if( !GLevel->Actors(i)->Base && GLevel->Actors(i)->bCollideWorld
 				 &&	(GLevel->Actors(i)->IsA(ADecoration::StaticClass()) || GLevel->Actors(i)->IsA(APickup::StaticClass()) || GLevel->Actors(i)->IsA(APawn::StaticClass()))
+#else
+				else if( GLevel->Actors(i)->bCollideWorld && GLevel->Actors(i)->bShouldBaseAtStartup
+#endif
 				 &&	((GLevel->Actors(i)->Physics == PHYS_None) || (GLevel->Actors(i)->Physics == PHYS_Rotating)) )
 				{
 					 GLevel->Actors(i)->FindBase();
@@ -1578,8 +2022,33 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 		}
 
 		// The master map of what the server replicates.
+#if U2_RETAIL
 		if( !Client || URL.HasOption(TEXT("Listen")) )
 			BuildServerMasterMap( GLevel->NetDriver, GLevel );
+#else
+		for( INT i=0; i<GLevel->Actors.Num(); i++ ) 
+		{
+			if(GLevel->Actors(i))
+			{
+#ifdef WITH_KARMA
+				AActor* actor = GLevel->Actors(i);
+
+				if(actor->Physics != PHYS_Karma || !actor->KParams || !actor->KParams->IsA(UKarmaParams::StaticClass()))
+					continue;
+
+				UKarmaParams* kparams = Cast<UKarmaParams>(actor->KParams);
+
+				// If running below HighDetailPhysics, turn off karma dynamics for actors with bHighDetailOnly set true.
+				if(	GLevel->GetLevelInfo()->PhysicsDetailLevel < PDL_High && kparams->bHighDetailOnly )
+					KTermActorDynamics(actor);
+
+				// If dedicated server, turn off karma for actors with bHighDetailOnly or bClientsOnly
+				if(	GLevel->GetLevelInfo()->NetMode == NM_DedicatedServer && (kparams->bHighDetailOnly || kparams->bClientOnly) )					
+					KTermActorDynamics(actor);
+#endif
+			}
+		}
+#endif
 
 		Info->bStartup = 0;
 	}
@@ -1609,11 +2078,21 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 	unguard;
 
 	// Cleanup profiling.
+#if U2_RETAIL
 	guard(CleanupProfiling);
 	for( TObjectIterator<UFunction> It; It; ++It )
 		It->Calls = It->Cycles=0;
 	GTicks=1;
 	unguard;
+#else
+#if USCRIPT_PROFILE
+	guard(CleanupProfiling);
+	for( TObjectIterator<UFunction> It; It; ++It )
+		It->Calls = It->Cycles=0;
+	GTicks=1;
+	unguard;
+#endif
+#endif
 
 	// Client init.
 	guard(ClientInit);
@@ -1639,19 +2118,27 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 
 	// Reset console.
 	if( Client && Client->Viewports.Num() && Client->Viewports(0)->Console )
+#if U2_RETAIL
 	{
+#endif
 		Client->Viewports(0)->Console->LevelBegin();
+#if U2_RETAIL
 		GLevel->GetLevelInfo()->Game->eventNotifyHack();
 	}
 
 	// Init detail.
 	GLevel->DetailChange( Info->bHighDetailMode );
+#else
+	GLevel->DetailChange( (EDetailMode)Info->DetailMode );
+#endif
 
 	// Remember the URL.
 	guard(RememberURL);
+#if U2_RETAIL
 	if( !URL.GetOption(TEXT("load"),NULL) )
 		LastURL = GLevel->URL;
 	else
+#endif
 		LastURL = URL;
 	unguard;
 
@@ -1666,6 +2153,22 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 		URL.SaveURLConfig( TEXT("DefaultPlayer"), TEXT("Voice" ), TEXT("User") );
 		URL.SaveURLConfig( TEXT("DefaultPlayer"), TEXT("OverrideClass" ), TEXT("User") );
 	}
+#if !U2_RETAIL
+#ifdef WITH_KARMA
+	// Pre-allocate pool of KarmaTriListData structs
+	// Don't bother if bKNoInit is false
+	ALevelInfo* lInfo = GLevel->GetLevelInfo();
+	if(!lInfo->bKNoInit)
+	{
+		for(INT i=0; i<lInfo->MaxRagdolls; i++)
+		{
+			KarmaTriListData* list = (KarmaTriListData*)appMalloc(sizeof(KarmaTriListData), TEXT("RAGDOLL TRILIST"));
+			KarmaTriListDataInit(list);
+			GLevel->TriListPool.AddItem(list);
+		}
+	}
+#endif
+#endif
 
 #if U2_RETAIL
 	// Stock 0x103935f1 (the end of LoadMap, 0x10390f00): the game is told the level change is over (U2's game
@@ -1694,6 +2197,9 @@ void UGameEngine::Draw( UViewport* Viewport, UBOOL Blit, BYTE* HitData, INT* Hit
 	// If not up and running yet, don't draw.
 	if(!GIsRunning)
 		return;
+#if !U2_RETAIL
+	clock(GStats.DWORDStats( GEngineStats.STATS_Frame_RenderCycles ));
+#endif
 
 	// Determine the camera actor, location and rotation.
 	AActor*		CameraActor		= Viewport->Actor;
@@ -1701,15 +2207,38 @@ void UGameEngine::Draw( UViewport* Viewport, UBOOL Blit, BYTE* HitData, INT* Hit
 	FRotator	CameraRotation	= CameraActor->Rotation;
 
 	Viewport->Actor->eventPlayerCalcView(CameraActor,CameraLocation,CameraRotation);
+#if !U2_RETAIL
+	if(!CameraActor)
+	{
+		debugf(TEXT("Warning: NULL CameraActor returned from PlayerCalcView for %s"),Viewport->Actor->GetPathName());
+		CameraActor = Viewport->Actor;
+	}
+
+	if(Viewport->Actor->XLevel != GLevel)
+		return;
+#endif
 
 	// Render the level.
 	UpdateConnectingMessage();
 
 	BYTE SavedAction = Viewport->Actor->Level->LevelAction;
 
+#if U2_RETAIL
 	if( Viewport->RenDev->PrecacheOnFlip && !Viewport->bSuspendPrecaching )
+#else
+	if( Viewport->RenDev->PrecacheOnFlip ) // && !Viewport->Actor->Level->bNeverPrecache )
+		Viewport->Actor->Level->LevelAction = LEVACT_Precaching;
+
+	// Present the last frame.
+	if( Viewport->PendingFrame && (!(Viewport->RenDev->PrecacheOnFlip) )  )  // && (!Viewport->Actor->Level->bNeverPrecache) )
+			Viewport->Present();
+
+	// Precache now if desired.
+	if( Viewport->RenDev->PrecacheOnFlip )//&& !Viewport->Actor->Level->bNeverPrecache )
+#endif
 	{
 		// Show the precaching message while it happens, without the sounds of the level before.
+#if U2_RETAIL
 		if( Audio )
 			Audio->Exec( TEXT("STOPSOUNDS") );
 		Viewport->Actor->Level->LevelAction = LEVACT_Precaching;
@@ -1727,11 +2256,22 @@ void UGameEngine::Draw( UViewport* Viewport, UBOOL Blit, BYTE* HitData, INT* Hit
 
 	if( Viewport->RenDev->PrecacheOnFlip && !Viewport->bSuspendPrecaching )
 	{
+#else
+		debugf(TEXT("Precaching: %s"), Viewport->Actor->Level->GetPathName() );
+#endif
 		// Precache now.
 		Viewport->RenDev->PrecacheOnFlip = 0;
+#if U2_RETAIL
 		if( !Viewport->Actor->Level->bNeverPrecache )
 		{
+#else
+		Viewport->Actor->Level->eventFillPrecacheMaterialsArray();
+		Viewport->Actor->Level->eventFillPrecacheStaticMeshesArray();
+#endif
 			Viewport->Precaching = 1;
+#if !U2_RETAIL
+		DOUBLE StartTime = appSeconds();
+#endif
 
 			// The level's geometry, as seen from the player.
 			if(Viewport->Lock(HitData,HitSize))
@@ -1739,30 +2279,102 @@ void UGameEngine::Draw( UViewport* Viewport, UBOOL Blit, BYTE* HitData, INT* Hit
 #if U2_RETAIL
 				FPlayerSceneNode	SceneNode(Viewport,CameraActor,CameraLocation,CameraRotation,ufrontEffectiveFov(Viewport->Actor->FovAngle,Viewport->SizeX,Viewport->SizeY));
 #else
-				FPlayerSceneNode	SceneNode(Viewport,CameraActor,CameraLocation,CameraRotation,Viewport->Actor->FovAngle);
+			FPlayerSceneNode	SceneNode(Viewport,&Viewport->RenderTarget,CameraActor,CameraLocation,CameraRotation,Viewport->Actor->FovAngle);
+
+			Viewport->LodSceneNode = &SceneNode;
 #endif
 				Viewport->RI->SetPrecacheMode( PRECACHE_VertexBuffers );
 				SceneNode.Render(Viewport->RI);
+#if !U2_RETAIL
+			for( INT i=0; i<Viewport->Actor->Level->PrecacheStaticMeshes.Num(); i++ )
+			{
+				// Set vertex and index buffers.
+				UStaticMesh*	StaticMesh = Viewport->Actor->Level->PrecacheStaticMeshes(i);
+				if( !StaticMesh )
+					continue;
+
+				FVertexStream*	VertexStreams[9] = { &StaticMesh->VertexStream };
+				INT				NumVertexStreams = 1;
+
+				if( !StaticMesh->VertexStream.Vertices.Num() )
+					continue;
+
+				if( StaticMesh->UseVertexColor )
+				{
+					if( StaticMesh->ColorStream.Colors.Num() )
+						VertexStreams[NumVertexStreams++] = &StaticMesh->ColorStream;
+				}
+				else
+				{
+					if( StaticMesh->AlphaStream.Colors.Num() )
+						VertexStreams[NumVertexStreams++] = &StaticMesh->AlphaStream;
+				}
+
+				for(INT UVIndex=0; UVIndex<StaticMesh->UVStreams.Num(); UVIndex++ )
+					VertexStreams[NumVertexStreams++] = &StaticMesh->UVStreams(UVIndex);
+
+				if(StaticMesh->TBStream.TBs.Num() > 0)
+					VertexStreams[NumVertexStreams++] = &StaticMesh->TBStream;
+
+				Viewport->RI->SetVertexStreams(VS_FixedFunction,VertexStreams,NumVertexStreams);
+				Viewport->RI->SetIndexBuffer(&StaticMesh->IndexBuffer,0);
+
+				for( INT MatIndex=0; MatIndex<StaticMesh->Materials.Num(); MatIndex++ )		
+					Viewport->Actor->Level->PrecacheMaterials.AddItem( StaticMesh->Materials(MatIndex).Material );
+			}
+			Viewport->Actor->Level->PrecacheStaticMeshes.Empty();
+
+			Viewport->LodSceneNode = NULL;
+#endif
 				Viewport->Unlock();
 			}
 
 			// Every material that is loaded, drawn once.
+#if U2_RETAIL
 			Viewport->RI->SetPrecacheMode( PRECACHE_All );
+#else
+		debugf(TEXT("Finished precaching geometry in %5.3f seconds"), (FLOAT) (appSeconds() - StartTime));
+		StartTime = appSeconds();
+#endif
 			if(Viewport->Lock(HitData,HitSize))
 			{
+#if U2_RETAIL
 				for( TObjectIterator<UShadowBitmapMaterial> It; It; ++It )
 					FCanvasUtil(Viewport,Viewport->RI).DrawTile(0,0,1,1,0,0,1,1,1,*It,FColor(255,255,255,255));
 
 				for( TObjectIterator<UMaterial> It; It; ++It )
 					if( !It->IsIn(UObject::GetTransientPackage()) )
 						FCanvasUtil(Viewport,Viewport->RI).DrawTile(0,0,1,1,0,0,1,1,1,*It,FColor(255,255,255,255));
+#else
+			FPlayerSceneNode SceneNode(Viewport,&Viewport->RenderTarget,CameraActor,CameraLocation,CameraRotation,Viewport->Actor->FovAngle);
+
+			Viewport->LodSceneNode = &SceneNode;
+			Viewport->RI->SetPrecacheMode( PRECACHE_All );
+			SceneNode.Render(Viewport->RI);
+
+			// Precache dynamic materials (e.g. player skins).
+			for( INT i=0; i<Viewport->Actor->Level->PrecacheMaterials.Num(); i++ )
+				Viewport->RI->SetMaterial( Viewport->Actor->Level->PrecacheMaterials(i) );
+			Viewport->Actor->Level->PrecacheMaterials.Empty();
+
+			Viewport->LodSceneNode = NULL;
+#endif
 
 				Viewport->Unlock();
 			}
+#if !U2_RETAIL
+		debugf(TEXT("Finished precaching textures in %5.3f seconds"), (FLOAT) (appSeconds() - StartTime));
+#endif
 
 			Viewport->Precaching = 0;
+#if U2_RETAIL
 			FramePresentPending = 0;
 		}
+#else
+		Viewport->PendingFrame	= 0;
+
+		Viewport->Actor->GetLevel()->FinishedPrecaching = 1;
+#endif
 	}
 	else if(Viewport->Lock(HitData,HitSize))
 	{
@@ -1770,7 +2382,48 @@ void UGameEngine::Draw( UViewport* Viewport, UBOOL Blit, BYTE* HitData, INT* Hit
 		// AutoFOV: the view is drawn with the FOV widened for the viewport's aspect; the player's FovAngle stays.
 		FPlayerSceneNode	SceneNode(Viewport,CameraActor,CameraLocation,CameraRotation,ufrontEffectiveFov(Viewport->Actor->FovAngle,Viewport->SizeX,Viewport->SizeY,1));
 #else
-		FPlayerSceneNode	SceneNode(Viewport,CameraActor,CameraLocation,CameraRotation,Viewport->Actor->FovAngle);
+		if( Viewport->Actor->UseFixedVisibility )
+		{
+			FMatrix& WorldToCamera = Viewport->Actor->RenderWorldToCamera;
+			WorldToCamera = FTranslationMatrix(-CameraLocation);
+
+			if(!Viewport->IsOrtho())
+				WorldToCamera = WorldToCamera * FInverseRotationMatrix(CameraRotation);
+
+			if(Viewport->Actor->RendMap == REN_OrthXY)
+				WorldToCamera = WorldToCamera * FMatrix(
+											FPlane(Viewport->ScaleX,	0,					0,					0),
+											FPlane(0,					-Viewport->ScaleY,	0,					0),
+											FPlane(0,					0,					-1,					0),
+											FPlane(0,					0,					-CameraLocation.Z,	1));
+			else if(Viewport->Actor->RendMap == REN_OrthXZ)
+				WorldToCamera = WorldToCamera * FMatrix(
+											FPlane(Viewport->ScaleX,	0,					0,					0),
+											FPlane(0,					0,					-1,					0),
+											FPlane(0,					Viewport->ScaleY,	0,					0),
+											FPlane(0,					0,					-CameraLocation.Y,	1));
+			else if(Viewport->Actor->RendMap == REN_OrthYZ)
+				WorldToCamera = WorldToCamera * FMatrix(
+											FPlane(0,					0,					1,					0),
+											FPlane(Viewport->ScaleX,	0,					0,					0),
+											FPlane(0,					Viewport->ScaleY,	0,					0),
+											FPlane(0,					0,					CameraLocation.X,	1));
+			else
+				WorldToCamera = WorldToCamera * FMatrix(
+											FPlane(0,					0,					1,	0),
+											FPlane(Viewport->ScaleX,	0,					0,	0),
+											FPlane(0,					Viewport->ScaleY,	0,	0),
+											FPlane(0,					0,					0,	1));
+
+			CameraLocation = Viewport->Actor->FixedLocation;
+			CameraRotation = Viewport->Actor->FixedRotation;
+
+			Viewport->RI->Clear();
+		}
+
+		FPlayerSceneNode	SceneNode(Viewport,&Viewport->RenderTarget,CameraActor,CameraLocation,CameraRotation,Viewport->Actor->FovAngle);
+	
+		Viewport->LodSceneNode = &SceneNode;
 #endif
 
 		Viewport->RI->Clear(0,FColor(0,0,0),1,1.0f,1,~DEPTH_COMPLEXITY_MASK(Viewport));
@@ -1778,21 +2431,94 @@ void UGameEngine::Draw( UViewport* Viewport, UBOOL Blit, BYTE* HitData, INT* Hit
 		// Update level audio.
 		if(Audio)
 		{
+#if U2_RETAIL
 			clock(GLevel->AudioTickCycles);
+#else
+			clock(GStats.DWORDStats(GEngineStats.STATS_Game_AudioTickCycles));
+#endif
 			Audio->Update(&SceneNode);
+#if U2_RETAIL
 			unclock(GLevel->AudioTickCycles);
+#else
+			unclock(GStats.DWORDStats(GEngineStats.STATS_Game_AudioTickCycles));
+#endif
 		}
+#if !U2_RETAIL
+		SceneNode.Render(Viewport->RI);
+
+		if ( Viewport->Canvas->pCanvasUtil )
+            Viewport->Canvas->pCanvasUtil->Flush();
+
+		Viewport->Precaching = 1;
+
+		// Precache "dynamic" static meshes (e.g. weapon effects).
+		for( INT i=0; i<Viewport->Actor->Level->PrecacheStaticMeshes.Num(); i++ )
+		{
+			// Set vertex and index buffers.
+			UStaticMesh*	StaticMesh = Viewport->Actor->Level->PrecacheStaticMeshes(i);
+			if( !StaticMesh )
+				continue;
+
+			FVertexStream*	VertexStreams[9] = { &StaticMesh->VertexStream };
+			INT				NumVertexStreams = 1;
+
+			if( !StaticMesh->VertexStream.Vertices.Num() )
+				continue;
+
+			if( StaticMesh->UseVertexColor )
+			{
+				if( StaticMesh->ColorStream.Colors.Num() )
+					VertexStreams[NumVertexStreams++] = &StaticMesh->ColorStream;
+			}
+			else
+			{
+				if( StaticMesh->AlphaStream.Colors.Num() )
+					VertexStreams[NumVertexStreams++] = &StaticMesh->AlphaStream;
+			}
+
+			for(INT UVIndex = 0;UVIndex < StaticMesh->UVStreams.Num();UVIndex++)
+				VertexStreams[NumVertexStreams++] = &StaticMesh->UVStreams(UVIndex);
+
+			if(StaticMesh->TBStream.TBs.Num())
+				VertexStreams[NumVertexStreams++] = &StaticMesh->TBStream;
+
+			Viewport->RI->SetVertexStreams(VS_FixedFunction,VertexStreams,NumVertexStreams);
+			Viewport->RI->SetIndexBuffer(&StaticMesh->IndexBuffer,0);
+
+			for( INT MatIndex=0; MatIndex<StaticMesh->Materials.Num(); MatIndex++ )
+				Viewport->Actor->Level->PrecacheMaterials.AddItem( StaticMesh->Materials(MatIndex).Material );
+		}
+		Viewport->Actor->Level->PrecacheStaticMeshes.Empty();
+
+		// Precache dynamic materials (e.g. player skins).
+		for( INT i=0; i<Viewport->Actor->Level->PrecacheMaterials.Num(); i++ )
+			Viewport->RI->SetMaterial( Viewport->Actor->Level->PrecacheMaterials(i) );
+		Viewport->Actor->Level->PrecacheMaterials.Empty();		
+#endif
 
 		Viewport->Precaching = 0;
+#if U2_RETAIL
 		SceneNode.Render(Viewport->RI);
 
 		check(Viewport->Actor==NULL || Viewport->Actor->Pawn==NULL || Viewport->Actor->Pawn->Region.Zone->ZoneBrightness == 255);
+#else
+		Viewport->LodSceneNode = NULL;
+#endif
 
 		Viewport->Unlock();
+#if U2_RETAIL
 		FramePresentPending = Blit ? 1 : 0;
+#else
+		Viewport->PendingFrame = Blit ? 1 : 0;
+#endif
 	}
 
 	Viewport->Actor->Level->LevelAction = SavedAction;
+#if !U2_RETAIL
+	Viewport->RenDev->RenderMovie(Viewport); // Added by Demiurge Studios (Movie)
+
+	unclock(GStats.DWORDStats( GEngineStats.STATS_Frame_RenderCycles ));
+#endif
 
 	unguard;
 }
@@ -1864,14 +2590,28 @@ FLOAT UGameEngine::GetMaxTickRate()
 	guard(UGameEngine::GetMaxTickRate);
 	// (Stock 0x1038d8a0.)
 	static UBOOL LanPlay = ParseParam(appCmdLine(),TEXT("lanplay"));
+#if !U2_RETAIL
+	if( GLevel && GLevel->DemoRecDriver && !GLevel->DemoRecDriver->ServerConnection && GLevel->NetDriver && !GIsClient )
+	{
+		// We're a dedicated server recording a demo, use the high framerate demo tick.
+		return Clamp( LanPlay ? GLevel->DemoRecDriver->LanServerMaxTickRate : GLevel->DemoRecDriver->NetServerMaxTickRate, 20, 60 );
+	}
+	else
+#endif
 	if( GLevel && GLevel->NetDriver && !GIsClient )
 	{
 		// We're a dedicated server, use the LAN or Net tick rate.
 		return Clamp( LanPlay ? GLevel->NetDriver->LanServerMaxTickRate : GLevel->NetDriver->NetServerMaxTickRate, 10, 120 );
 	}
+#if U2_RETAIL
 	else if( GLevel && GLevel->NetDriver && GLevel->NetDriver->ServerConnection )
+#else
+	else
+	if( GLevel && GLevel->NetDriver && GLevel->NetDriver->ServerConnection && GLevel->GetLevelInfo()->bCapFramerate )
+#endif
 	{
 		// We're a network client: the connection's rate, or the client's own cap when that is lower.
+#if U2_RETAIL
 		FLOAT Rate = GLevel->NetDriver->ServerConnection->CurrentNetSpeed/64;
 		if( Client->MaxClientTickRate>0 && Client->MaxClientTickRate<=Rate )
 			return Client->MaxClientTickRate;
@@ -1881,6 +2621,9 @@ FLOAT UGameEngine::GetMaxTickRate()
 	{
 		// Recording a demo. (The LAN rate is read from the net driver, as in the stock code.)
 		return Clamp( LanPlay ? GLevel->NetDriver->LanServerMaxTickRate : GLevel->DemoRecDriver->NetServerMaxTickRate, 10, 120 );
+#else
+		return ::Min(90.f,GLevel->NetDriver->ServerConnection->CurrentNetSpeed/GLevel->GetLevelInfo()->MoveRepSize);
+#endif
 	}
 	else
 		return 0;
@@ -1892,8 +2635,171 @@ FLOAT UGameEngine::GetMaxTickRate()
 //
 
 // Exec variables of the tick (stock: "FastForward" at 0x10640358, "GolemFlushTimeSeconds" at 0x105c92bc).
+#if U2_RETAIL
 EXECVAR( UBOOL, FastForward, 0 );
 EXECVAR( FLOAT, GolemFlushTimeSeconds, 120.0f );
+#else
+UBOOL UGameEngine::ValidatePackage(const TCHAR* GUID, const TCHAR* MD5)
+{
+	guard(UGameEngine::ValidatePackage);
+
+	UPackageCheckInfo *Info;
+	
+	TCHAR Decrypt[33];
+	INT O,I=0;
+
+	for (O=16;O<32;O++)
+		Decrypt[O] = GUID[I++];
+
+	for (O=8;O<16;O++)
+		Decrypt[O] = GUID[I++];
+
+	for (O=0;O<8;O++)
+		Decrypt[O] = GUID[I++];
+
+	Decrypt[32]=0x00;
+	
+	for (INT i=0;i<PackageValidation.Num();i++)
+	{
+		Info = PackageValidation(i);
+
+		if ( !appStricmp(Decrypt,*Info->PackageID) )
+		{
+			for (INT j=0;j<Info->AllowedIDs.Num();j++)
+			{
+				if ( !appStricmp(MD5,*Info->AllowedIDs(j)) )
+				{
+					return 0;
+				}
+			}
+			break;
+			return 1;
+		}
+	}
+	
+	return 2;
+
+	unguard;
+}
+
+//
+// @@Cheat Protection - check all loaded packages against the package map in GPendingLevel.  If they are not allowed, try to clean
+// them up
+//
+
+UBOOL UGameEngine::CheckForRogues()
+{
+
+	guard(UGameEngine::CheckForRogues);
+
+	// Check to see if any "Non-Approved" packages are laying around
+
+	TArray<UObject*> ObjLoaders = UObject::GetLoaderList(); 
+
+	UPackageMap* ServerPackageMap = NULL;
+
+	if( GLevel )
+		ServerPackageMap = GLevel->NetDriver->ServerConnection->PackageMap;
+
+	UBOOL bNeedsGC=false;	// By default, we don't need collection
+	UBOOL bRemovePackage;
+	for( INT i=0; i<ObjLoaders.Num(); i++ )
+	{
+
+		ULinker* Linker = CastChecked<ULinker>( ObjLoaders(i) );
+
+		if ( Linker->LinksToCode() )
+		{
+			bRemovePackage = true;
+
+			for( TArray<FPackageInfo>::TIterator It(ServerPackageMap->List); It; ++It )
+			{
+				if (Linker->Summary.Guid == It->Guid)
+				{
+					bRemovePackage = false;
+					break;
+				}
+			}
+		}
+		else
+			bRemovePackage=false;
+
+		if (bRemovePackage)
+		{
+			debugf(TEXT("There is a need to remove %s"),Linker->LinkerRoot->GetName());
+			bNeedsGC = true;
+		}
+	}
+
+	return bNeedsGC;
+	unguard;
+
+}
+
+// 
+// @@Cheat Protection - Grab all of the client's MD5's and add them to the list.
+//
+
+void UGameEngine::AuthorizeClient(ULevel* Level)
+{
+
+	guard(UGameEngine::AuthorizeClient);
+
+	if( !Level->NetDriver )
+		return;
+
+	// Check to see if any "Non-Approved" packages are laying around
+
+	TArray<UObject*> ObjLoaders = UObject::GetLoaderList(); 
+
+	FGuid Tester;
+	INT Cnt = 0;
+
+	for( INT i=0; i<ObjLoaders.Num(); i++ )
+	{
+		ULinker* Linker = CastChecked<ULinker>( ObjLoaders(i) );
+		if ( Linker->LinksToCode() )
+			Cnt++;
+	}
+
+	Level->NetDriver->ServerConnection->Logf( TEXT("CRITOBJCNT %i"),Cnt);
+
+	for( INT i=0; i<ObjLoaders.Num(); i++ )
+	{
+		ULinker* Linker = CastChecked<ULinker>( ObjLoaders(i) );
+		if ( Linker->LinksToCode() )
+		{
+			Tester = Linker->Summary.Guid;
+			Tester.A = Linker->Summary.Guid.C;
+			Tester.B = Linker->Summary.Guid.D;
+			Tester.C = Linker->Summary.Guid.B;
+			Tester.D = Linker->Summary.Guid.A;
+
+			Level->NetDriver->ServerConnection->Logf( TEXT("GAMESTATE %s%s"),Tester.String(),*Linker->QuickMD5());
+		}
+	}
+	unguard;
+}
+
+//
+//@@Cheat Protection - Figure out the highest revision level of the packages in the database
+
+int UGameEngine::PackageRevisionLevel()
+{
+	guard(UGameEngine::PackageRevisionLevel);
+
+	INT Best=-1;
+	for (INT i=0;i<PackageValidation.Num();i++)
+	{
+		if (PackageValidation(i)->RevisionLevel > Best)
+			Best = PackageValidation(i)->RevisionLevel;
+	}
+		
+	return Best;
+
+	unguard;
+}
+#endif
 
 void UGameEngine::Tick( FLOAT DeltaSeconds )
 {
@@ -1904,6 +2810,7 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 	// (The retail game's Tick: stock 0x103938f0.)
 
 	// Golem lets go of what was not used for a while.
+#if U2_RETAIL
 	if( ULegendMesh::StaticWorkspace )
 	{
 		ULegendMesh::StaticWorkspace->mTime += DeltaSeconds;
@@ -1913,6 +2820,10 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 	// Fast forward: the game runs in steps of a tenth of a second at least, and nothing is drawn.
 	if( FastForward && DeltaSeconds < 0.1f )
 		DeltaSeconds = 0.1f;
+#else
+    if( DeltaSeconds < 0.0f )
+        appErrorf(TEXT("Negative delta time!"));
+#endif
 
 	GRealDeltaTime = DeltaSeconds;
 	GGameDeltaTime = GRealDeltaTime*GLevel->GetLevelInfo()->TimeDilation;
@@ -1957,23 +2868,34 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 		// Decide whether to drop high detail because of frame rate
 		if ( Client )
 		{
+#if U2_RETAIL
 			GLevel->GetLevelInfo()->bDropDetail = (DeltaSeconds > 1.f/Clamp(Client->MinDesiredFrameRate,1.f,100.f));
 			GLevel->GetLevelInfo()->bAggressiveLOD = (DeltaSeconds > 1.f/Clamp(Client->MinDesiredFrameRate - 5.f,1.f,100.f));
+#else
+			GLevel->GetLevelInfo()->bDropDetail = (DeltaSeconds > 1.f/Clamp(Client->MinDesiredFrameRate,1.f,100.f)) && !GIsBenchmarking;
+			GLevel->GetLevelInfo()->bAggressiveLOD = (DeltaSeconds > 1.f/Clamp(Client->MinDesiredFrameRate - 5.f,1.f,100.f)) && !GIsBenchmarking;
+#endif
 		}
 
 		// The dynamic music's events of the frame.
+#if U2_RETAIL
 		if( !GLevel->GetLevelInfo()->bPlayersOnly && !GLevel->IsPaused() )
 			DMSendEvents( GLevel );
+#endif
 
 		// tick the level
 		GLevel->Tick( LEVELTICK_All, DeltaSeconds );
 
 		// tick timers using current slomo setting unless playersonly is in effect or paused
 		if( !GLevel->GetLevelInfo()->bPlayersOnly && !GLevel->IsPaused() )
+#if U2_RETAIL
 		{
+#endif
 			FTimerManager::GetInstance()->Tick( DeltaSeconds*GLevel->GetLevelInfo()->TimeDilation );
+#if U2_RETAIL
 			GLevel->ShowControllers();
 		}
+#endif
 	}
 	if( GEntry && GEntry!=GLevel )
 		GEntry->Tick( LEVELTICK_All, DeltaSeconds );
@@ -2081,6 +3003,10 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 			}
 			else if( !GPendingLevel->LonePlayer )
 			{
+#if !U2_RETAIL
+				if (bCheatProtection)					
+				AuthorizeClient(GLevel);
+#endif
 				// Show connecting message, cause precaching to occur.
 				GLevel->GetLevelInfo()->LevelAction = LEVACT_Connecting;
 				GEntry->GetLevelInfo()->LevelAction = LEVACT_Connecting;
@@ -2106,13 +3032,29 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 	// Render everything.
 	guard(ClientTick);
 	// (Counted in the member itself: FStats::Render, called while the client draws, takes its own time out of it.)
+#if U2_RETAIL
 	ClientCycles=0;
 	if( Client && !FastForward )
+#else
+	INT LocalClientCycles=0;
+	if( Client )
+#endif
 	{
+#if U2_RETAIL
 		clock(ClientCycles);
+#else
+		clock(LocalClientCycles);
+#endif
 		Client->Tick();
+#if U2_RETAIL
 		unclock(ClientCycles);
+#else
+		unclock(LocalClientCycles);
+#endif
 	}
+#if !U2_RETAIL
+	ClientCycles=LocalClientCycles;
+#endif
 	unguard;
 
 	unclock(LocalTickCycles);
@@ -2262,6 +3204,52 @@ void UGameEngine::UnClick( UViewport* Viewport, DWORD ClickFlags, INT MouseX, IN
 	guard(UGameEngine::UnClick);
 	unguard;
 }
+#if !U2_RETAIL
+FString UGameEngine::InitSpecial(const TCHAR* Special)
+{
+
+	guard(UGameEngine::InitSpecial);
+
+	FArchive* Sp = GFileManager->CreateFileReader( Special );
+	int BytesToRead;
+	if( !Sp )
+	{
+		return TEXT("");
+	}
+
+	BYTE* SpBuffer = (BYTE*)appMalloc(65535, TEXT(""));
+
+	FMD5Context SpC;
+	appMD5Init( &SpC );
+
+	while ( Sp->Tell() < Sp->TotalSize() )
+	{
+		BytesToRead = Sp->TotalSize() - Sp->Tell();
+		if (BytesToRead>65535)
+			BytesToRead=65535;
+
+		Sp->Serialize(SpBuffer, BytesToRead);
+		appMD5Update( &SpC, SpBuffer, BytesToRead);
+	}
+	BYTE S[16];
+	appMD5Final( S, &SpC );
+
+	// Convert to a string
+
+	FString InitResult;
+	for (int i=0; i<16; i++)
+		InitResult += FString::Printf(TEXT("%02x"), S[i]);	
+
+	// Free the buffer
+
+	appFree(SpBuffer);
+
+	delete Sp;
+
+	return InitResult;
+	unguard;
+}
+#endif
 
 //
 // InitSpecial - Performs a full MD5 on a given filename

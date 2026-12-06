@@ -36,12 +36,20 @@ const TCHAR* ReadToken( const TCHAR* Buffer, TCHAR* String, INT MaxLength, UBOOL
 	guard(ReadToken);
 	// (As the stock Core.dll, 0x10154540: a string may be quoted with either quote character.)
 	INT Count=0;
+#if U2_RETAIL
 	TCHAR Quote = *Buffer;
 	if( Quote==0x22 || Quote==0x27 )
+#else
+	if( *Buffer == 0x22 )
+#endif
 	{
 		// Get quoted string.
 		Buffer++;
+#if U2_RETAIL
 		while( *Buffer && *Buffer!=Quote && *Buffer!=13 && *Buffer!=10 && Count<MaxLength-1 )
+#else
+		while( *Buffer && *Buffer!=0x22 && *Buffer!=13 && *Buffer!=10 && Count<MaxLength-1 )
+#endif
 		{
 			if( *Buffer != '\\' )
 			{
@@ -63,9 +71,17 @@ const TCHAR* ReadToken( const TCHAR* Buffer, TCHAR* String, INT MaxLength, UBOOL
 			debugf( NAME_Warning, TEXT("ReadToken: Quoted string too long") );
 			return NULL;
 		}
+#if U2_RETAIL
 		if( *Buffer++!=Quote )
+#else
+		if( *Buffer++!=0x22 )
+#endif
 		{
+#if U2_RETAIL
 			GWarn->Logf( NAME_Warning, TEXT("ReadToken: Bad quoted string: '%s'"), Buffer );
+#else
+			GWarn->Logf( NAME_Warning, TEXT("ReadToken: Bad quoted string") );
+#endif
 			return NULL;
 		}
 	}
@@ -88,6 +104,7 @@ const TCHAR* ReadToken( const TCHAR* Buffer, TCHAR* String, INT MaxLength, UBOOL
 		String[Count++] = *Buffer;
 	}
 	String[Count] = 0;
+#if U2_RETAIL
 	return Buffer;
 	unguard;
 }
@@ -275,6 +292,7 @@ const TCHAR* UProperty::ReadNum( const TCHAR* Buffer, TCHAR* Result, INT ResultS
 		if( (Value<Min || Value>Max) && (PortFlags & PPF_RetailWarn) )
 			GWarn->Logf( NAME_ExecWarning, TEXT("Import: value out of range: %s"), Result );
 	}
+#endif
 	return Buffer;
 	unguard;
 }
@@ -334,7 +352,11 @@ void UProperty::Serialize( FArchive& Ar )
 // Export this class property to an output
 // device as a C++ header file.
 //
+#if U2_RETAIL
 void UProperty::ExportCpp( FOutputDevice& Out, UBOOL IsLocal, UBOOL IsParm, UBOOL IsEvent ) const
+#else
+void UProperty::ExportCpp( FOutputDevice& Out, UBOOL IsLocal, UBOOL IsParm, UBOOL IsEvent, UBOOL IsStruct ) const
+#endif
 {
 	guard(UProperty::ExportCpp)
 	TCHAR ArrayStr[80] = TEXT("");
@@ -343,7 +365,11 @@ void UProperty::ExportCpp( FOutputDevice& Out, UBOOL IsLocal, UBOOL IsParm, UBOO
 	&&	IsA(UStrProperty::StaticClass())
 	&&	!(PropertyFlags & CPF_OutParm) )
 		Out.Log( TEXT("const ") );
+#if U2_RETAIL
 	ExportCppItem( Out, IsEvent );
+#else
+	ExportCppItem( Out, IsEvent || IsStruct );
+#endif
 	if( ArrayDim != 1 )
 		appSprintf( ArrayStr, TEXT("[%i]"), ArrayDim );
 	if( IsA(UBoolProperty::StaticClass()) )
@@ -363,7 +389,11 @@ void UProperty::ExportCpp( FOutputDevice& Out, UBOOL IsLocal, UBOOL IsParm, UBOO
 			Out.Logf( TEXT("& %s"), GetName() );
 		else if( IsLocal )
 			Out.Logf( TEXT(" %s"), GetName() );
+#if U2_RETAIL
 		else if( 0 )	// (retail: ExportCpp has no IsStruct; strings in structs are declared NoInit too)
+#else
+		else if( IsStruct )
+#endif
 			Out.Logf( TEXT(" %s%s"), GetName(), ArrayStr );
 		else
 			Out.Logf( TEXT("NoInit %s%s"), GetName(), ArrayStr );
@@ -431,7 +461,11 @@ void UProperty::DestroyValue( void* Dest ) const
 UBOOL UProperty::NetSerializeItem( FArchive& Ar, UPackageMap* Map, void* Data ) const
 {
 	guardSlow(UProperty::NetSerializeItem);
+#if U2_RETAIL
 	SerializeItem( Ar, Data );
+#else
+	SerializeItem( Ar, Data, 0 );
+#endif
 	return 1;
 	unguardobjSlow;
 }
@@ -507,7 +541,11 @@ UBOOL UByteProperty::Identical( const void* A, const void* B ) const
 	return *(BYTE*)A == (B ? *(BYTE*)B : 0);
 	unguardobjSlow;
 }
+#if U2_RETAIL
 void UByteProperty::SerializeItem( FArchive& Ar, void* Value ) const
+#else
+void UByteProperty::SerializeItem( FArchive& Ar, void* Value, INT MaxReadBytes ) const
+#endif
 {
 	guardSlow(UByteProperty::SerializeItem);
 	Ar << *(BYTE*)Value;
@@ -542,15 +580,24 @@ void UByteProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* 
 		appSprintf( ValueStr, TEXT("%i"), *PropertyValue );
 	unguardobj;
 }
+#if U2_RETAIL
 const TCHAR* UByteProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags, UStruct* RetailScope ) const
+#else
+const TCHAR* UByteProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const
+#endif
 {
 	guard(UByteProperty::ImportText);
 	// (Stock 0x101569d0.)
 	TCHAR Temp[1024];
 	if( Enum )
 	{
+#if U2_RETAIL
 		const TCHAR* Result = ReadToken( Buffer, Temp, ARRAY_COUNT(Temp) );
 		if( !Result )
+#else
+		Buffer = ReadToken( Buffer, Temp, ARRAY_COUNT(Temp) );
+		if( !Buffer )
+#endif
 			return NULL;
 		FName EnumName = FName( Temp, FNAME_Find );
 		if( EnumName != NAME_None )
@@ -559,19 +606,40 @@ const TCHAR* UByteProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT Por
 			if( Enum->Names.FindItem( EnumName, EnumIndex ) )
 			{
 				*(BYTE*)Data = EnumIndex;
+#if U2_RETAIL
 				return Result;
+#else
+				return Buffer;
+#endif
 			}
 		}
 	}
+#if U2_RETAIL
 	const TCHAR* Result = ReadNum( Buffer, Temp, ARRAY_COUNT(Temp), 0, 255, 0, PortFlags, RetailScope );
 	if( !Result )
+#else
+	if( appIsDigit(*Buffer) )
+#endif
 	{
+#if U2_RETAIL
 		if( PortFlags & PPF_RetailWarn )
 			GWarn->Logf( NAME_ExecWarning, TEXT("Import: bad byte for %s: %s"), GetName(), Buffer );
+#else
+		*(BYTE*)Data = appAtoi( Buffer );
+		while( *Buffer>='0' && *Buffer<='9' )
+			Buffer++;
+	}
+	else
+	{
+#endif
 		return NULL;
 	}
+#if U2_RETAIL
 	*(BYTE*)Data = appAtoi( Temp );
 	return Result;
+#else
+	return Buffer;
+#endif
 	unguardobj;
 }
 IMPLEMENT_CLASS(UByteProperty);
@@ -618,7 +686,11 @@ UBOOL UIntProperty::Identical( const void* A, const void* B ) const
 	return *(INT*)A == (B ? *(INT*)B : 0);
 	unguardobjSlow;
 }
+#if U2_RETAIL
 void UIntProperty::SerializeItem( FArchive& Ar, void* Value ) const
+#else
+void UIntProperty::SerializeItem( FArchive& Ar, void* Value, INT MaxReadBytes ) const
+#endif
 {
 	guardSlow(UIntProperty::SerializeItem);
 	Ar << *(INT*)Value;
@@ -653,10 +725,15 @@ void UIntProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* D
 	appSprintf( ValueStr, TEXT("%i"), *(INT *)PropertyValue );
 	unguardobj;
 }
+#if U2_RETAIL
 const TCHAR* UIntProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags, UStruct* RetailScope ) const
+#else
+const TCHAR* UIntProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const
+#endif
 {
 	guard(UIntProperty::ImportText);
 	// (Stock 0x10156b50.)
+#if U2_RETAIL
 	TCHAR Temp[128];
 	const TCHAR* Result = ReadNum( Buffer, Temp, ARRAY_COUNT(Temp), (INT)0x80000000, 0x7fffffff, 0, PortFlags, RetailScope );
 	if( !Result )
@@ -667,6 +744,13 @@ const TCHAR* UIntProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT Port
 	}
 	*(INT*)Data = appAtoi( Temp );
 	return Result;
+#else
+	if( *Buffer=='-' || (*Buffer>='0' && *Buffer<='9') )
+		*(INT*)Data = appAtoi( Buffer );
+	while( *Buffer=='-' || (*Buffer>='0' && *Buffer<='9') )
+		Buffer++;
+	return Buffer;
+#endif
 	unguardobj;
 }
 IMPLEMENT_CLASS(UIntProperty);
@@ -731,7 +815,11 @@ UBOOL UDelegateProperty::Identical( const void* A, const void* B ) const
 	return ( DA->Object == DB->Object && DA->FunctionName == DB->FunctionName );
 	unguardobjSlow;
 }
+#if U2_RETAIL
 void UDelegateProperty::SerializeItem( FArchive& Ar, void* Value ) const
+#else
+void UDelegateProperty::SerializeItem( FArchive& Ar, void* Value, INT MaxReadBytes ) const
+#endif
 {
 	guardSlow(UDelegateProperty::SerializeItem);
 	Ar << *(FScriptDelegate*)Value;
@@ -756,7 +844,11 @@ void UDelegateProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BY
 	appSprintf( ValueStr, TEXT("%s.%s"), (*(FScriptDelegate*)PropertyValue).Object->GetName(), *(*(FScriptDelegate*)PropertyValue).FunctionName );
 	unguardobj;
 }
+#if U2_RETAIL
 const TCHAR* UDelegateProperty::ImportText( const TCHAR* Buffer, BYTE* PropertyValue, INT PortFlags, UStruct* RetailScope ) const
+#else
+const TCHAR* UDelegateProperty::ImportText( const TCHAR* Buffer, BYTE* PropertyValue, INT PortFlags ) const
+#endif
 {
 	guard(UDelegateProperty::ImportText);
 	TCHAR ObjName[NAME_SIZE];
@@ -916,11 +1008,19 @@ void UBoolProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* 
 	TCHAR* Temp
 	=	(TCHAR*) ((PortFlags & PPF_Localized)
 	?	(((*(BITFIELD*)PropertyValue) & BitMask) ? GTrue  : GFalse )
+#if U2_RETAIL
 	:	(((*(BITFIELD*)PropertyValue) & BitMask) ? TEXT("true") : TEXT("false")));	// (retail writes them in lower case)
+#else
+	:	(((*(BITFIELD*)PropertyValue) & BitMask) ? TEXT("True") : TEXT("False")));
+#endif
 	appSprintf( ValueStr, TEXT("%s"), Temp );
 	unguardobj;
 }
+#if U2_RETAIL
 const TCHAR* UBoolProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags, UStruct* RetailScope ) const
+#else
+const TCHAR* UBoolProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const
+#endif
 {
 	guard(UBoolProperty::ImportText);
 	// (Stock 0x10156c70.)
@@ -928,19 +1028,29 @@ const TCHAR* UBoolProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT Por
 	Buffer = ReadToken( Buffer, Temp, ARRAY_COUNT(Temp) );
 	if( !Buffer )
 		return NULL;
+#if U2_RETAIL
 	MaybeRemapConst( Temp, RetailScope, 0 );
 	if( !appStricmp(Temp,TEXT("1")) || !appStricmp(Temp,TEXT("True")) || !appStricmp(Temp,GTrue) )
+#else
+	if( appStricmp(Temp,TEXT("1"))==0 || appStricmp(Temp,TEXT("True"))==0 || appStricmp(Temp,GTrue)==0 )
+#endif
 	{
 		*(BITFIELD*)Data |= BitMask;
 	}
+#if U2_RETAIL
 	else if( !appStricmp(Temp,TEXT("0")) || !appStricmp(Temp,TEXT("False")) || !appStricmp(Temp,GFalse) )
+#else
+	else if( appStricmp(Temp,TEXT("0"))==0 || appStricmp(Temp,TEXT("False"))==0  || appStricmp(Temp,GFalse)==0 )
+#endif
 	{
 		*(BITFIELD*)Data &= ~BitMask;
 	}
 	else
 	{
+#if U2_RETAIL
 		if( PortFlags & PPF_RetailWarn )
 			GWarn->Logf( NAME_ExecWarning, TEXT("Import: bad bool for %s: %s"), GetName(), Temp );
+#endif
 		return NULL;
 	}
 	return Buffer;
@@ -952,7 +1062,11 @@ UBOOL UBoolProperty::Identical( const void* A, const void* B ) const
 	return ((*(BITFIELD*)A ^ (B ? *(BITFIELD*)B : 0)) & BitMask) == 0;
 	unguardobjSlow;
 }
+#if U2_RETAIL
 void UBoolProperty::SerializeItem( FArchive& Ar, void* Value ) const
+#else
+void UBoolProperty::SerializeItem( FArchive& Ar, void* Value, INT MaxReadBytes ) const
+#endif
 {
 	guardSlow(UBoolProperty::SerializeItem);
 	BYTE B = (*(BITFIELD*)Value & BitMask) ? 1 : 0;
@@ -1023,7 +1137,11 @@ UBOOL UFloatProperty::Identical( const void* A, const void* B ) const
 	return *(FLOAT*)A == (B ? *(FLOAT*)B : 0);
 	unguardobjSlow;
 }
+#if U2_RETAIL
 void UFloatProperty::SerializeItem( FArchive& Ar, void* Value ) const
+#else
+void UFloatProperty::SerializeItem( FArchive& Ar, void* Value, INT MaxReadBytes ) const
+#endif
 {
 	guardSlow(UFloatProperty::SerializeItem);
 	Ar << *(FLOAT*)Value;
@@ -1061,10 +1179,15 @@ void UFloatProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE*
 	appSprintf( ValueStr, TEXT("%f"), *(FLOAT*)PropertyValue );
 	unguardobj;
 }
+#if U2_RETAIL
 const TCHAR* UFloatProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags, UStruct* RetailScope ) const
+#else
+const TCHAR* UFloatProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const
+#endif
 {
 	guard(UFloatProperty::ImportText);
 	// (Stock 0x10156e50.)
+#if U2_RETAIL
 	TCHAR Temp[128];
 	const TCHAR* Result = ReadNum( Buffer, Temp, ARRAY_COUNT(Temp), 0, 0, 1, PortFlags, RetailScope );
 	if( !Result )
@@ -1075,6 +1198,12 @@ const TCHAR* UFloatProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT Po
 	}
 	*(FLOAT*)Data = appAtof( Temp );
 	return Result;
+#else
+	*(FLOAT*)Data = appAtof(Buffer);
+	while( *Buffer && *Buffer!=',' && *Buffer!=')' && *Buffer!=13 && *Buffer!=10 )
+		Buffer++;
+	return Buffer;
+#endif
 	unguardobj;
 }
 IMPLEMENT_CLASS(UFloatProperty);
@@ -1143,20 +1272,37 @@ void UObjectProperty::CopyCompleteValue( void* Dest, void* Src, UObject* SuperOb
 	guardSlow(UObjectProperty::CopyCompleteValue);
 	// As the retail Core.dll does it (decompiled): an object variable that needs construction gets a new object
 	// of the source's class in the owner's package, initialised from the source object.
+#if U2_RETAIL
 	if( PropertyFlags & CPF_NeedCtorLink )
+#else
+	if( !(GIsEditor&&GIsUCC) && (PropertyFlags & CPF_NeedCtorLink) && SuperObject )
+#endif
 	{
 		for( INT i=0; i<ArrayDim; i++ )
 		{
+#if U2_RETAIL
 			UObject* Source = ((UObject**)Src)[i];
 			if( Source )
+#else
+			if( ((UObject**)Src)[i] )
+#endif
 			{
+#if U2_RETAIL
 				UClass*  Cls = Source->GetClass();
 				UObject* New = StaticConstructObject( Cls, SuperObject ? SuperObject->GetOuter() : (UObject*)GetTransientPackage(), NAME_None, 0, NULL, GError, 0 );
 				((UObject**)Dest)[i] = New;
 				InitProperties( (BYTE*)New, Cls->GetPropertiesSize(), Cls, (BYTE*)Source, Cls->GetPropertiesSize(), New, 1 );
+#else
+				UClass* Cls = ((UObject**)Src)[i]->GetClass();
+				((UObject**)Dest)[i] = StaticConstructObject( Cls, SuperObject->GetOuter(), NAME_None, 0, ((UObject**)Src)[i], GError, SuperObject ); 
+#endif
 			}
 			else
+#if U2_RETAIL
 				((UObject**)Dest)[i] = NULL;
+#else
+				((UObject**)Dest)[i] = ((UObject**)Src)[i];
+#endif
 		}
 	}
 	else
@@ -1172,7 +1318,11 @@ UBOOL UObjectProperty::Identical( const void* A, const void* B ) const
 	return *(UObject**)A == (B ? *(UObject**)B : NULL);
 	unguardobjSlow;
 }
+#if U2_RETAIL
 void UObjectProperty::SerializeItem( FArchive& Ar, void* Value ) const
+#else
+void UObjectProperty::SerializeItem( FArchive& Ar, void* Value, INT MaxReadBytes ) const
+#endif
 {
 	guardSlow(UObjectProperty::SerializeItem);
 	Ar << *(UObject**)Value;
@@ -1207,7 +1357,11 @@ void UObjectProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE
 		appStrcpy( ValueStr, TEXT("None") );
 	unguardobj;
 }
+#if U2_RETAIL
 const TCHAR* UObjectProperty::ImportText( const TCHAR* InBuffer, BYTE* Data, INT PortFlags, UStruct* RetailScope ) const
+#else
+const TCHAR* UObjectProperty::ImportText( const TCHAR* InBuffer, BYTE* Data, INT PortFlags ) const
+#endif
 {
 	guard(UObjectProperty::ImportText);
 	// (Stock 0x10157170.)
@@ -1215,7 +1369,11 @@ const TCHAR* UObjectProperty::ImportText( const TCHAR* InBuffer, BYTE* Data, INT
 	TCHAR Temp[1024], Other[1024];
 	Buffer = ReadToken( Buffer, Temp, ARRAY_COUNT(Temp), 1 );
 	if( !Buffer )
+#if !U2_RETAIL
+	{
+#endif
 		return NULL;
+#if U2_RETAIL
 	while( *Buffer == ' ' )
 		Buffer++;
 	if( *Buffer!='\'' && MaybeRemapConst( Temp, RetailScope, 0 ) )
@@ -1225,48 +1383,110 @@ const TCHAR* UObjectProperty::ImportText( const TCHAR* InBuffer, BYTE* Data, INT
 		static TCHAR Value[2048];
 		appStrcpy( Value, Temp );
 		Buffer = ReadToken( Value, Temp, ARRAY_COUNT(Temp), 1 );
+#endif
 	}
 	if( appStricmp( Temp, TEXT("None") )==0 )
 	{
 		*(UObject**)Data = NULL;
+#if U2_RETAIL
 		return Buffer;
+#endif
 	}
+#if U2_RETAIL
 	if( *Buffer=='\'' )
+#else
+	else
+#endif
 	{
+#if U2_RETAIL
 		Buffer = ReadToken( Buffer+1, Other, ARRAY_COUNT(Other), 1 );
+#else
+		while( *Buffer == ' ' )
+			Buffer++;
+		if( *Buffer++ != '\'' )
+		{
+			*(UObject**)Data = StaticFindObject( PropertyClass, ANY_PACKAGE, Temp );
+			if( !*(UObject**)Data )
+            {
+                if( PortFlags & PPF_CheckReferences )
+					GWarn->Logf( NAME_Error, TEXT("%s: unresolved reference to '%s'"), GetFullName(), InBuffer );
+ 				return NULL;
+            }
+		}
+		else
+		{
+			Buffer = ReadToken( Buffer, Other, ARRAY_COUNT(Temp), 1 );
+#endif
 		if( !Buffer )
 			return NULL;
+#if U2_RETAIL
 		if( *Buffer != '\'' )
+#else
+			if( *Buffer++ != '\'' )
+#endif
 			return NULL;
+#if U2_RETAIL
 		UClass* ObjectClass = (UClass*)StaticFindObject( UClass::StaticClass(), ANY_PACKAGE, Temp, 0 );
+#else
+			UClass* ObjectClass = FindObject<UClass>( ANY_PACKAGE, Temp );
+#endif
 		if( !ObjectClass )
 		{
+#if U2_RETAIL
 			if( PortFlags & PPF_RetailWarn )
 				GWarn->Logf( NAME_ExecWarning, TEXT("%s: Unknown object property class (%s)"), Temp, InBuffer );
+#else
+                if( PortFlags & PPF_CheckReferences )
+					GWarn->Logf( NAME_Error, TEXT("%s: unresolved cast in '%s'"), GetFullName(), InBuffer );
+#endif
 			return NULL;
 		}
 
 		// Try the find the object.
+#if U2_RETAIL
 		*(UObject**)Data = StaticFindObject( ObjectClass, ANY_PACKAGE, Other, 0 );
 		if( *(UObject**)Data )
 			return Buffer+1;
+#else
+			*(UObject**)Data = StaticFindObject( ObjectClass, ANY_PACKAGE, Other );
+
+			// If we can't find it, try to load it.
+			if( !*(UObject**)Data )
+#endif
 
 		// If we can't find it, try to load it.
 		*(UObject**)Data = StaticLoadObject( ObjectClass, NULL, Other, NULL, LOAD_NoWarn, NULL );
+#if U2_RETAIL
 		if( *(UObject**)Data )
 			return Buffer+1;
 
 		// If we couldn't find it or load it, we'll have to do without it.
 		if( PortFlags & PPF_RetailWarn )
 			GWarn->Logf( NAME_ExecWarning, TEXT("%s'%s': Unknown object property value (%s)"), ObjectClass->GetName(), Other, InBuffer );
+#else
+            if( *(UObject**)Data && (PortFlags & PPF_CheckReferences) && !(*(UObject**)Data)->GetClass()->IsChildOf(PropertyClass) )
+				GWarn->Logf( NAME_Error, TEXT("%s: bad cast in '%s'"), GetFullName(), InBuffer );
+
+			// If we couldn't find it or load it, we'll have to do without it.
+			if( !*(UObject**)Data )
+            {
+                if( PortFlags & PPF_CheckReferences )
+					GWarn->Logf( NAME_Error, TEXT("%s: unresolved reference to '%s'"), GetFullName(), InBuffer );
+#endif
 		return NULL;
 	}
+#if U2_RETAIL
 	*(UObject**)Data = StaticFindObject( PropertyClass, ANY_PACKAGE, Temp, 0 );
 	if( *(UObject**)Data )
 		return Buffer+1;
 	if( PortFlags & PPF_RetailWarn )
 		GWarn->Logf( NAME_ExecWarning, TEXT("%s'%s': Unknown object property value (%s)"), PropertyClass->GetName(), Temp, InBuffer );
 	return NULL;
+#else
+		}
+	}
+	return Buffer;
+#endif
 	unguardobj;
 }
 IMPLEMENT_CLASS(UObjectProperty);
@@ -1283,15 +1503,24 @@ void UClassProperty::Serialize( FArchive& Ar )
 	check(MetaClass);
 	unguardobj;
 }
+#if U2_RETAIL
 const TCHAR* UClassProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags, UStruct* RetailScope ) const
+#else
+const TCHAR* UClassProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const
+#endif
 {
 	guard(UClassProperty::ImportText);
 	// (Stock 0x10157420.)
+#if U2_RETAIL
 	const TCHAR* Result = UObjectProperty::ImportText( Buffer, Data, PortFlags, RetailScope );
+#else
+	const TCHAR* Result = UObjectProperty::ImportText( Buffer, Data, PortFlags );
+#endif
 	if( Result )
 	{
 		// Validate metaclass.
 		UClass*& C = *(UClass**)Data;
+#if U2_RETAIL
 		if( C && C->GetClass()==UClass::StaticClass() && C->IsChildOf(MetaClass) )
 		{
 			// (The stock code links the class it found, without its properties.)
@@ -1299,6 +1528,10 @@ const TCHAR* UClassProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT Po
 			C->Link( Ar, 0 );
 		}
 		else C = NULL;
+#else
+		if( C && C->GetClass()!=UClass::StaticClass() || !C->IsChildOf(MetaClass) )
+			C = NULL;
+#endif
 	}
 	return Result;
 	unguard;
@@ -1339,7 +1572,11 @@ UBOOL UNameProperty::Identical( const void* A, const void* B ) const
 	return *(FName*)A == (B ? *(FName*)B : FName(NAME_None));
 	unguardobjSlow;
 }
+#if U2_RETAIL
 void UNameProperty::SerializeItem( FArchive& Ar, void* Value ) const
+#else
+void UNameProperty::SerializeItem( FArchive& Ar, void* Value, INT MaxReadBytes ) const
+#endif
 {
 	guardSlow(UNameProperty::SerializeItem);
 	Ar << *(FName*)Value;
@@ -1356,22 +1593,41 @@ void UNameProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* 
 	guard(UNameProperty::ExportTextItem);
 	FName Temp = *(FName*)PropertyValue;
 	// (Retail, from the stock Core.dll: quotes only with both the delimited flag and flag 4.)
+#if U2_RETAIL
 	if( (PortFlags & PPF_Delimited) && (PortFlags & 4) )
 		appSprintf( ValueStr, TEXT("'%s'"), *Temp );	// (single quotes: stock 0x10157500)
-	else
+#else
+	if( !(PortFlags & PPF_Delimited) )
 		appStrcpy( ValueStr, *Temp );
+#endif
+	else
+#if U2_RETAIL
+		appStrcpy( ValueStr, *Temp );
+#else
+		appSprintf( ValueStr, TEXT("\"%s\""), *Temp );
+#endif
 	unguardobj;
 }
+#if U2_RETAIL
 const TCHAR* UNameProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags, UStruct* RetailScope ) const
+#else
+const TCHAR* UNameProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const
+#endif
 {
 	guard(UNameProperty::ImportText);
 	// (Stock 0x101575f0: an unquoted name is first taken as a constant's name, when there is a scope; a name
 	// is cut at its first character that is not a letter, a digit, an underscore or a space.)
 	TCHAR Temp[1024];
+#if U2_RETAIL
 	UBOOL bConst = RetailScope && *Buffer!=0x27;
 	const TCHAR* Result = ReadToken( Buffer, Temp, ARRAY_COUNT(Temp), 1 );
 	if( !Result )
+#else
+	Buffer = ReadToken( Buffer, Temp, ARRAY_COUNT(Temp) );
+	if( !Buffer )
+#endif
 		return NULL;
+#if U2_RETAIL
 	if( bConst && !MaybeRemapConst( Temp, RetailScope, 0x27 ) )
 	{
 		if( PortFlags & PPF_RetailWarn )
@@ -1393,6 +1649,10 @@ const TCHAR* UNameProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT Por
 	}
 	*(FName*)Data = FName( Temp, FNAME_Add );
 	return Result;
+#else
+	*(FName*)Data = FName(Temp);
+	return Buffer;
+#endif
 	unguardobj;
 }
 IMPLEMENT_CLASS(UNameProperty);
@@ -1417,7 +1677,11 @@ UBOOL UStrProperty::Identical( const void* A, const void* B ) const
 	return appStricmp( **(const FString*)A, B ? **(const FString*)B : TEXT("") )==0;
 	unguardobjSlow;
 }
+#if U2_RETAIL
 void UStrProperty::SerializeItem( FArchive& Ar, void* Value ) const
+#else
+void UStrProperty::SerializeItem( FArchive& Ar, void* Value, INT MaxReadBytes ) const
+#endif
 {
 	guardSlow(UStrProperty::SerializeItem);
 	Ar << *(FString*)Value;
@@ -1444,14 +1708,30 @@ void UStrProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* D
 		appSprintf( ValueStr, TEXT("\"%s\""), **(FString*)PropertyValue );
 	unguardobj;
 }
+#if U2_RETAIL
 const TCHAR* UStrProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags, UStruct* RetailScope ) const
+#else
+const TCHAR* UStrProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const
+#endif
 {
 	guard(UStrProperty::ImportText);
 	// (Stock 0x101577a0: an unquoted text is first taken as a constant's name, when there is a scope.)
 	if( !(PortFlags & PPF_Delimited) )
 	{
 		*(FString*)Data = Buffer;
+#if !U2_RETAIL
+	}
+	else
+	{
+		TCHAR Temp[4096];//!!
+		Buffer = ReadToken( Buffer, Temp, ARRAY_COUNT(Temp) );
+		if( !Buffer )
+			return NULL;
+		*(FString*)Data = Temp;
+	}
+#endif
 		return Buffer;
+#if U2_RETAIL
 	}
 	UBOOL bConst = *Buffer!=0x22 && RetailScope;
 	TCHAR Temp[4096];//!!
@@ -1462,6 +1742,7 @@ const TCHAR* UStrProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT Port
 		GWarn->Logf( NAME_Warning, TEXT("Invalid string: %s"), Buffer );
 	*(FString*)Data = Temp;
 	return Result;
+#endif
 	unguardobj;
 }
 void UStrProperty::CopySingleValue( void* Dest, void* Src, UObject* SuperObject ) const
@@ -1527,12 +1808,20 @@ UBOOL UFixedArrayProperty::Identical( const void* A, const void* B ) const
 	return 1;
 	unguardobjSlow;
 }
+#if U2_RETAIL
 void UFixedArrayProperty::SerializeItem( FArchive& Ar, void* Value ) const
+#else
+void UFixedArrayProperty::SerializeItem( FArchive& Ar, void* Value, INT MaxReadBytes ) const
+#endif
 {
 	guardSlow(UFixedArrayProperty::SerializeItem);
 	checkSlow(Inner);
 	for( INT i=0; i<Count; i++ )
+#if U2_RETAIL
 		Inner->SerializeItem( Ar, (BYTE*)Value + i*Inner->ElementSize );
+#else
+		Inner->SerializeItem( Ar, (BYTE*)Value + i*Inner->ElementSize, MaxReadBytes>0?MaxReadBytes/Count:0 );
+#endif
 	unguardobjSlow;
 }
 UBOOL UFixedArrayProperty::NetSerializeItem( FArchive& Ar, UPackageMap* Map, void* Data ) const
@@ -1573,7 +1862,11 @@ void UFixedArrayProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, 
 	*ValueStr++ = 0;
 	unguardobj;
 }
+#if U2_RETAIL
 const TCHAR* UFixedArrayProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags, UStruct* RetailScope ) const
+#else
+const TCHAR* UFixedArrayProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const
+#endif
 {
 	guard(UFixedArrayProperty::ImportText);
 	checkSlow(Inner);
@@ -1692,7 +1985,11 @@ UBOOL UArrayProperty::Identical( const void* A, const void* B ) const
 	return 1;
 	unguardobjSlow;
 }
+#if U2_RETAIL
 void UArrayProperty::SerializeItem( FArchive& Ar, void* Value ) const
+#else
+void UArrayProperty::SerializeItem( FArchive& Ar, void* Value, INT MaxReadBytes ) const
+#endif
 {
 	guardSlow(UArrayProperty::SerializeItem);
 	checkSlow(Inner);
@@ -1706,7 +2003,11 @@ void UArrayProperty::SerializeItem( FArchive& Ar, void* Value ) const
 	}
 	BYTE* p = (BYTE*)((FArray*)Value)->GetData();
 	for( INT i=0; i<n; i++ )
+#if U2_RETAIL
 		Inner->SerializeItem( Ar, p+i*c );
+#else
+		Inner->SerializeItem( Ar, p+i*c, MaxReadBytes>0?MaxReadBytes/n:0 );
+#endif
 	unguardobjSlow;
 }
 UBOOL UArrayProperty::NetSerializeItem( FArchive& Ar, UPackageMap* Map, void* Data ) const
@@ -1754,7 +2055,11 @@ void UArrayProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE*
 	*ValueStr++ = 0;
 	unguardobj;
 }
+#if U2_RETAIL
 const TCHAR* UArrayProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags, UStruct* RetailScope ) const
+#else
+const TCHAR* UArrayProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const
+#endif
 {
 	guard(UArrayProperty::ImportText);
 	checkSlow(Inner);
@@ -1886,7 +2191,11 @@ UBOOL UMapProperty::Identical( const void* A, const void* B ) const
 	return 1;
 	unguardobjSlow;
 }
+#if U2_RETAIL
 void UMapProperty::SerializeItem( FArchive& Ar, void* Value ) const
+#else
+void UMapProperty::SerializeItem( FArchive& Ar, void* Value, INT MaxReadBytes ) const
+#endif
 {
 	guardSlow(UMapProperty::SerializeItem);
 	checkSlow(Key);
@@ -1955,7 +2264,11 @@ void UMapProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE* D
 	*/
 	unguardobj;
 }
+#if U2_RETAIL
 const TCHAR* UMapProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags, UStruct* RetailScope ) const
+#else
+const TCHAR* UMapProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags ) const
+#endif
 {
 	guard(UMapProperty::ImportText);
 	checkSlow(Key);
@@ -2073,7 +2386,11 @@ UBOOL UStructProperty::Identical( const void* A, const void* B ) const
 	return 1;
 	unguardobjSlow;
 }
+#if U2_RETAIL
 void UStructProperty::SerializeItem( FArchive& Ar, void* Value ) const
+#else
+void UStructProperty::SerializeItem( FArchive& Ar, void* Value, INT MaxReadBytes ) const
+#endif
 {
 	guardSlow(UStructProperty::SerializeItem);
 	if( !(Ar.IsLoading() || Ar.IsSaving()) || 
@@ -2083,7 +2400,11 @@ void UStructProperty::SerializeItem( FArchive& Ar, void* Value ) const
 		Struct->GetFName()==NAME_Color )
 	{
 		Ar.Preload( Struct );
+#if U2_RETAIL
 		Struct->SerializeBin( Ar, (BYTE*)Value );
+#else
+		Struct->SerializeBin( Ar, (BYTE*)Value, MaxReadBytes );
+#endif
 	}
 	else
 	{
@@ -2274,7 +2595,11 @@ void UStructProperty::ExportTextItem( TCHAR* ValueStr, BYTE* PropertyValue, BYTE
 	}
 	unguardobj;
 }
+#if U2_RETAIL
 const TCHAR* UStructProperty::ImportText( const TCHAR* InBuffer, BYTE* Data, INT PortFlags, UStruct* RetailScope ) const
+#else
+const TCHAR* UStructProperty::ImportText( const TCHAR* InBuffer, BYTE* Data, INT PortFlags ) const
+#endif
 {
 	const TCHAR* Buffer = InBuffer;
 
@@ -2283,13 +2608,22 @@ const TCHAR* UStructProperty::ImportText( const TCHAR* InBuffer, BYTE* Data, INT
 	// not know without a word, and passes the scope for named constants on to the members.)
 	while( *Buffer == ' ' )
 		Buffer++;
+#if U2_RETAIL
 	if( *Buffer != '(' )
+#else
+	if( *Buffer++ == '(' )
+#endif
 	{
+#if U2_RETAIL
 		if( PortFlags & PPF_RetailWarn )
 			GWarn->Logf( NAME_ExecWarning, TEXT("ImportText: Struct missing '(': %s"), InBuffer );
 		return NULL;
 	}
 	do Buffer++; while( *Buffer == ' ' );
+#else
+		while( *Buffer == ' ' )
+			Buffer++;
+#endif
 
 	// Parse all properties.
 	while( *Buffer != ')' )
@@ -2313,24 +2647,55 @@ const TCHAR* UStructProperty::ImportText( const TCHAR* InBuffer, BYTE* Data, INT
 				Buffer++;
 			while( *Buffer == ' ' )
 				Buffer++;
+#if U2_RETAIL
 			if( *Buffer != ']' )
+#else
+				if( *Buffer++ != ']' )
+#endif
 			{
+#if U2_RETAIL
 				if( PortFlags & PPF_RetailWarn )
 					GWarn->Logf( NAME_ExecWarning, TEXT("ImportText: Illegal array element: %s"), InBuffer );
+#else
+					GWarn->Logf( NAME_Error, TEXT("ImportText: Illegal array element in: %s"), InBuffer );
+#endif
 				return NULL;
 			}
+#if U2_RETAIL
 			do Buffer++; while( *Buffer == ' ' );
+#else
+				while( *Buffer == ' ' )
+					Buffer++;
+#endif
 			Element = appAtoi( Start );
 		}
 
 		// Verify format.
+#if U2_RETAIL
 		if( *Buffer != '=' )
+#else
+			if( *Buffer++ != '=' )
+#endif
 		{
+#if U2_RETAIL
 			if( PortFlags & PPF_RetailWarn )
 				GWarn->Logf( NAME_ExecWarning, TEXT("ImportText: Illegal or missing key name: %s"), InBuffer );
+#else
+				GWarn->Logf( NAME_Error, TEXT("ImportText: Missing key name in: %s"), InBuffer );
+#endif
 			return NULL;
 		}
+#if U2_RETAIL
 		do Buffer++; while( *Buffer == ' ' );
+#else
+            if( Element < 0 )
+            {
+				GWarn->Logf( NAME_Error, TEXT("ImportText: Negative array index in: %s"), InBuffer );
+				return NULL;
+            }
+			while( *Buffer == ' ' )
+				Buffer++;
+#endif
 
 		// See if the property exists in the struct.
 		FName GotName( Name, FNAME_Find );
@@ -2340,24 +2705,54 @@ const TCHAR* UStructProperty::ImportText( const TCHAR* InBuffer, BYTE* Data, INT
 			for( TFieldIterator<UProperty,CLASS_IsAUProperty> It(Struct); It; ++It )
 			{
 				UProperty* Property = *It;
+#if U2_RETAIL
 				if
 				(	Property->GetFName()==GotName
 				&&	Element>=0
 				&&	Element<Property->ArrayDim
 				&&	Property->GetSize()!=0
 				&&	Property->Port() )
+#else
+					if(	Property->GetFName()!=GotName || 
+						Property->GetSize()==0 ||
+						!Property->Port() )
+                        continue;
+
+					if( Element >= Property->ArrayDim )
+#endif
 				{
+#if U2_RETAIL
 					Buffer = Property->ImportText( Buffer, Data + Property->Offset + Element*Property->ElementSize, PortFlags|PPF_Delimited, RetailScope );
+#else
+				        GWarn->Logf( NAME_Error, TEXT("ImportText: Array index out of bounds in: %s"), InBuffer );
+				        return NULL;
+                    }
+					Buffer = Property->ImportText( Buffer, Data + Property->Offset + Element*Property->ElementSize, PortFlags|PPF_Delimited );
+#endif
 					if( Buffer == NULL )
+#if !U2_RETAIL
+                    {
+				        GWarn->Logf( NAME_Error, TEXT("ImportText failed in: %s"), InBuffer );
+#endif
 						return NULL;
+#if !U2_RETAIL
+                    }
+#endif
 					Parsed = 1;
+#if U2_RETAIL
 				}
+#else
+                    break;
+#endif
 			}
 		}
 
 		// If not parsed, skip this property in the stream.
 		if( !Parsed )
 		{
+#if !U2_RETAIL
+			    GWarn->Logf( NAME_Error, TEXT("Unknown member %s in %s"), Name, GetName() );
+#endif
 			while( *Buffer == ' ' )
 				Buffer++;
 			INT SubCount=0;
@@ -2374,7 +2769,11 @@ const TCHAR* UStructProperty::ImportText( const TCHAR* InBuffer, BYTE* Data, INT
 						Buffer++;
 					if( *Buffer != 0x22 )
 					{
+#if U2_RETAIL
 						GWarn->Logf( NAME_Warning, TEXT("ImportText: Bad quoted string") );
+#else
+							GWarn->Logf( NAME_Error, TEXT("ImportText: Bad quoted string in: %s"), InBuffer );
+#endif
 						return NULL;
 					}
 				}
@@ -2387,8 +2786,12 @@ const TCHAR* UStructProperty::ImportText( const TCHAR* InBuffer, BYTE* Data, INT
 					SubCount--;
 					if( SubCount < 0 )
 					{
+#if U2_RETAIL
 						if( PortFlags & PPF_RetailWarn )
 							GWarn->Logf( NAME_ExecWarning, TEXT("ImportText: Bad parenthesised struct: %s"), InBuffer );
+#else
+							GWarn->Logf( NAME_Error, TEXT("ImportText: Bad parenthesised struct in: "), InBuffer );
+#endif
 						return NULL;
 					}
 				}
@@ -2396,8 +2799,12 @@ const TCHAR* UStructProperty::ImportText( const TCHAR* InBuffer, BYTE* Data, INT
 			}
 			if( SubCount > 0 )
 			{
+#if U2_RETAIL
 				if( PortFlags & PPF_RetailWarn )
 					GWarn->Logf( NAME_ExecWarning, TEXT("ImportText: Incomplete parenthesised struct: %s"), InBuffer );
+#else
+					GWarn->Logf( NAME_Error, TEXT("ImportText: Incomplete parenthesised struct in: "), InBuffer );
+#endif
 				return NULL;
 			}
 		}
@@ -2412,8 +2819,12 @@ const TCHAR* UStructProperty::ImportText( const TCHAR* InBuffer, BYTE* Data, INT
 		}
 		else if( *Buffer!=')' )
 		{
+#if U2_RETAIL
 			if( PortFlags & PPF_RetailWarn )
 				GWarn->Logf( NAME_ExecWarning, TEXT("ImportText: ImportText: Bad termination: %s (%s)"), Buffer, InBuffer );
+#else
+				GWarn->Logf( NAME_Error, TEXT("ImportText: Bad termination in: %s"), InBuffer );
+#endif
 			return NULL;
 		}
 		while( *Buffer == ' ' )
@@ -2422,6 +2833,14 @@ const TCHAR* UStructProperty::ImportText( const TCHAR* InBuffer, BYTE* Data, INT
 
 	// Skip trailing ')'.
 	Buffer++;
+#if !U2_RETAIL
+	}
+	else
+	{
+		debugf( NAME_Warning, TEXT("ImportText: Struct missing '(' in: %s"), InBuffer );
+		return NULL;
+	}
+#endif
 	return Buffer;
 	unguardobj;
 }

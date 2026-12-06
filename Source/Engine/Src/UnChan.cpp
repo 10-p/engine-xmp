@@ -80,13 +80,21 @@ UChannel::UChannel()
 {}
 void UChannel::Init( UNetConnection* InConnection, INT InChIndex, INT InOpenedLocally )
 {
+#if U2_RETAIL
 	guardSlow(UChannel::Init);	// (no guard in the stock code: compared rev2)
+#else
+	guard(UChannel::Init);
+#endif
 	Connection		= InConnection;
 	ChIndex			= InChIndex;
 	OpenedLocally	= InOpenedLocally;
 	OpenPacketId	= INDEX_NONE;
 	NegotiatedVer	= InConnection->NegotiatedVer;
+#if U2_RETAIL
 	unguardSlow;
+#else
+	unguard;
+#endif
 }
 
 //
@@ -111,9 +119,17 @@ INT UChannel::RouteDestroy()
 //
 void UChannel::SetClosingFlag()
 {
+#if U2_RETAIL
 	guardSlow(UChannel::SetClosingFlag);	// (no guard in the stock code: compared rev2)
+#else
+	guard(UChannel::SetClosingFlag);
+#endif
 	Closing = 1;
+#if U2_RETAIL
 	unguardSlow;
+#else
+	unguard;
+#endif
 }
 
 //
@@ -481,9 +497,17 @@ INT UChannel::IsNetReady( UBOOL Saturate )
 //
 UBOOL UChannel::IsKnownChannelType( INT Type )
 {
+#if U2_RETAIL
 	guardSlow(UChannel::IsKnownChannelType);	// (no guard in the stock code: compared rev2)
+#else
+	guard(UChannel::IsKnownChannelType);
+#endif
 	return Type>=0 && Type<CHTYPE_MAX && ChannelClasses[Type];
+#if U2_RETAIL
 	unguardSlow;
+#else
+	unguard;
+#endif
 }
 
 //

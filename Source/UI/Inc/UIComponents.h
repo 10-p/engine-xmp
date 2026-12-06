@@ -48,7 +48,11 @@ private:
 	const TCHAR* Name;
 	uiClass* ClassList;
 };
+#if U2_RETAIL
 inline DWORD GetTypeHash( const uiClass* A ){ return (DWORD)(PTRINT)A; }
+#else
+inline DWORD GetTypeHash( const uiClass* A ){ return (DWORD)A; }
+#endif
 
 #define DECLARE_UI_BASECLASS_DEF( TClass, TSuperClass, TuiSuperClass, TCreateInstance, TCreateInstanceNoInit ) \
 public: \
@@ -114,7 +118,9 @@ public:
 	FLOAT DrawOrder;		// Larger numbers are drawn on top of smaller numbers.
 	uiName Name;			// Name key (use GetName to access in string format).
 	class UComponent* Parent;
+#if U2_RETAIL
 	class UObject* Owner;	// (Retail: the object a component belongs to, set from script with UIConsole.SetOwner and
+#endif
 							// saved with the component. At offset 0x1c in the stock UI.dll; XMP has no such member.)
 
 	TArrayNoInit<class UObject*> Listeners;
@@ -190,6 +196,9 @@ public:
 	void			Precache(UPDATE_DEF);
 	void			Update(UPDATE_DEF);
 	void			Reset();
+#if !U2_RETAIL
+	void			Shrink();
+#endif
 	void			SetTween( FLOAT Pct );
 	void			Tween( UMultiStateComponent* Source, UComponent* Start, UComponent* End, FLOAT Pct );
 	//
@@ -608,6 +617,9 @@ public:
 	BITFIELD bVertical:1 GCC_PACK(4);	// tile vertically or horizontally.
 	BITFIELD bReverseJustify:1;
 	BITFIELD bReverseOrder:1;
+#if !U2_RETAIL
+	BITFIELD bShortCircuit;
+#endif
 	DECLARE_UI_CLASS(UTileContainer,UContainer)
 	//overrides
 	void Update(UPDATE_DEF);
@@ -622,6 +634,9 @@ public:
 		SERIALIZE_BOOL(bVertical)
 		SERIALIZE_BOOL(bReverseJustify)
 		SERIALIZE_BOOL(bReverseOrder)
+#if !U2_RETAIL
+		SERIALIZE_BOOL(bShortCircuit);
+#endif
 	}
 
 	DEFAULT_PROPERTIES
@@ -688,20 +703,30 @@ public:
 
 //------------------------------------------------------------------------------
 
+#if U2_RETAIL
 class UI_API UPlayerID : public UContainer
+#else
+class UI_API UPlayerID : public UFixedSizeContainer
+#endif
 {
 public:
 	// (The retail class: one copy of the component ComponentName of the file Filename for every other
 	// controller's pawn in front of the camera, placed AdditionalHeight above the pawn.)
+#if U2_RETAIL
 	FStringNoInit Filename;
 	FStringNoInit ComponentName;
 	FLOAT AdditionalHeight;
+#else
+	APawn* CurrentPawn;					// transient
+#endif
 	DECLARE_UI_CLASS(UPlayerID,UContainer)
 	UBOOL IsEnabledI(){ return true; }	// override container nature.
 	//overrides
 	void Update(UPDATE_DEF);
+#if U2_RETAIL
 	void Import( SectionData Section );
 	void Serialize( FArchive &Ar );
+#endif
 
 	DEFAULT_PROPERTIES
 	{
@@ -881,7 +906,11 @@ public:
 class UI_API UTextComponentBase : public URealComponent
 {
 public:
+#if U2_RETAIL
 	BYTE FontSize GCC_PACK(4);
+#else
+	BYTE FontSize;
+#endif
 	class UFont* Font;	// If None then font is dynamically loaded (and thus scaled) based on FontSize and current screen resolution.
 	DECLARE_UI_CLASS(UTextComponentBase,URealComponent)
 	//overrides
@@ -1051,16 +1080,26 @@ public:
 	void Constructed();
 	void Serialize( FArchive &Ar );
 	//interface
+#if U2_RETAIL
 	virtual void	AddItem( FString Text, ActionEvent* Action=NULL );	// (retail: one action; XMP has a second)
+#else
+	virtual void	AddItem( FString Text, ActionEvent* Action=NULL, ActionEvent* Action2=NULL );	// NOTE[aleiby]: This is the only method that should be used to add things to the Frames - otherwise they might get out of sync and wreak havoc.
+#endif
 	// 	// NOTE[aleiby]: This is the only method that should be used to add things to the Frames - otherwise they might get out of sync and wreak havoc.
 	virtual void	RemoveItem( FString Text ); 													// NOTE[aleiby]: If you add something multiple times, you must remove it multiple times.
 	virtual FString GetItem( INT i );
+#if !U2_RETAIL
+	virtual INT		GetItemIndex( class USelectorItem* Item );
+#endif
 	virtual INT 	NumItems();
 	virtual void	Empty();
 	virtual void	Select( INT i );
 	virtual void	SelectItem( FString Text );
 	virtual UBOOL	HasItem( FString Item );
 	virtual FString GetCurrentItem();
+#if !U2_RETAIL
+	virtual INT		GetCurrentItemIndex();
+#endif
 	virtual void	SetMouse( UMouseCursor* M );
 	virtual void	SetHighlight( const FColor& C );
 	virtual void	SetUnHighlight( const FColor& C );
@@ -1079,7 +1118,11 @@ public:
 	void			SetColorI( const FColor& C )	{ UContainer::SetColorI(C); UnHighlight=C;	}
 protected:
 	//helpers
+#if U2_RETAIL
 	void AddSelectorItem( FString Text, UContainer* C, FLOAT Y=0.0f, ActionEvent* Action=NULL );
+#else
+	void AddSelectorItem( FString Text, UContainer* C, FLOAT Y=0.0f, ActionEvent* Action=NULL, ActionEvent* Action2=NULL );
+#endif
 	void AddLabel( FString Text, UContainer* C, FLOAT Y=0.0f );
 
 	DEFAULT_PROPERTIES
@@ -1139,6 +1182,9 @@ public:
 	virtual void	SelectItem( FString Item );
 	virtual UBOOL	HasItem( FString Item );
 	virtual FString GetCurrentItem();
+#if !U2_RETAIL
+	virtual INT		GetCurrentItemIndex();
+#endif
 	virtual void	SetHighlight( const FColor& C );
 	virtual void	SetUnHighlight( const FColor& C );
 	//ImageComponent interface
@@ -1364,7 +1410,9 @@ public:
 	TArrayNoInit<FImage*> Images;
 	DECLARE_UI_CLASS(UImage,UComponent)
 	//interface
+#if U2_RETAIL
 	virtual void SetTexture( FString Name );	// (retail only: slot 59 of the stock UImage table)
+#endif
 	virtual FImage* AddImage(FString Name,FLOAT X,FLOAT Y,FLOAT W,FLOAT H,UBOOL bTile=0);
 	virtual FImage* AddFullImage(FString Name,UBOOL bTile=0);
 	virtual FImage* FindImage(FString Name);
@@ -1675,6 +1723,9 @@ public:
 	void Import( SectionData Section );
 	FImage* GetImage();
 	FDimension GetSizeI();
+#if !U2_RETAIL
+	void Init();
+#endif
 	//interface
 	void SetImage( FImage* _Image );
 	INT GetIndex();
@@ -1750,15 +1801,29 @@ public:
 	struct FKeyEvent
 	{
 		EInputKey Key;
+#if !U2_RETAIL
+		EInputAction Action;
+#endif
 		ActionEvent* Event;
 		FKeyEvent(){}
+#if U2_RETAIL
 		FKeyEvent(EInputKey _Key,ActionEvent* _Event):Key(_Key),Event(_Event){}
+#else
+		FKeyEvent(EInputKey _Key,EInputAction _Action,ActionEvent* _Event):Key(_Key),Action(_Action),Event(_Event){}
+#endif
 		friend FArchive &operator<<( FArchive& Ar, FKeyEvent& E )
+#if U2_RETAIL
 			{ return Ar << *(BYTE*)&E.Key << E.Event; }
+#else
+			{ return Ar << *(BYTE*)&E.Key << *(BYTE*)&E.Action << E.Event; }
+#endif
 	};
 	TArray<FKeyEvent> Events;
 	BITFIELD bEnabled:1 GCC_PACK(4);
 	DECLARE_UI_CLASS(UKeyEvent,UComponent)
+#if !U2_RETAIL
+	void Destroy();
+#endif
 	//overrides (retail: no Destroy of its own)
 	void Import( SectionData Section );
 	//component overrides
@@ -1766,7 +1831,11 @@ public:
 	UBOOL IsEnabledI();
 	//interface
 	virtual void SetConsole( UUIConsole* C );
+#if U2_RETAIL
 	virtual void AddEvent( EInputKey Key, ActionEvent* Event );	// (retail: no input action; XMP has one)
+#else
+	virtual void AddEvent( EInputKey Key, EInputAction Action, ActionEvent* Event );
+#endif
 	//key events
 	void UI_CALLBACK KeyEvent( void* Parms );
 

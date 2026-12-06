@@ -177,7 +177,11 @@ public:
 	DWORD		StencilMask;
 
 	// Constructors/destructor.
+#if U2_RETAIL
 	FLevelSceneNode(UViewport* InViewport);
+#else
+	FLevelSceneNode(UViewport* InViewport,FRenderTarget* InRenderTarget);
+#endif
 	FLevelSceneNode(FLevelSceneNode* InParent,INT InViewZone,FMatrix LocalToParent);
 	virtual ~FLevelSceneNode();
 
@@ -196,7 +200,9 @@ public:
 
 	// (Retail: slot 12. A camera scene node takes the new field of view and updates its matrices; the stock
 	// FDynamicActor::Render calls it for actors with their own field of view.)
+#if U2_RETAIL
 	virtual void SetFOV( FLOAT NewFOV );
+#endif
 };
 
 //
@@ -207,7 +213,11 @@ class ENGINE_API FCameraSceneNode : public FLevelSceneNode
 public:
 
 	// Constructor/destructor.
+#if U2_RETAIL
 	FCameraSceneNode(UViewport* InViewport,AActor* CameraActor,FVector CameraLocation,FRotator CameraRotation,FLOAT CameraFOV);
+#else
+	FCameraSceneNode(UViewport* InViewport,FRenderTarget* InRenderTarget,AActor* CameraActor,FVector CameraLocation,FRotator CameraRotation,FLOAT CameraFOV);
+#endif
 	virtual ~FCameraSceneNode();
 
 	// FSceneNode interface.
@@ -216,7 +226,9 @@ public:
 	virtual FCameraSceneNode* GetCameraSceneNode() { return this; }
 
 	// Allows changing parameters on the fly.
+#if U2_RETAIL
 	virtual void SetFOV( FLOAT NewFOV );
+#endif
 	virtual void UpdateMatrices();
 
 	FRotator	ViewRotation;
@@ -231,7 +243,11 @@ class ENGINE_API FPlayerSceneNode : public FCameraSceneNode
 public:
 
 	// Constructor.
+#if U2_RETAIL
 	FPlayerSceneNode(UViewport* InViewport,AActor* CameraActor,FVector CameraLocation,FRotator CameraRotation,FLOAT CameraFOV);
+#else
+	FPlayerSceneNode(UViewport* InViewport,FRenderTarget* InRenderTarget,AActor* CameraActor,FVector CameraLocation,FRotator CameraRotation,FLOAT CameraFOV);
+#endif
 
 	// FSceneNode interface.
 	virtual void Render(FRenderInterface* RI);
@@ -247,7 +263,11 @@ public:
 	AActor*	RenderActor;
 
 	// Constructor.
+#if U2_RETAIL
 	FActorSceneNode(UViewport* InViewport,AActor* InActor,AActor* CameraActor,FVector CameraLocation,FRotator CameraRotation,FLOAT CameraFOV);
+#else
+	FActorSceneNode(UViewport* InViewport,FRenderTarget* InRenderTarget,AActor* InActor,AActor* CameraActor,FVector CameraLocation,FRotator CameraRotation,FLOAT CameraFOV);
+#endif
 
 	// FSceneNode interface.
 	virtual void Render(FRenderInterface* RI);
@@ -483,6 +503,26 @@ struct FCoronaRender
 		AActor* Actor;
 		INT		iActor;
 		FLOAT   Bright;
+#if !U2_RETAIL
+		DOUBLE	LastTrace;
+		UBOOL	LastOccluded;
+
+		FCoronaInfo()
+		: Actor(NULL)
+		, Bright(0)
+		, iActor(0)
+		, LastTrace(0)
+		, LastOccluded(0)
+		{}
+
+		FCoronaInfo( AActor* InActor, FLOAT InBright, INT IniActor, DOUBLE InLastTrace, UBOOL InLastOccluded )
+		: Actor(InActor)
+		, Bright(InBright)
+		, iActor(IniActor)
+		, LastTrace(InLastTrace)
+		, LastOccluded(InLastOccluded)
+		{}
+#endif
 	};
 
 	FCoronaInfo	CoronaLights[MAX_CORONA_LIGHTS];
@@ -494,6 +534,9 @@ struct FCoronaRender
 	INT		iVisible;
 
 	FCoronaRender();
+#if !U2_RETAIL
+	virtual UBOOL IsOccluded( FLevelSceneNode* SceneNode, AActor* Light );
+#endif
 
 	virtual void AddVisibleLight( AActor* Light );
 	virtual void AddCoronaLight( FLevelSceneNode* SceneNode, AActor* Light, FLOAT Delta );

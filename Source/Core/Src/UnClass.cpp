@@ -195,7 +195,11 @@ struct FPropertyTag
 		}
 		else
 		{
+#if U2_RETAIL
 			Property->SerializeItem( Ar, Value );
+#else
+			Property->SerializeItem( Ar, Value, MaxReadBytes );
+#endif
 		}
 		unguard;
 	}
@@ -521,7 +525,7 @@ void UStruct::SerializeBin( FArchive& Ar, BYTE* Data, INT MaxReadBytes )
 			for( Index=0; Index<It->ArrayDim; Index++ )
 			{	
 				if( Ar.Ver() >= 118 || !MaxReadBytes || !Ar.IsLoading() || Ar.Tell() < MaxReadPos )
-					It->SerializeItem( Ar, Data + It->Offset + Index*It->ElementSize );
+					It->SerializeItem( Ar, Data + It->Offset + Index*It->ElementSize, 0 );
 				else
 					debugf( NAME_Warning, TEXT("Binary-serialized struct property %s of %s does not exist on disk.  Skipping."), It->GetName(), GetName() );
 			}
@@ -538,7 +542,9 @@ void UStruct::SerializeTaggedProperties( FArchive& Ar, BYTE* Data, UClass* Defau
 
 	// (The retail game renames properties as it loads them: [PropRemap] in the configuration, "Class.Old=New"
 	// or "Old=New". Stock Core.dll 0x1011b140 for the whole function.)
+#if U2_RETAIL
 	TMultiMap<FString,FString>* PropRemap = GConfig->GetSectionPrivate(TEXT("PropRemap"),0,1);
+#endif
 
 	// Find defaults.
 	BYTE* Defaults      = NULL;
@@ -565,6 +571,7 @@ void UStruct::SerializeTaggedProperties( FArchive& Ar, BYTE* Data, UClass* Defau
 			if( Tag.Name == NAME_None )
 				break;
 			PropertyName = Tag.Name;
+#if U2_RETAIL
 			FString* Rename = PropRemap ? PropRemap->Find( FString::Printf(TEXT("%s.%s"),GetName(),*Tag.Name) ) : NULL;
 			if( Rename )
 			{
@@ -583,6 +590,7 @@ void UStruct::SerializeTaggedProperties( FArchive& Ar, BYTE* Data, UClass* Defau
 					PropertyName = Tag.Name;
 				}
 			}
+#endif
 			UProperty* Property=NULL;
 #if VF_HASH_VARIABLES
 			if( C )
@@ -596,6 +604,7 @@ void UStruct::SerializeTaggedProperties( FArchive& Ar, BYTE* Data, UClass* Defau
 #endif
 			if( !Property )
 			{
+#if U2_RETAIL
 				debugf( NAME_DevLoad, TEXT("Property %s of %s not found"), *Tag.Name, GetFullName() );
 			}
 			else if( Tag.Type==NAME_StringProperty && Property->GetID()==NAME_StrProperty )
@@ -624,6 +633,10 @@ void UStruct::SerializeTaggedProperties( FArchive& Ar, BYTE* Data, UClass* Defau
 				*(FLOAT*)(Data + Property->Offset + Tag.ArrayIndex * Property->ElementSize ) = (FLOAT) B;
 				debugf( NAME_Warning, TEXT("Converting BYTE to FLOAT for property %s of %s of value %f"), *Tag.Name, GetFullName(), (FLOAT)B );
 				continue;
+#else
+				debugf( NAME_Warning, TEXT("Property %s of %s not found (%s)"), *Tag.Name, GetFullName(), DefaultsClass ? DefaultsClass->GetFullName() : TEXT("?") );
+				check( !GIsStrict);
+#endif
 			}
 			else if( Cast<UArrayProperty>(Property) && Tag.Type!=NAME_ArrayProperty && Cast<UArrayProperty>(Property)->Inner->GetID()==Tag.Type )
 			{
@@ -634,6 +647,16 @@ void UStruct::SerializeTaggedProperties( FArchive& Ar, BYTE* Data, UClass* Defau
 				if( Arr->Num() <= Tag.ArrayIndex )
 					Arr->AddZeroed( InnerProp->ElementSize, 1+Tag.ArrayIndex-Arr->Num() );
 				Tag.SerializeTaggedProperty( Ar, InnerProp, (BYTE*)Arr->GetData()+Tag.ArrayIndex * InnerProp->ElementSize, 0 );
+#if !U2_RETAIL
+				continue;
+			}
+			else if( Tag.Type==NAME_ByteProperty && Property->GetID()==NAME_FloatProperty )
+			{
+				//oldver: Convert bytes to floats.
+				BYTE B;
+				Ar << B;
+				*(FLOAT*)(Data + Property->Offset + Tag.ArrayIndex * Property->ElementSize ) = (FLOAT) B;
+#endif
 				continue;
 			}
 			else if( Tag.Type!=Property->GetID() )
@@ -657,23 +680,41 @@ void UStruct::SerializeTaggedProperties( FArchive& Ar, BYTE* Data, UClass* Defau
 			{
 				// This property is ok: it may read no further than the tag says, and what it leaves is skipped.
 				INT StartPos = Ar.Tell();
+#if U2_RETAIL
 				Ar.SetStopper( StartPos + Tag.Size );
+#endif
 				Tag.SerializeTaggedProperty( Ar, Property, Data + Property->Offset + Tag.ArrayIndex*Property->ElementSize, Tag.Size );
+#if U2_RETAIL
 				Ar.SetStopper( INDEX_NONE );
+#else
+				if( Ar.Ver() < 118 )
+				{
+#endif
 				INT BytesSerialized = Ar.Tell() - StartPos;
+#if U2_RETAIL
 				check(BytesSerialized <= Tag.Size);
 				if( BytesSerialized < Tag.Size )
+#else
+					if( BytesSerialized != Tag.Size )
+#endif
 				{
 					// This can happen if a struct has items removed from it.
 					debugf( NAME_Warning, TEXT("Tag %s of %s size mismatch.  Serialized %d but expected %d"), *Tag.Name, GetName(), BytesSerialized, Tag.Size );
 					Ar.Seek( StartPos + Tag.Size );
 				}
+#if !U2_RETAIL
+				}
+#endif
 				continue;
 			}
 
 			// Skip unknown or bad property.
 			if( appStricmp(*Tag.Name,TEXT("XLevel"))!=0 )
+#if U2_RETAIL
 				debugf( NAME_DevLoad, TEXT("Skipping %i bytes of type %i"), Tag.Size, Tag.Type );
+#else
+				debugf( NAME_Warning, TEXT("Skipping %i bytes of type %i"), Tag.Size, Tag.Type );
+#endif
 			BYTE B;
 			for( INT i=0; i<Tag.Size; i++ )
 				Ar << B;
@@ -744,8 +785,10 @@ void UStruct::Serialize( FArchive& Ar )
 
 	// Compiler info.
 	Ar << Line << TextPos;
+#if U2_RETAIL
 	if( Ar.LicenseeVer() >= 2 )		// (retail; read from the stock Core.dll)
 		Ar << StructFlags;
+#endif
 
 	// Script code.
 	INT ScriptSize = Script.Num();
@@ -756,6 +799,7 @@ void UStruct::Serialize( FArchive& Ar )
 		Script.Add( ScriptSize );
 	}
 	INT iCode = 0;
+#if U2_RETAIL
 	if( ScriptSize && Ar.IsSaving() && ParseParam( appCmdLine(), TEXT("disasm") ) )
 	{
 		// (retail) "-disasm": a listing of the code goes to ..\Disasm\<package>\<class>\<function>.ucd as the
@@ -783,11 +827,14 @@ void UStruct::Serialize( FArchive& Ar )
 	}
 	else
 	{
+#endif
 		while( iCode < ScriptSize )
 			SerializeExpr( iCode, Ar );
 		if( iCode != ScriptSize )
 			appErrorf( TEXT("Script serialization mismatch: Got %i, expected %i"), iCode, ScriptSize );
+#if U2_RETAIL
 	}
+#endif
 
 	// Caculate the Code MD5 for this function
 
@@ -1106,8 +1153,15 @@ void UClass::Serialize( FArchive& Ar )
 	guard(UClass::Serialize);
 
 	//needs to go before Super::Serialize, so that when it calls Link, NetProperties will be available
+#if U2_RETAIL
 	if( Ar.LicenseeVer() >= 7 )		// (retail; read from the stock Core.dll. XMP has it under NEWNET.)
 		Ar << NetProperties;
+#else
+#if NEWNET
+	//needs to go before Super::Serialize, so that when it calls Link, NetProperties will be available
+	Ar << NetProperties;
+#endif
+#endif
 	Super::Serialize( Ar );
 
 	// Variables.
@@ -1295,6 +1349,7 @@ CORE_API FArchive& operator<<( FArchive& Ar, FLabelEntry &Label )
 	UStruct implementation.
 -----------------------------------------------------------------------------*/
 
+#if U2_RETAIL
 #if SERIAL_POINTER_INDEX
 // A bytecode object slot holds the object's index (UnObjBas.h): the disassembler below reads and writes it as
 // SerializeExpr does.
@@ -1764,6 +1819,27 @@ EExprToken UStruct::SerializeExprDisasm( INT& iCode, FArchive& Ar, FDisasmInfo I
 	#undef DSUB
 	unguardf(( TEXT("(%02X)"), Expr ));
 }
+#else
+#if SERIAL_POINTER_INDEX
+void *GSerializedPointers[MAX_SERIALIZED_POINTERS];
+INT GTotalSerializedPointers = 0;
+
+// !!! FIXME: This has GOT to be a mad performance hit.  --ryan.
+INT SerialPointerIndex(void *ptr)
+{
+    for (INT i = 0; i < GTotalSerializedPointers; i++)
+    {
+        if (GSerializedPointers[i] == (void *) ptr)
+            return(i);
+    }
+
+    check(GTotalSerializedPointers < MAX_SERIALIZED_POINTERS);
+    GSerializedPointers[GTotalSerializedPointers] = ptr;
+    //printf("Added new serialized pointer: number (%d) at (%p).\n", GTotalSerializedPointers, ptr);
+    return(GTotalSerializedPointers++);
+}
+#endif
+#endif
 
 EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 {

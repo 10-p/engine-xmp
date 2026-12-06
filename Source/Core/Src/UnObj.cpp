@@ -573,8 +573,12 @@ void UObject::ExportProperties
 	BYTE*			Object,
 	INT				Indent,
 	UClass*			DiffClass,
+#if U2_RETAIL
 	BYTE*			Diff,
 	INT				PortFlags		// (retail's seventh parameter: flags added to every variable's export)
+#else
+	BYTE*			Diff
+#endif
 )
 {
 	const TCHAR* ThisName = TEXT("(none)");
@@ -597,7 +601,11 @@ void UObject::ExportProperties
 					FArray* Arr = (FArray*)((BYTE*)Object + It->Offset + j*It->ElementSize);
 					for( INT k=0;k<Arr->Num();k++ )
 					{
+#if U2_RETAIL
 						if( InnerProp->ExportText( k, Value, (BYTE*)Arr->GetData(), NULL, PortFlags|PPF_Delimited ) )
+#else
+						if( InnerProp->ExportText( k, Value, (BYTE*)Arr->GetData(), NULL, PPF_Delimited ) )
+#endif
 						{					
 							if( ExportObject )
 							{
@@ -617,7 +625,11 @@ void UObject::ExportProperties
 				else
 				{
 					// Export single element.
+#if U2_RETAIL
 					if( It->ExportText( j, Value, Object, (DiffClass && DiffClass->IsChildOf(It.GetStruct())) ? Diff : NULL, PortFlags|PPF_Delimited ) )
+#else
+					if( It->ExportText( j, Value, Object, (DiffClass && DiffClass->IsChildOf(It.GetStruct())) ? Diff : NULL, PPF_Delimited ) )
+#endif
 					{
 						if
 						(	(It->IsA(UObjectProperty::StaticClass()))
@@ -1204,7 +1216,11 @@ UObject* UObject::StaticFindObjectChecked( UClass* ObjectClass, UObject* ObjectP
 // Binary initialize object properties to zero or defaults.
 //
 // (From here on this file is the retail game's Core: see the tag xmp-and-retail-both-build for XMP's.)
+#if U2_RETAIL
 void UObject::InitProperties( BYTE* Data, INT DataCount, UClass* DefaultsClass, BYTE* Defaults, INT DefaultsCount, UObject* DestObject, INT bCopyTransientsFromClassDefaults )
+#else
+void UObject::InitProperties( BYTE* Data, INT DataCount, UClass* DefaultsClass, BYTE* Defaults, INT DefaultsCount, UObject* DestObject, UObject* SuperObject )
+#endif
 {
 	guard(UObject::InitProperties);
 	check(DataCount>=sizeof(UObject));
@@ -1238,8 +1254,15 @@ void UObject::InitProperties( BYTE* Data, INT DataCount, UClass* DefaultsClass, 
 	unguardSlow;
 
 	// This is a duplicate. Set all transients to their default value.
+#if U2_RETAIL
 	if( bCopyTransientsFromClassDefaults && DestObject )
+#else
+	if( SuperObject )
+#endif
 	{
+#if !U2_RETAIL
+		checkSlow(DestObject);
+#endif
 		BYTE* ClassDefaults = &DefaultsClass->Defaults(0);
 		for( TFieldIterator<UProperty,CLASS_IsAUProperty> It(DestObject->GetClass()); It; ++It )
 			if( It->PropertyFlags & CPF_Transient )
@@ -1252,11 +1275,17 @@ void UObject::InitProperties( BYTE* Data, INT DataCount, UClass* DefaultsClass, 
 	{
 		for( UProperty* P=DefaultsClass->ConstructorLink; P; P=P->ConstructorLinkNext )
 		{
+#if U2_RETAIL
 			P->PropertyFlags &= ~0x80000000;	// (as the stock Core.dll does here; the flag's name is not known)
+#endif
 			if( P->Offset < DefaultsCount )
 			{
 				appMemzero( Data + P->Offset, P->GetSize() );//bad for bools, but not a real problem because they aren't constructed!!
+#if U2_RETAIL
 				P->CopyCompleteValue( Data + P->Offset, Defaults + P->Offset, DestObject );
+#else
+				P->CopyCompleteValue( Data + P->Offset, Defaults + P->Offset, SuperObject ? SuperObject : DestObject );
+#endif
 			}
 		}
 	}
@@ -1555,28 +1584,42 @@ static QSORT_RETURN CDECL CompareFunctions( const UFunction** A, const UFunction
 }
 
 // A second order for the verbose profile: by time per call. (Stock 0x101450b0.)
+#if U2_RETAIL
 static QSORT_RETURN CDECL CompareFunctionsPerCall( const UFunction** A, const UFunction** B )
 {
 	DOUBLE PerA = (DOUBLE)(*A)->Cycles * GSecondsPerCycle * 1000.0 / (DOUBLE)(*A)->Calls;
 	DOUBLE PerB = (DOUBLE)(*B)->Cycles * GSecondsPerCycle * 1000.0 / (DOUBLE)(*B)->Calls;
 	return PerB>PerA ? 1 : PerB==PerA ? 0 : -1;
 }
+#endif
 
 // The script profile, logged when the object manager shuts down with -PROFILE or -VERBOSEPROFILE on the command
 // line: every function that was called, by the time it took. (Stock Core.dll, in UObject::StaticExit 0x10149eb0.)
 static void DumpStats()
 {
+#if U2_RETAIL
 	if( ParseParam(appCmdLine(),TEXT("PROFILE")) || ParseParam(appCmdLine(),TEXT("VERBOSEPROFILE")) )
+#else
+	if( ParseParam(appCmdLine(),TEXT("PROFILE")) && !GIsCriticalError )
+#endif
 	{
 		TArray<UFunction*> List;
 		for( TObjectIterator<UFunction> ItF; ItF; ++ItF )
 			if( ItF->Calls!=0 )
 				List.AddItem( *ItF );
+#if !U2_RETAIL
+		debugf( TEXT("Profile of %i ticks (%i functions):"), (INT)GTicks, List.Num() );
+		debugf( TEXT("                                                                        Function     usec/tick        cyc/call    calls/tick         calls  %%Total") );
+		debugf( TEXT("--------------------------------------------------------------------------------  ------------    ------------  ------------  ------------  ------") );
+
+		appQsort( &List(0), List.Num(), sizeof(List(0)), (QSORT_COMPARE)CompareFunctions );
+#endif
 
 		DOUBLE TotalCycles = 0.0;
 		for( INT i=0; i<List.Num(); i++ )
 			TotalCycles += List(i)->Cycles;
 
+#if U2_RETAIL
 		GLog->Logf( NAME_None, TEXT("") );
 		GLog->Logf( NAME_None, TEXT("==> Profile of %i ticks over %0.3f seconds (%i functions, %0.3f cummulative ms profiled):"), (INT)GTicks, appSeconds()-GProfileStartTime, List.Num(), GSecondsPerCycle*TotalCycles*1000.0 );
 
@@ -1589,23 +1632,47 @@ static void DumpStats()
 			GLog->Logf( NAME_None, TEXT("") );
 			GLog->Logf( NAME_None, TEXT("  msec total   msec/call         calls   calls/tick   msec/tick  %%Total    Function") );
 			GLog->Logf( NAME_None, TEXT("------------  ----------  ------------  -----------  ----------  ------    --------") );
+#endif
 			for( INT i=0; i<List.Num(); i++ )
 			{
+#if U2_RETAIL
 				DOUBLE Msec = (DOUBLE)List(i)->Cycles * GSecondsPerCycle * 1000.0;
 				GLog->Logf
+#else
+   			debugf
+#endif
 				(
+#if U2_RETAIL
 					NAME_None,
 					TEXT("%12.3f  %10.3f  %12.0f  %11.3f  %10.3f  %6.3f    %s"),
 					Msec,
 					Msec/(DOUBLE)List(i)->Calls,
+#else
+   				TEXT("%80s  %12.3f  %14.1f  %12.3f  %12.0f  %6.3f"),
+   
+   				List(i)->GetPathName(),
+   				1000.0*1000.0*GSecondsPerCycle*(DOUBLE)List(i)->Cycles/(DOUBLE)GTicks,
+   				(DOUBLE)List(i)->Cycles/(DOUBLE)List(i)->Calls,
+   				(DOUBLE)List(i)->Calls/(DOUBLE)GTicks,
+#endif
 					(DOUBLE)List(i)->Calls,
+#if U2_RETAIL
 					(DOUBLE)List(i)->Calls/(DOUBLE)GTicks,
 					Msec/(DOUBLE)GTicks,
 					(DOUBLE)List(i)->Cycles / TotalCycles * 100.0,
 					List(i)->GetPathName()
+#else
+				(DOUBLE)List(i)->Cycles / TotalCycles * 100
+#endif
 				);
 			}
+#if U2_RETAIL
 		}
+#else
+		for( TObjectIterator<UFunction> It; It; ++It )
+			It->Calls = It->Cycles=0;
+		GTicks=1;
+#endif
 	}
 }
 #endif
@@ -1766,7 +1833,11 @@ void UObject::BindPackage( UPackage* Pkg )
 			FStaticPackageInit* StaticInit = GFindStaticPackageInit( Pkg->GetName() );
 			PackageInit = StaticInit ? StaticInit->Func : NULL;
 #else
+#if U2_RETAIL
 			debugf( NAME_Progress, TEXT("calling packageinit") );	// (the stock text)
+#else
+			debugf( NAME_Progress, TEXT("Calling PackageInit") );
+#endif
 			PackageInit = (void(*)())appGetDllExport(Pkg->DllHandle, TEXT("PackageInit"));
 #endif
 			if (PackageInit)
@@ -2153,6 +2224,7 @@ static QSORT_RETURN CDECL CompareItems( const FItem* A, const FItem* B )
 }
 
 // "1": on, "0": off, anything else: the opposite of what it is now. (Stock Core.dll 0x10145250.)
+#if U2_RETAIL
 static UBOOL RetailParseOnOff( const TCHAR* Str, UBOOL bIsOn )
 {
 	if( ParseCommand(&Str,TEXT("1")) )
@@ -2161,6 +2233,7 @@ static UBOOL RetailParseOnOff( const TCHAR* Str, UBOOL bIsOn )
 		return 0;
 	return !bIsOn;
 }
+#endif
 
 UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 {
@@ -2174,11 +2247,15 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 #if USCRIPT_PROFILE
 	else if( ParseCommand(&Str,TEXT("RESETPROFILE")) )
 	{
+#if U2_RETAIL
 		debugf( TEXT("profile reset at %0.3f"), appSeconds() );
+#endif
 		for( TObjectIterator<UFunction> It; It; ++It )
 			It->Calls = It->Cycles=0;
 		GTicks=1;
+#if U2_RETAIL
 		GProfileStartTime = appSeconds();
+#endif
 		return 1;
 	}
 #endif
@@ -2494,6 +2571,7 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 		debugf( TEXT("GTime = %f"), GTempDouble );
 		return 1;
 	}
+#if U2_RETAIL
 	else if( ParseCommand(&Str,TEXT("TRACE")) )
 	{
 		// The retail game's script tracer (UnRetail.cpp): what it traces and how a line looks. Each command
@@ -2602,6 +2680,7 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 		ProcessEventCommand( PE, Str, Ar );
 		return 1;
 	}
+#endif
 	else return 0; // Not executed
 
 	unguard;
@@ -2612,6 +2691,7 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 -----------------------------------------------------------------------------*/
 
 // What "OBJ LIST" counts, for every object: per class, per object and in total. (Stock 0x10148fa0.)
+#if U2_RETAIL
 static void RetailCountObjects( TArray<FItem>& List, TArray<FSubItem>& Objects, FItem& Total )
 {
 	for( FObjectIterator It; It; ++It )
@@ -2700,6 +2780,7 @@ void UObject::execObjListMemStats( FFrame& Stack, RESULT_DECL )
 	unguardexec;
 }
 IMPLEMENT_FUNCTION( UObject, INDEX_NONE, execObjListMemStats );
+#endif
 
 /*-----------------------------------------------------------------------------
    File loading.
@@ -3881,7 +3962,11 @@ UObject* UObject::StaticAllocateObject
 	UObject*		InTemplate,
 	FOutputDevice*	Error,
 	UObject*		Ptr,
+#if U2_RETAIL
 	INT				bCopyTransientsFromClassDefaults
+#else
+	UObject*		SuperObject
+#endif
 )
 {
 	guard(UObject::StaticAllocateObject);
@@ -3986,7 +4071,11 @@ UObject* UObject::StaticAllocateObject
 	// Init the properties.
 	if( InTemplate && InTemplate->GetClass()!=InClass )
 	{
+#if U2_RETAIL
 		InitProperties( (BYTE*)Obj, InClass->GetPropertiesSize(), InClass, NULL, 0, (InFlags&RF_NeedLoad) ? NULL : Obj, bCopyTransientsFromClassDefaults );
+#else
+		InitProperties( (BYTE*)Obj, InClass->GetPropertiesSize(), InClass, NULL, 0, (InFlags&RF_NeedLoad) ? NULL : Obj, SuperObject );
+#endif
 
 		// Manually copy the changed common variables.
 		UClass* CommonBase = Cast<UClass>(InClass->GetCommonBase(InTemplate->GetClass()));	check(CommonBase);
@@ -4014,7 +4103,11 @@ UObject* UObject::StaticAllocateObject
 			//else debugf(TEXT("Skipping %s"),Property->GetName());
 		}
 	} else
+#if U2_RETAIL
 	InitProperties( (BYTE*)Obj, InClass->GetPropertiesSize(), InClass, (BYTE*)InTemplate, InClass->GetPropertiesSize(), (InFlags&RF_NeedLoad) ? NULL : Obj, bCopyTransientsFromClassDefaults );
+#else
+	InitProperties( (BYTE*)Obj, InClass->GetPropertiesSize(), InClass, (BYTE*)InTemplate, InClass->GetPropertiesSize(), (InFlags&RF_NeedLoad) ? NULL : Obj, SuperObject );
+#endif
 
 	// Add to global table.
 	Obj->AddObject( Index );
@@ -4055,14 +4148,22 @@ UObject* UObject::StaticConstructObject
 	DWORD			InFlags,
 	UObject*		InTemplate,
 	FOutputDevice*	Error,
+#if U2_RETAIL
 	INT				bCopyTransientsFromClassDefaults
+#else
+	UObject*		SuperObject
+#endif
 )
 {
 	guard(UObject::StaticConstructObject);
 	check(Error);
 
 	// Allocate the object.
+#if U2_RETAIL
 	UObject* Result = StaticAllocateObject( InClass, InOuter, InName, InFlags, InTemplate, Error, NULL, bCopyTransientsFromClassDefaults );
+#else
+	UObject* Result = StaticAllocateObject( InClass, InOuter, InName, InFlags, InTemplate, Error, NULL, SuperObject );
+#endif
 	if( Result )
 		(*InClass->ClassConstructor)( Result );
 	return Result;
@@ -4195,7 +4296,16 @@ void UObject::PurgeGarbage()
 
 	// (As the stock Core.dll, 0x101482e0: the log lines carry the time; no profile dump and no check of the
 	// timers here.)
+#if U2_RETAIL
 	debugf( NAME_Log, TEXT("%1.1fms Purging garbage"), appSeconds()*1000.0 );
+#else
+#if USCRIPT_PROFILE
+	if( !GExitPurge )
+		DumpStats();
+#endif
+
+	debugf( NAME_Log, TEXT("Purging garbage") );
+#endif
 
 	GObjPurgingGarbage=1;
 
@@ -4218,6 +4328,10 @@ void UObject::PurgeGarbage()
 	}
 
 	unguard;
+#if !U2_RETAIL
+	if( !FTimerManager::GetInstance()->ValidateRefs() )
+		debugf( TEXT("WARNING (UObject::PurgeGarbage): FTimerManager had references to destroyed actor(s)!") );
+#endif
 
 	// Purge all unreachable objects.
 	//warning: Can't use FObjectIterator here because classes may be destroyed before objects.
@@ -4266,7 +4380,11 @@ void UObject::PurgeGarbage()
 void UObject::CollectGarbage( DWORD KeepFlags )
 {
 	guard(UObject::CollectGarbage);
+#if U2_RETAIL
 	debugf( NAME_Log, TEXT("%1.1fms Collecting garbage"), appSeconds()*1000.0 );
+#else
+	debugf( NAME_Log, TEXT("Collecting garbage") );
+#endif
 
 	// Tag and purge garbage.
 	FArchiveTagUsed TagUsedAr;
@@ -4274,7 +4392,9 @@ void UObject::CollectGarbage( DWORD KeepFlags )
 
 	// Purge it.
 	PurgeGarbage();
+#if U2_RETAIL
 	debugf( NAME_Log, TEXT("%1.1fms Finished garbage"), appSeconds()*1000.0 );
+#endif
 
 	unguard;
 }

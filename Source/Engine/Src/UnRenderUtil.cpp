@@ -864,13 +864,22 @@ void FLineBatcher::GetRawStreamData(void ** Dest, INT FirstVertex )
 //  FCanvasUtil::FCanvasUtil
 //
 
+#if U2_RETAIL
 FCanvasUtil::FCanvasUtil(UViewport* Viewport,FRenderInterface* InRI)
+#else
+FCanvasUtil::FCanvasUtil(FRenderTarget* RenderTarget,FRenderInterface* InRI)
+#endif
 {
 	// Stock 0x1040e290 has Direct3D's half-pixel shift; on OpenGL it leaves a target-sized tile's last row and column.
 	RI = InRI;
 
+#if U2_RETAIL
 	FLOAT	SizeX = Viewport->SizeX,
 			SizeY = Viewport->SizeY;
+#else
+	FLOAT	SizeX = RenderTarget->GetWidth(),
+			SizeY = RenderTarget->GetHeight();
+#endif
 
 #if U2_STOCK_ABI
 	CanvasToScreen = FTranslationMatrix(FVector(-SizeX / 2.0f - 0.5f,-SizeY / 2.0f - 0.5f,0.0f)) * FScaleMatrix(FVector(2.0f / SizeX,-2.0f / SizeY,1.0f));
@@ -1368,7 +1377,11 @@ INT FRawIndexBuffer::GetIndexSize()
 //  FRawIndexBuffer::GetContents
 //
 
+#if U2_RETAIL
 void FRawIndexBuffer::GetContents(INDEXDATA* Data)
+#else
+void FRawIndexBuffer::GetContents(void* Data)
+#endif
 {
 	appMemcpy(Data,&Indices(0),Indices.Num() * sizeof(_WORD));
 }
@@ -1432,7 +1445,11 @@ INT FRaw32BitIndexBuffer::GetIndexSize()
 //  FRaw32BitIndexBuffer::GetContents
 //
 
+#if U2_RETAIL
 void FRaw32BitIndexBuffer::GetContents(INDEXDATA* Data)
+#else
+void FRaw32BitIndexBuffer::GetContents(void* Data)
+#endif
 {
 	appMemcpy(Data,&Indices(0),Indices.Num() * sizeof(DWORD));
 }

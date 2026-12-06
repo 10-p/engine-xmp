@@ -2,9 +2,9 @@
 #
 # tools/msvcabi/build.py holds the one list of sources per package (a Visual Studio project's list with the retail
 # game's changes, or globs), which the wine build (the stock binary layout) compiles. The native build reads it
-# through `build.py --list <Package>`: the retail set, minus what only the stock binary layout needs ('native_exclude'),
-# plus the native platform files ('native_src'). A change to build.py, to a project file, or to a globbed folder
-# makes CMake read the lists again.
+# through `build.py --list <Package>` (`--list --xmp` for XMP: the projects' own lists): the game's set, minus what
+# only the stock binary layout needs ('native_exclude'), plus the native platform files ('native_src'). A change to
+# build.py, to a project file, or to a globbed folder makes CMake read the lists again.
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 set(U2_BUILD_PY ${CMAKE_SOURCE_DIR}/tools/msvcabi/build.py)
@@ -12,7 +12,11 @@ set_property(DIRECTORY ${CMAKE_SOURCE_DIR} APPEND PROPERTY CMAKE_CONFIGURE_DEPEN
 
 # u2_sources(<build.py name> <sources var> <include folders var>)
 function(u2_sources name src_var inc_var)
-  execute_process(COMMAND ${Python3_EXECUTABLE} -I ${U2_BUILD_PY} --list ${name}
+  set(game)
+  if(NOT U2_IS_RETAIL)
+    set(game --xmp)
+  endif()
+  execute_process(COMMAND ${Python3_EXECUTABLE} -I ${U2_BUILD_PY} --list ${game} ${name}
                   OUTPUT_VARIABLE out ERROR_VARIABLE err RESULT_VARIABLE rc)
   if(NOT rc EQUAL 0)
     message(FATAL_ERROR "build.py --list ${name} failed: ${err}")

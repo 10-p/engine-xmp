@@ -163,6 +163,85 @@ FString LookupEventName( uiEvent Event )
 
 	unguard;
 }
+#if !U2_RETAIL
+void UUIHelper::execGetConsole( FFrame& Stack, RESULT_DECL )
+{
+	guard(UUIHelper::execGetConsole);
+	NOTE(debugf(TEXT("(%s)UUIHelper::execGetConsole"), GetFullName() ));
+
+	P_FINISH;
+
+	*(UConsole**)Result = GetGConsole();
+
+	unguardexec;
+}
+
+//------------------------------------------------------------------------------
+void UUIHelper::execGetUIConsole( FFrame& Stack, RESULT_DECL )
+{
+	guard(UUIHelper::execGetUIConsole);
+	NOTE(debugf(TEXT("(%s)UUIHelper::execGetUIConsole"), GetFullName() ));
+
+	P_FINISH;
+
+	*(UUIConsole**)Result = GetGConsole();
+
+	unguardexec;
+}
+
+//------------------------------------------------------------------------------
+void UUIHelper::execGetPlayerOwner( FFrame& Stack, RESULT_DECL )
+{
+	guard(UUIHelper::execGetPlayerOwner);
+	NOTE(debugf(TEXT("(%s)UUIHelper::execGetPlayerOwner"), GetFullName() ));
+
+	P_FINISH;
+
+	*(APlayerController**)Result = GetGConsole()->Viewport->Actor;
+
+	unguardexec;
+}
+
+//------------------------------------------------------------------------------
+void UUIHelper::execGetTimeSeconds( FFrame& Stack, RESULT_DECL )
+{
+	guard(UUIHelper::execGetTimeSeconds);
+	NOTE(debugf(TEXT("(%s)UUIHelper::execGetTimeSeconds"), GetFullName() ));
+
+	P_FINISH;
+
+	*(FLOAT*)Result = appSeconds();
+
+	unguardexec;
+}
+
+//------------------------------------------------------------------------------
+void UUIHelper::execGetClient( FFrame& Stack, RESULT_DECL )
+{
+	guard(UUIHelper::execGetClient);
+	NOTE(debugf(TEXT("(%s)UUIHelper::execGetClient"), GetFullName() ));
+
+	P_FINISH;
+
+	*(UClient**)Result = GetGConsole()->Viewport->Actor->GetLevel()->Engine->Client;
+
+	unguardexec;
+}
+
+//------------------------------------------------------------------------------
+void UUIHelper::execConsoleCommand( FFrame& Stack, RESULT_DECL )
+{
+	guard(UUIHelper::execGetClient);
+	NOTE(debugf(TEXT("(%s)UUIHelper::execGetClient"), GetFullName() ));
+
+	P_GET_STR(Cmd);
+	P_FINISH;
+
+	*(UBOOL*)Result = GetGConsole()->ConsoleCommand(*Cmd);
+
+	unguardexec;
+}
+#endif
 
 
 //

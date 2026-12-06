@@ -424,7 +424,11 @@ public:
 
 	virtual INT GetSize() { return NodeList->NumTriangles * 3 * sizeof(_WORD); }
 	virtual INT GetIndexSize() { return sizeof(_WORD); }
+#if U2_RETAIL
 	virtual void GetContents(INDEXDATA* Data)
+#else
+	virtual void GetContents(void* Data)
+#endif
 	{
 		_WORD* WordData = (_WORD*)Data;
 		// Generate indices for the nodes in the draw list.
@@ -457,7 +461,11 @@ void FBspDrawList::Render(FLevelSceneNode* SceneNode,FRenderInterface* RI)
 {
 	guard(FBspDrawList::Render);
 
+#if U2_RETAIL
 	clock(GRetailStats->BSP_RenderCycles);
+#else
+	clock(GStats.DWORDStats(GEngineStats.STATS_BSP_RenderCycles));
+#endif
 
 	if(NumTriangles > 0)
 	{
@@ -642,10 +650,17 @@ void FBspDrawList::Render(FLevelSceneNode* SceneNode,FRenderInterface* RI)
 	}
 
 	// Update the stats.
+#if U2_RETAIL
 	unclock(GRetailStats->BSP_RenderCycles);
 	GRetailStats->BSP_Sections++;
 	GRetailStats->BSP_Nodes += NumNodes;
 	GRetailStats->BSP_Triangles += NumTriangles;
+#else
+	unclock(GStats.DWORDStats(GEngineStats.STATS_BSP_RenderCycles));
+	GStats.DWORDStats( GEngineStats.STATS_BSP_Sections )++;
+	GStats.DWORDStats( GEngineStats.STATS_BSP_Nodes ) += NumNodes;
+	GStats.DWORDStats( GEngineStats.STATS_BSP_Triangles ) += NumTriangles;
+#endif
 
 	unguard;
 }
@@ -924,7 +939,11 @@ void FBspLightDrawList::Render(FLevelSceneNode* SceneNode,FRenderInterface* RI)
 	static FBspLinearLightAttenuationTexture	LinearAttenuationTexture(64);
 	static FBspQuadraticLightAttenuationTexture	QuadraticAttenuationTexture(64);
 
+#if U2_RETAIL
 	clock(GRetailStats->BSP_DynamicLightingCycles);
+#else
+	clock(GStats.DWORDStats(GEngineStats.STATS_BSP_DynamicLightingCycles));
+#endif
 
 	if(NumTriangles > 0)
 	{
@@ -1072,10 +1091,17 @@ void FBspLightDrawList::Render(FLevelSceneNode* SceneNode,FRenderInterface* RI)
 		RI->PopState();
 	}
 
+#if U2_RETAIL
 	GRetailStats->BSP_DynamicLights++;
 	GRetailStats->BSP_Nodes += NumNodes;
 	GRetailStats->BSP_Triangles += NumTriangles;
 	unclock(GRetailStats->BSP_DynamicLightingCycles);
+#else
+	GStats.DWORDStats(GEngineStats.STATS_BSP_DynamicLights)++;
+	GStats.DWORDStats(GEngineStats.STATS_BSP_Nodes) += NumNodes;
+	GStats.DWORDStats(GEngineStats.STATS_BSP_Triangles) += NumTriangles;
+	unclock(GStats.DWORDStats(GEngineStats.STATS_BSP_DynamicLightingCycles));
+#endif
 
 	unguard;
 }
@@ -1088,7 +1114,11 @@ void FBspStencilDrawList::Render(FLevelSceneNode* SceneNode,FRenderInterface* RI
 {
 	guard(FBspStencilDrawList::Render);
 
+#if U2_RETAIL
 	clock(GRetailStats->Stencil_RenderCycles);
+#else
+	clock(GStats.DWORDStats(GEngineStats.STATS_Stencil_RenderCycles));
+#endif
 
 	if(NumTriangles > 0)
 	{
@@ -1143,9 +1173,15 @@ void FBspStencilDrawList::Render(FLevelSceneNode* SceneNode,FRenderInterface* RI
 		RI->PopState();
 	}
 
+#if U2_RETAIL
 	GRetailStats->Stencil_Nodes += NumNodes;
 	GRetailStats->Stencil_Triangles += NumTriangles;
 	unclock(GRetailStats->Stencil_RenderCycles);
+#else
+	GStats.DWORDStats(GEngineStats.STATS_Stencil_Nodes) += NumNodes;
+	GStats.DWORDStats(GEngineStats.STATS_Stencil_Triangles) += NumTriangles;
+	unclock(GStats.DWORDStats(GEngineStats.STATS_Stencil_RenderCycles));
+#endif
 
 	unguard;
 }

@@ -12,10 +12,17 @@
 //
 //	FSceneNode::FSceneNode
 //
+#if U2_RETAIL
 FSceneNode::FSceneNode(UViewport* InViewport)
+#else
+FSceneNode::FSceneNode(UViewport* InViewport,FRenderTarget* InRenderTarget)
+#endif
 {
 	Parent = NULL;
 	Viewport = InViewport;
+#if !U2_RETAIL
+	RenderTarget = InRenderTarget;
+#endif
 	Recursion = 0;
 }
 
@@ -26,6 +33,9 @@ FSceneNode::FSceneNode(FSceneNode* InParent)
 {
 	Parent = InParent;
 	Viewport = Parent->Viewport;
+#if !U2_RETAIL
+	RenderTarget = Parent->RenderTarget;
+#endif
 	Recursion = Parent->Recursion + 1;
 
 	WorldToCamera = InParent->WorldToCamera;
@@ -76,6 +86,7 @@ FVector FSceneNode::Deproject(FPlane P)
 FCoronaRender::FCoronaRender()
 {
 	// (Stock 0x103f86d0.)
+#if U2_RETAIL
 	for( INT i=0; i<MAX_CORONA_LIGHTS; i++ )
 	{
 		CoronaLights[i].Actor	= NULL;
@@ -88,12 +99,19 @@ FCoronaRender::FCoronaRender()
 	iVisible	= 0;
 	appMemzero(CoronaLights, sizeof(CoronaLights));
 	appMemzero(VisibleLights, sizeof(VisibleLights));
+#else
+    Reset();
+#endif
 }
 
 void FCoronaRender::Reset()
 {
 	Delta		= 0.f;
+#if U2_RETAIL
 	LastTime	= appSeconds();
+#else
+	LastTime	= 0;
+#endif
 	iFree		= 0;
 	iVisible	= 0;
 	appMemzero(CoronaLights, sizeof(CoronaLights));
@@ -112,9 +130,55 @@ void FCoronaRender::AddVisibleLight( AActor* Light )
 
 	iVisible %= MAX_CORONA_LIGHTS;
 }
+#if !U2_RETAIL
+UBOOL FCoronaRender::IsOccluded( FLevelSceneNode* SceneNode, AActor* Actor )
+{
+	guard(FCoronaRender::IsOccluded);
+
+	UBOOL	Occluded,
+			Traced = false;
+
+	INT i;
+	for( i=0; i<MAX_CORONA_LIGHTS; i++ )
+		if( CoronaLights[i].Actor == Actor )
+			break;
+
+	if( i<MAX_CORONA_LIGHTS && ((LastTime - CoronaLights[i].LastTrace) < (appFrand()*0.33f + 0.33f)) )
+	{
+		Occluded	= CoronaLights[i].LastOccluded;
+	}
+	else
+	{
+		FCheckResult Hit;
+		Occluded = !Actor->GetLevel()->SingleLineCheck( 
+						Hit, 
+						SceneNode->Viewport->Actor->bBehindView ? NULL : SceneNode->ViewActor, 
+						Actor->Location, 
+						SceneNode->ViewOrigin, 
+						TRACE_Corona | TRACE_World | TRACE_StopAtFirstHit | TRACE_Pawns, 
+						FVector(0,0,0)
+		);
+		Traced = true;
+	}
+	
+	if( i<MAX_CORONA_LIGHTS )
+	{
+		CoronaLights[i].LastOccluded = Occluded;
+		if( Traced )
+			CoronaLights[i].LastTrace = LastTime;
+	}
+
+	return Occluded;
+	unguard;
+}
+#endif
 
 void FCoronaRender::AddCoronaLight( FLevelSceneNode* SceneNode, AActor* Actor, FLOAT Delta )
 {
+#if !U2_RETAIL
+	guard(FCoronaRender::AddCoronaLight);
+	clock(GStats.DWORDStats(GEngineStats.STATS_Corona_CollisionCycles));
+#endif
 	// (Stock 0x103f9380. A corona brightens while the line from it to the viewer is free; the level decides
 	// whether pawns block it.)
 	if
@@ -123,7 +187,11 @@ void FCoronaRender::AddCoronaLight( FLevelSceneNode* SceneNode, AActor* Actor, F
 	&&	Actor->Skins.Num()
 	&&	Cast<UTexture>(Actor->Skins(0))
 	&& !Actor->bDeleteMe
+#if !U2_RETAIL
+	&& !IsOccluded( SceneNode, Actor )
+#endif
 	)
+#if U2_RETAIL
 	{
 		AActor*			SourceActor = (SceneNode->Viewport && SceneNode->Viewport->Actor) ? SceneNode->Viewport->Actor->Pawn : NULL;
 		FCheckResult	Hit;
@@ -136,6 +204,7 @@ void FCoronaRender::AddCoronaLight( FLevelSceneNode* SceneNode, AActor* Actor, F
 				TRACE_World | TRACE_StopAtFirstHit | (Actor->XLevel->GetLevelInfo()->bCoronaPawnTrace ? TRACE_Pawns : 0),
 				FVector(0,0,0)
 				) )
+#endif
 		{
 			INT i;
 			for( i=0; i<MAX_CORONA_LIGHTS; i++ )
@@ -143,7 +212,11 @@ void FCoronaRender::AddCoronaLight( FLevelSceneNode* SceneNode, AActor* Actor, F
 					break;
 			if( i<MAX_CORONA_LIGHTS )
 			{
+#if U2_RETAIL
 				CoronaLights[i].Bright = Min(1.f,CoronaLights[i].Bright+2.f*Delta);
+#else
+			CoronaLights[i].Bright = Min(1.f,CoronaLights[i].Bright+2.f*Delta*CoronaLights[i].Actor->ScaleGlow ); 
+#endif
 			}
 			else
 			{
@@ -152,12 +225,24 @@ void FCoronaRender::AddCoronaLight( FLevelSceneNode* SceneNode, AActor* Actor, F
 				if( iFree<MAX_CORONA_LIGHTS )
 				{
 					CoronaLights[iFree].Actor	= Actor;
+#if U2_RETAIL
 					CoronaLights[iFree].iActor	= Actor->XLevel->GetActorIndex(Actor);
 					CoronaLights[iFree].Bright	= Min(1.f,2.f*Delta);
+#else
+				CoronaLights[iFree].iActor	= Actor->GetLevel()->GetActorIndex(Actor);
+				CoronaLights[iFree].Bright			= Min(1.f,2.f*Delta*CoronaLights[iFree].Actor->ScaleGlow); 
+				CoronaLights[iFree].LastOccluded	= 0;
+				CoronaLights[iFree].LastTrace		= LastTime;
+#endif
 				}
 			}
 		}
+#if U2_RETAIL
 	}
+#else
+	unclock(GStats.DWORDStats(GEngineStats.STATS_Corona_CollisionCycles));
+	unguard;
+#endif
 }
 
 void FCoronaRender::RenderCoronas( FLevelSceneNode* SceneNode, FRenderInterface* RI )
@@ -167,12 +252,21 @@ void FCoronaRender::RenderCoronas( FLevelSceneNode* SceneNode, FRenderInterface*
 	// (Stock 0x103fa910.)
 	FSpriteVertexStream CoronaVertices;
 
+#if U2_RETAIL
 	Delta	 = (appSeconds() - LastTime) * 3.0;
 	LastTime = appSeconds();
+#else
+	Delta	 = Min<FLOAT>( 1.0f, 3.0f * (SceneNode->Viewport->CurrentTime - LastTime) );
+	LastTime = SceneNode->Viewport->CurrentTime;
+#endif
 
 	// Fade out existing coronas, and remove if they've faded out completely.
 	for( INT i=0; i<MAX_CORONA_LIGHTS; i++ )
+#if U2_RETAIL
 		if( CoronaLights[i].Actor && (CoronaLights[i].Bright -= Delta) < 0.f )
+#else
+		if( CoronaLights[i].Actor && (CoronaLights[i].Bright -= Delta * CoronaLights[i].Actor->ScaleGlow ) < 0.f ) 
+#endif
 			CoronaLights[i].Actor = NULL;
 
 	// Update coronas.
@@ -184,16 +278,27 @@ void FCoronaRender::RenderCoronas( FLevelSceneNode* SceneNode, FRenderInterface*
 
 	// Coronas shouldn't be fogged.
 	RI->SetDistanceFog( 0, 0, 0, 0 );
+#if !U2_RETAIL
+	RI->SetTransform(TT_LocalToWorld,FMatrix::Identity);
+#endif
 
 	// Render the coronas.
 	INT Count = 0;
 	for( INT i=0; i<MAX_CORONA_LIGHTS; i++ )
 	{
 		AActor* Actor = CoronaLights[i].Actor;
+#if !U2_RETAIL
+		ALight* Light = Cast<ALight>(Actor);
+#endif
 
 		if(		!Actor
+#if U2_RETAIL
 			||	!((CoronaLights[i].iActor <= SceneNode->Viewport->Actor->XLevel->Actors.Num()) && 
 				(SceneNode->Viewport->Actor->XLevel->Actors(CoronaLights[i].iActor)==Actor))
+#else
+			||	!((CoronaLights[i].iActor <= SceneNode->Viewport->Actor->GetLevel()->Actors.Num()) && 
+				(SceneNode->Viewport->Actor->GetLevel()->Actors(CoronaLights[i].iActor)==Actor))
+#endif
 			||	Actor->bDeleteMe
 			||	!Actor->Skins.Num()
 		)
@@ -217,11 +322,14 @@ void FCoronaRender::RenderCoronas( FLevelSceneNode* SceneNode, FRenderInterface*
 		FVector Hue		= (H<86) ? FVector((85-H)/85.f,(H-0)/85.f,0) : (H<171) ? FVector(0,(170-H)/85.f,(H-85)/85.f) : FVector((H-170)/85.f,0,(255-H)/84.f);
 		FLOAT	Alpha	= Actor->LightSaturation / 255.0f;
 		FPlane  Color	= (Hue + Alpha * (FVector(1,1,1) - Hue)) * CoronaLights[i].Bright;
+#if U2_RETAIL
 		Color.W			= 0.f;
+#endif
 		FLOAT Distance	= FDist(SceneNode->ViewOrigin,Actor->Location);
 
 		// Legend: coronas fade out towards their visibility radius (32 units for each unit of the light's radius
 		// if the actor has none); they are at full brightness up to half of it.
+#if U2_RETAIL
 		FLOAT	FadeRadius	= Actor->VisibilityRadius == 0.f ? Actor->LightRadius * 32.f : Actor->VisibilityRadius;
 		FLOAT	Fade		= (FadeRadius - Distance) / FadeRadius;
 		Fade += Fade;
@@ -240,6 +348,9 @@ void FCoronaRender::RenderCoronas( FLevelSceneNode* SceneNode, FRenderInterface*
 			Scale = Clamp<FLOAT>( Scale, 0.01f, 10.f );
 		else
 			Scale = (Actor->VolumeRadius * 0.01f) / Clamp<FLOAT>( Scale, 0.1f, 10.f );
+#else
+		Distance		= Clamp<FLOAT>( Distance / 1000.f, 0.01f, 10.f );
+#endif
 
 		FVector Right, Up;
 
@@ -259,14 +370,44 @@ void FCoronaRender::RenderCoronas( FLevelSceneNode* SceneNode, FRenderInterface*
 			// Square Coronas.
 			Right			= ProjRight;
 			Up				= ProjUp;
+#if !U2_RETAIL
+			if( Light && (Light->CoronaRotation || Light->CoronaRotationOffset) )
+			{
+				FLOAT Angle;
+				Angle	= Light->CoronaRotation * 16384.f * Distance + Light->CoronaRotationOffset;
+				Right	= Right.RotateAngleAxis( Angle, ProjFront );
+				Up		= Up.RotateAngleAxis( Angle, ProjFront );
+#endif
 		}
 
+#if U2_RETAIL
 		FLOAT	CoronaFudgeFactor	= 512.f;
 
 		Right	*= Actor->DrawScale3D.X * Actor->DrawScale * Scale * CoronaFudgeFactor;
 		Up		*= Scale * Actor->DrawScale * Actor->DrawScale3D.Y * CoronaFudgeFactor;
 
 		FColor RenderColor	= FColor(Color);
+#else
+		}
+
+		FLOAT	CoronaFudgeFactor	= 512.f,
+				ScaleX				= Actor->DrawScale * Actor->DrawScale3D.X * Distance * CoronaFudgeFactor,
+				ScaleY				= Actor->DrawScale * Actor->DrawScale3D.Y * Distance * CoronaFudgeFactor;
+
+		// Clamp size.
+		if( Light )
+		{
+			ScaleX = Clamp( ScaleX, Light->MinCoronaSize, Light->MaxCoronaSize );
+			ScaleY = Clamp( ScaleY, Light->MinCoronaSize, Light->MaxCoronaSize );
+		}
+
+		Right	*= ScaleX;
+		Up		*= ScaleY;
+
+		FColor RenderColor	= Color;
+		RenderColor			= RenderColor.RenderColor();
+		RenderColor.A		= 255;
+#endif
 
 		CoronaVertices.Vertices[0].Position	= Actor->Location - Right - Up;
 		CoronaVertices.Vertices[0].U		= 0.f;
@@ -288,22 +429,44 @@ void FCoronaRender::RenderCoronas( FLevelSceneNode* SceneNode, FRenderInterface*
 		CoronaVertices.Vertices[3].V		= 1.f;
 		CoronaVertices.Vertices[3].Diffuse	= RenderColor;
 
+#if U2_RETAIL
 		INT BaseVertexIndex = RI->SetDynamicStream(VS_FixedFunction,&CoronaVertices);
 
 		// Set identity matrix.
 		RI->SetTransform(TT_LocalToWorld,FMatrix::Identity);
 
 		RI->EnableLighting(0,1);
+#else
+		UBOOL AlphaTest = 0;
+		UTexture* Texture = Cast<UTexture>(Actor->Skins(0));
+		if( Texture && Texture->bAlphaTexture )
+			AlphaTest = 1;
+#endif
 
 		DECLARE_STATIC_UOBJECT( UFinalBlend, FinalBlend, {} );
 		FinalBlend->Material			= Actor->Skins(0);
 		FinalBlend->TwoSided			= 1;
+#if U2_RETAIL
 		FinalBlend->FrameBufferBlending = FB_Translucent;	// (4: the retail enum's name for the additive blend)
+#else
+		FinalBlend->FrameBufferBlending = FB_Brighten;
+#endif
 		FinalBlend->ZWrite				= 0;
 		FinalBlend->ZTest				= 0;
+#if U2_RETAIL
 		FinalBlend->AlphaTest			= 0;
 
 		RI->SetMaterial( FinalBlend );
+#else
+		FinalBlend->AlphaTest			= AlphaTest;
+		FinalBlend->AlphaRef			= 0;
+
+		RI->EnableLighting(0,1);
+		RI->SetMaterial( Light && Light->UseOwnFinalBlend ? Actor->Skins(0) : FinalBlend );
+
+		// Had to move this because SetMaterial now sets up the vertex shader, which SetDynamicStreams tries to do
+		INT BaseVertexIndex = RI->SetDynamicStream(VS_FixedFunction,&CoronaVertices);
+#endif
 
 		RI->SetIndexBuffer(NULL,0);
 		RI->DrawPrimitive(PT_TriangleFan,BaseVertexIndex,2);
@@ -387,6 +550,24 @@ static void DrawSprite(AActor* Actor,FLevelSceneNode* SceneNode,FRenderInterface
 			FinalBlend->ZTest				= 1;
 			FinalBlend->AlphaTest			= 0;
 		}
+#if !U2_RETAIL
+		else
+		if( Actor->Style==STY_Additive )
+		{
+			FinalBlend->FrameBufferBlending = FB_Brighten;
+			FinalBlend->ZWrite				= 0;
+			FinalBlend->ZTest				= 1;
+			FinalBlend->AlphaTest			= 0;
+		}
+		else
+		if( Actor->Style==STY_Subtractive )
+		{
+			FinalBlend->FrameBufferBlending = FB_Darken;
+			FinalBlend->ZWrite				= 0;
+			FinalBlend->ZTest				= 1;
+			FinalBlend->AlphaTest			= 0;
+		}
+#endif
 
 		Material = FinalBlend;
 	}
@@ -427,6 +608,63 @@ static void DrawSprite(AActor* Actor,FLevelSceneNode* SceneNode,FRenderInterface
 
 	unguard;
 }
+#if !U2_RETAIL
+UBOOL RequiresSorting(AActor* Actor)
+{
+	guard(RequiresSorting);
+
+	if(Actor->bDisableSorting)
+		return 0;
+
+	if(Actor->DrawType == DT_StaticMesh && Actor->StaticMesh)
+	{
+		for(INT MaterialIndex = 0;MaterialIndex < Actor->StaticMesh->Materials.Num();MaterialIndex++)
+		{
+			UMaterial*	Material = Actor->StaticMesh->GetSkin(Actor,MaterialIndex);
+
+			if(Material && Material->RequiresSorting())
+				return 1;
+		}
+	}
+	else if(Actor->DrawType == DT_Mesh && Cast<ULodMesh>(Actor->Mesh))
+	{
+		ULodMesh*	LodMesh = Cast<ULodMesh>(Actor->Mesh);
+
+		for(INT MaterialIndex = 0;MaterialIndex < LodMesh->Materials.Num();MaterialIndex++)
+		{
+			if(LodMesh->Materials(MaterialIndex) && LodMesh->Materials(MaterialIndex)->RequiresSorting())
+				return 1;
+		}
+	}
+	else if( Actor->DrawType == DT_Custom && Actor->Style == STY_Masked )
+		return 1;
+	else if( Actor->DrawType == DT_Custom && Actor->Style != STY_Normal )
+		return -1;
+	else if(Actor->DrawType == DT_Brush)
+		return 1;
+	else if(Actor->DrawType == DT_AntiPortal)
+		return 1;
+	else if(Actor->DrawType == DT_Sprite)
+		return 1;
+
+	if(Actor->DrawType == DT_Mesh || Actor->DrawType == DT_FluidSurface)
+	{
+		for(INT SkinIndex = 0;SkinIndex < Actor->Skins.Num();SkinIndex++)
+		{
+			if(Actor->Skins(SkinIndex) && Actor->Skins(SkinIndex)->RequiresSorting())
+				return 1;
+		}
+	}
+
+	for(INT AttachmentIndex = 0;AttachmentIndex < Actor->Attached.Num();AttachmentIndex++)
+		if(Actor->Attached(AttachmentIndex) && RequiresSorting(Actor->Attached(AttachmentIndex)))
+			return 1;
+
+	return 0;
+
+	unguard;
+}
+#endif
 
 //
 //	FDynamicActor::FDynamicActor
@@ -450,7 +688,11 @@ void FDynamicActor::Update()
 {
 	guard(FDynamicActor::Update);
 
+#if U2_RETAIL
 	if( Actor->DrawType == DT_Mesh && Actor->Mesh && Actor->Mesh->MeshGetInstance(Actor) )
+#else
+	if( Actor->DrawType == DT_Mesh && Actor->Mesh )
+#endif
 	{
 		// Set up specific mesh-to-world matrix.
 		LocalToWorld = Actor->Mesh->MeshGetInstance(Actor)->MeshToWorld();
@@ -463,6 +705,7 @@ void FDynamicActor::Update()
 	WorldToLocal = LocalToWorld.Inverse();
 	Determinant = LocalToWorld.Determinant();
 
+#if U2_RETAIL
 	if( Actor->DrawType == DT_Particle )
 	{
 		// Emitters keep their own bounding box, in world space.
@@ -475,6 +718,9 @@ void FDynamicActor::Update()
 		BoundingSphere = FSphere(&BoundingBox.Min,2);
 	}
 	else if(Actor->GetPrimitive())
+#else
+	if(Actor->GetPrimitive())
+#endif
 	{
 		BoundingBox = Actor->GetPrimitive()->GetRenderBoundingBox(Actor).TransformBy(LocalToWorld);
 		BoundingSphere = Actor->GetPrimitive()->GetRenderBoundingSphere(Actor).TransformBy(LocalToWorld);
@@ -486,7 +732,11 @@ void FDynamicActor::Update()
 	}
 
 	AmbientColor = FColor(0,0,0);
+#if U2_RETAIL
 	Translucent = Actor->RequiresSorting();
+#else
+	Translucent = RequiresSorting(Actor);
+#endif
 
 	Revision = Actor->RenderRevision;
 
@@ -504,13 +754,18 @@ void FDynamicActor::Render(FLevelSceneNode* SceneNode,TList<FDynamicLight*>* Lig
 	PUSH_HIT(SceneNode->Viewport,HActor(Actor));
 
 	// An actor attached to a bone of its base is drawn with the base.
+#if U2_RETAIL
 	if( Actor->Base && Actor->AttachmentBone != NAME_None )
 		return;
 
 	// Legend: an actor can be drawn with its own field of view (weapons).
 	FLOAT	SavedFovAngle = SceneNode->Viewport->Actor->FovAngle;
 	if( Actor->ActorFOV != 0.f )
+#else
+	if(SceneNode->Viewport->bShowBounds)
+#endif
 	{
+#if U2_RETAIL
 		SceneNode->Viewport->Actor->FovAngle = Actor->ActorFOV;
 #if U2_RETAIL
 		SceneNode->SetFOV(ufrontActorFov(Actor->ActorFOV,SceneNode->Viewport));
@@ -519,10 +774,16 @@ void FDynamicActor::Render(FLevelSceneNode* SceneNode,TList<FDynamicLight*>* Lig
 #endif
 		RI->SetTransform(TT_WorldToCamera,SceneNode->WorldToCamera);
 		RI->SetTransform(TT_CameraToScreen,SceneNode->CameraToScreen);
+#else
+		RI->SetTransform(TT_LocalToWorld,FMatrix::Identity);
+		FLineBatcher(RI).DrawBox(BoundingBox,FColor(255,0,0));
+        FLineBatcher(RI).DrawBox(PredictedBox,FColor(0,255,0)); 
+#endif
 	}
 
 	// Legend: the actor's primary static and dynamic light, of the lights that reach it (the one it had if it
 	// is still at least as bright as the first found, else the first found).
+#if U2_RETAIL
 	AActor*			OldStaticLight = Actor->PrimaryStaticLight;
 	AActor*			OldDynamicLight = Actor->PrimaryDynamicLight;
 	FDynamicLight*	StaticLight = NULL;
@@ -530,25 +791,64 @@ void FDynamicActor::Render(FLevelSceneNode* SceneNode,TList<FDynamicLight*>* Lig
 	Actor->PrimaryStaticLight = NULL;
 	Actor->PrimaryDynamicLight = NULL;
 	for( TList<FDynamicLight*>* LightList = Lights; LightList; LightList = LightList->Next )
+#else
+	if( Actor->IsAPawn() )
+		SceneNode->PawnList.AddItem( (APawn*)Actor );
+
+	Actor->LastRenderTime = Actor->Level->TimeSeconds;
+	if(Actor->DrawType == DT_StaticMesh && Actor->StaticMesh)
+		RenderStaticMesh(this,SceneNode,Lights,Projectors,RI);
+	else if(Actor->DrawType == DT_Mesh && Actor->Mesh)
+#endif
 	{
+#if U2_RETAIL
 		FDynamicLight*	Light = LightList->Element;
 		AActor*			LightActor = Light->Actor;
 
 		if( LightActor->bStatic )
+#else
+		Actor->Mesh->MeshGetInstance(Actor)->Render(this,SceneNode,Lights,Projectors,RI);			
+
+		// Draw Skeletal-mesh specific attachments. - universal recursive support.
+		USkeletalMesh *SkelMesh = Cast<USkeletalMesh>(Actor->Mesh);
+		if ( SkelMesh )
+#endif
 		{
+#if U2_RETAIL
 			if( !Actor->PrimaryStaticLight )
+#else
+			for(INT i=0; i< Actor->Attached.Num();i++)
+#endif
 			{
+#if U2_RETAIL
 				Actor->PrimaryStaticLight = LightActor;
 				StaticLight = Light;
 			}
 			if( LightActor == OldStaticLight && StaticLight->SortKey <= Light->SortKey )
+#else
+				AActor* AttachedActor = Actor->Attached(i);
+				if ( AttachedActor && !AttachedActor->bDeleteMe && AttachedActor->AttachmentBone != NAME_None )
+#endif
 			{
+#if U2_RETAIL
 				Actor->PrimaryStaticLight = LightActor;
 				StaticLight = Light;
 			}
 		}
 		else
+#else
+					FName StoreBone = AttachedActor->AttachmentBone;
+					AttachedActor->AttachmentBone = NAME_None;
+					UBOOL bShouldDrawAttachment = SceneNode->FilterActor(AttachedActor); 
+					AttachedActor->AttachmentBone = StoreBone;
+
+			        if( bShouldDrawAttachment )
+			            bShouldDrawAttachment = SceneNode->FilterAttachment(AttachedActor );
+
+					if ( bShouldDrawAttachment && SkelMesh->SetAttachmentLocation(Actor, AttachedActor) )
+#endif
 		{
+#if U2_RETAIL
 			if( !Actor->PrimaryDynamicLight )
 			{
 				Actor->PrimaryDynamicLight = LightActor;
@@ -558,27 +858,52 @@ void FDynamicActor::Render(FLevelSceneNode* SceneNode,TList<FDynamicLight*>* Lig
 			{
 				Actor->PrimaryDynamicLight = LightActor;
 				DynamicLight = Light;
+#else
+						AttachedActor->ClearRenderData(); 
+				        AttachedActor->GetActorRenderData()->Render(SceneNode,Lights,Projectors,RI);
+#endif
 			}
 		}
 	}
 
+#if U2_RETAIL
 	UBOOL	InGame = 0;	// (the stock code leaves the function's tail differently for the antiportal's game case)
 
 	if(Actor->DrawType == DT_StaticMesh && Actor->StaticMesh)
 		RenderStaticMesh(this,SceneNode,Lights,Projectors,RI);
 	else if(Actor->DrawType == DT_Mesh && Actor->Mesh)
 		Actor->Mesh->MeshGetInstance(Actor)->Render(this,SceneNode,Lights,RI);
+#else
+        }
+	}
+#endif
 	else if(Actor->DrawType == DT_Brush && Actor->IsA(ABrush::StaticClass()) && Actor->Brush)
 		Actor->Brush->Render(this,SceneNode,RI);
 	else if(Actor->DrawType == DT_Sprite && Actor->Texture && SceneNode->Viewport->Actor->RendMap!=REN_MatineePreview)
 		DrawSprite(Actor,SceneNode,RI);
+#if U2_RETAIL
 	else if(Actor->DrawType == DT_AntiPortal && Actor->AntiPortal)
+#else
+	else if(Actor->DrawType == DT_FluidSurface && Actor->IsA(AFluidSurfaceInfo::StaticClass()) )
+		Cast<AFluidSurfaceInfo>(Actor)->Render(this, SceneNode, Lights, RI);
+	else if(Actor->DrawType == DT_Custom)
+		Actor->Render(this,SceneNode,Lights,RI);
+
+	// AntiPortal
+	if( (Actor->DrawType == DT_AntiPortal) && Actor->AntiPortal 
+		&& ((GIsEditor && !(SceneNode->Viewport->Actor->ShowFlags & SHOW_PlayerCtrl))
+		|| (!GIsEditor && (SceneNode->Viewport->Actor->ShowFlags & SHOW_Volumes))))
+#endif
 	{
+#if U2_RETAIL
 		if( !GIsEditor )
 			InGame = 1;
 		else if( !(SceneNode->Viewport->Actor->ShowFlags & SHOW_PlayerCtrl) )
 		{
 			FLineBatcher	LineBatcher(RI,!SceneNode->Viewport->IsOrtho() && (SceneNode->Viewport->Actor->ShowFlags & SHOW_RetailZTestLines));
+#else
+		FLineBatcher	LineBatcher(RI,0);
+#endif
 			FColor			LineColor = Actor->bSelected ? FColor(255,128,0) : FColor(128,64,0);
 
 			RI->SetTransform(TT_LocalToWorld,LocalToWorld);
@@ -591,7 +916,28 @@ void FDynamicActor::Render(FLevelSceneNode* SceneNode,TList<FDynamicLight*>* Lig
 					LineBatcher.DrawLine(Face->Vertices(VertexIndex),Face->Vertices((VertexIndex + 1) % Face->Vertices.Num()),LineColor);
 			}
 		}
+#if !U2_RETAIL
+	if(GIsEditor )
+		Actor->RenderEditorInfo(SceneNode,RI,this);
+
+	POP_HIT(SceneNode->Viewport);
+
+	if(SceneNode->Viewport->bShowCollision &&
+	   (Actor->bCollideActors || Actor->bCollideWorld || Actor->bUseCylinderCollision) &&
+	   (Actor->DrawType == DT_Sprite ||
+	   Actor->DrawType == DT_StaticMesh ||
+	   Actor->DrawType == DT_Mesh) &&
+	   (Actor->Physics != PHYS_Karma &&
+	   Actor->Physics != PHYS_KarmaRagDoll)
+	   )	
+	{
+		FLineBatcher LineBatcher(RI);
+		RI->SetTransform(TT_LocalToWorld, FMatrix::Identity);
+		LineBatcher.DrawCylinder(RI, Actor->Location, FVector(1,0,0), FVector(0,1,0), FVector(0,0,1), FColor(64,128,128), Actor->CollisionRadius, Actor->CollisionHeight, 20);
+		LineBatcher.Flush();
+#endif
 	}
+#if U2_RETAIL
 	else if(Actor->DrawType == DT_Particle && Actor->IsA(AEmitter::StaticClass()))
 	{
 		Cast<AEmitter>(Actor)->Render(this,SceneNode,Lights,RI);
@@ -634,6 +980,7 @@ void FDynamicActor::Render(FLevelSceneNode* SceneNode,TList<FDynamicLight*>* Lig
 	}
 
 	POP_HIT(SceneNode->Viewport);
+#endif
 
 	unguard;
 }
@@ -651,7 +998,11 @@ void AFluidSurfaceInfo::RenderEditorInfo(FLevelSceneNode* SceneNode,FRenderInter
 //
 //	FLevelSceneNode::FLevelSceneNode
 //
+#if U2_RETAIL
 FLevelSceneNode::FLevelSceneNode(UViewport* InViewport) : FSceneNode(InViewport)
+#else
+FLevelSceneNode::FLevelSceneNode(UViewport* InViewport,FRenderTarget* InRenderTarget) : FSceneNode(InViewport,InRenderTarget)
+#endif
 {
 	// (Stock 0x103f7b20.)
 	Level = Viewport->Actor->XLevel;
@@ -665,6 +1016,10 @@ FLevelSceneNode::FLevelSceneNode(UViewport* InViewport) : FSceneNode(InViewport)
 	// If necessary, build model render data.
 	if(!Model->Sections.Num())
 		Model->BuildRenderData();
+#if !U2_RETAIL
+	if(!Level->BuiltRenderData)
+		Level->BuildRenderData();
+#endif
 }
 
 //
@@ -800,9 +1155,29 @@ FConvexVolume FLevelSceneNode::GetViewFrustum()
 UBOOL FLevelSceneNode::FilterActor(AActor* Actor)
 {
 	// (Stock 0x103f8790.)
+#if U2_RETAIL
 	DWORD	ShowFlags = Viewport->Actor->ShowFlags;
 
 	if( ShowFlags == SHOW_RetailGameDefault || ((ShowFlags & SHOW_RetailZTestLines) && !GIsEditor) )
+#else
+	if(!(Viewport->Actor->ShowFlags & SHOW_Actors) && !Actor->IsA(ABrush::StaticClass()))
+		return 0;
+
+	//WD: rearranged if() statement arguments
+	if(!(Viewport->Actor->ShowFlags & SHOW_StaticMeshes) && Actor->StaticMesh)
+		return 0;
+
+	//WD: rearranged if() statement arguements
+	if(!(Viewport->Actor->ShowFlags & SHOW_FluidSurfaces) && Actor->IsA(AFluidSurfaceInfo::StaticClass()))
+		return 0;
+
+	// Draw blocking volumes if SHOW_Collision or KDRAW_Collision is set.
+	if( (Viewport->Actor->ShowFlags & SHOW_Collision) && Actor->IsA(ABlockingVolume::StaticClass()) )
+		return 1;
+
+	//WD: changed if(GIsEditor) to if(!GIsEditor), and swapped instruction blocks
+	if( !GIsEditor )
+#endif
 	{
 		// The game's view.
 		if(Actor->bCorona)
@@ -811,13 +1186,26 @@ UBOOL FLevelSceneNode::FilterActor(AActor* Actor)
 			return 1;
 		}
 
+#if U2_RETAIL
 		if(Actor->bHidden)
+#else
+		else
+		{
+			if((Viewport->Actor->ShowFlags & SHOW_Volumes) && Actor->IsVolumeBrush())
+				return 1;
+			else if(Actor->bHidden)
+#endif
 			return 0;
 
+#if U2_RETAIL
 		if(Actor->bHighDetail && !Viewport->RenDev->HighDetailActors)
+#else
+			else if ( Actor->bOnlyDrawIfAttached && !Actor->Base )
+#endif
 			return 0;
 
 		// Legend: the client's detail and gore levels.
+#if U2_RETAIL
 		UClient*	Client = Actor->XLevel->Engine->Client;
 		if(Actor->DetailLevel > Client->MaxDetailLevel)
 			return 0;
@@ -827,22 +1215,38 @@ UBOOL FLevelSceneNode::FilterActor(AActor* Actor)
 		if(Actor->bOnlyOwnerSee)
 		{
 			if(!Actor->IsOwnedBy(ViewActor))
+#else
+			if ( Actor->IsOwnedBy(ViewActor) ? (Actor->bOwnerNoSee && !Viewport->Actor->bBehindView) : Actor->bOnlyOwnerSee )
+#endif
 				return 0;
 		}
+#if U2_RETAIL
 		else if(	Actor->bOwnerNoSee
 				&&	!Viewport->Actor->bBehindView
 				&&	(ViewActor == Viewport->Actor || ViewActor == Viewport->Actor->Pawn)
 				&&	Actor->IsOwnedBy(ViewActor) )
+#else
+		if((Actor->bHighDetail && Actor->Level->DetailMode == DM_Low) || (Actor->bSuperHighDetail && Actor->Level->DetailMode != DM_SuperHigh))
+#endif
 			return 0;
 	}
 	else
 	{
+#if U2_RETAIL
 		if(!(ShowFlags & SHOW_Actors) && !Actor->IsA(ABrush::StaticClass()))
+#else
+		if( (Actor->IsVolumeBrush() || Cast<AAntiPortalActor>(Actor)) && !(Viewport->Actor->ShowFlags & SHOW_Volumes))
+#endif
 			return 0;
 
+#if U2_RETAIL
 		if(!(Viewport->Actor->ShowFlags & SHOW_StaticMeshes) && Actor->StaticMesh)
+#else
+		if(Actor->IsMovingBrush() && !(Viewport->Actor->ShowFlags & SHOW_MovingBrushes))
+#endif
 			return 0;
 
+#if U2_RETAIL
 		if(!GIsEditor)
 			return 1;
 
@@ -853,8 +1257,15 @@ UBOOL FLevelSceneNode::FilterActor(AActor* Actor)
 			return 0;
 
 		if(Actor->bHiddenEd || Actor->bHiddenEdGroup)
+#else
+		if( Actor->IsHiddenEd() )
+#endif
 			return 0;
 	}
+#if !U2_RETAIL
+	if( Actor->Base && (Actor->AttachmentBone != NAME_None) && Cast<USkeletalMesh>(Actor->Base->Mesh) ) 
+			return 0;
+#endif
 
 	return 1;
 }
@@ -874,6 +1285,7 @@ UBOOL FLevelSceneNode::FilterProjector(AProjector* Actor)
 		return 0;
 
 	// A projector the view actor owns (at any depth of owners).
+#if U2_RETAIL
 	UBOOL	Owned = 0;
 	for( AActor* Owner = Actor; Owner; Owner = Owner->Owner )
 		if( Owner == ViewActor )
@@ -885,12 +1297,20 @@ UBOOL FLevelSceneNode::FilterProjector(AProjector* Actor)
 	if( Owned )
 	{
 		if( Actor->bOwnerNoSee && !Viewport->Actor->bBehindView )
+#else
+	if ( Actor->IsOwnedBy(ViewActor) ? (Actor->bOwnerNoSee && !Viewport->Actor->bBehindView) : Actor->bOnlyOwnerSee )
+#endif
 			return 0;
+#if U2_RETAIL
 	}
 	else if( Actor->bOnlyOwnerSee )
+#else
+	if((Actor->bHighDetail && Actor->Level->DetailMode == DM_Low) || (Actor->bSuperHighDetail && Actor->Level->DetailMode != DM_SuperHigh))
+#endif
 		return 0;
 
 	// Legend: projectors have a visibility radius (scaled with the field of view) and a detail switch.
+#if U2_RETAIL
 	FLOAT	FovScale = appTan( Viewport->Actor->FovAngle * (PI/360.f) );
 	FLOAT	DistSquared = (Actor->Location - ViewOrigin).SizeSquared();
 
@@ -898,7 +1318,9 @@ UBOOL FLevelSceneNode::FilterProjector(AProjector* Actor)
 		&&	(!Actor->bHighDetail || Actor->Level->bHighDetailMode) )
 	{
 		Actor->eventPreRender();
+#endif
 		return 1;
+#if U2_RETAIL
 	}
 
 	return 0;
@@ -909,6 +1331,7 @@ UBOOL FLevelSceneNode::FilterProjector(AProjector* Actor)
 //
 void FLevelSceneNode::SetFOV( FLOAT NewFOV )
 {
+#endif
 }
 
 //
@@ -945,7 +1368,11 @@ void FLevelSceneNode::Render(FRenderInterface* RI)
 	{
 		RI->SetStencilOp(CF_NotEqual,StencilMask,StencilMask,SO_Keep,SO_Keep,SO_Increment,DEPTH_COMPLEXITY_MASK(Viewport));
 
+#if U2_RETAIL
 		FCanvasUtil(Viewport,RI).DrawTile(
+#else
+		FCanvasUtil(&Viewport->RenderTarget,RI).DrawTile(
+#endif
 			0,0,
 			Viewport->SizeX,Viewport->SizeY,
 			0,0,
@@ -959,10 +1386,19 @@ void FLevelSceneNode::Render(FRenderInterface* RI)
 	// Calculate distance fog.
 	UBOOL bVolumeFog = 0;
 
+#if U2_RETAIL
 	if ( !Parent && Viewport->Actor && Viewport->Actor->ViewTarget )
+#else
+	if ( !Parent && Viewport->Actor )
+#endif
 	{
+#if U2_RETAIL
 		APhysicsVolume *V = Viewport->Actor->ViewTarget->PhysicsVolume;
 		APawn *P = Cast<APawn>(Viewport->Actor->ViewTarget);
+#else
+		APhysicsVolume *V = Viewport->Actor->GetViewTarget()->PhysicsVolume;
+		APawn *P = (Viewport->Actor->ViewTarget && Viewport->Actor->ViewTarget->IsAPawn()) ? Cast<APawn>(Viewport->Actor->ViewTarget) : NULL; 
+#endif
 		if ( P )
 			V = P->HeadVolume;
 		if ( V && V->bDistanceFog )
@@ -1052,6 +1488,7 @@ void FLevelSceneNode::Render(FRenderInterface* RI)
 	RenderLevel(this,RI);
 
 	// Legend: the level's lines of the frame (ULevel::KDebugLines), for the top scene node.
+#if U2_RETAIL
 	if(!Parent)
 	{
 		FLineBatcher	LineBatcher(RI,1);
@@ -1068,10 +1505,24 @@ void FLevelSceneNode::Render(FRenderInterface* RI)
 		Level->KDebugLines.Ends.Empty();
 		Level->KDebugLines.Colors.Empty();
 	}
+#else
+#ifdef WITH_KARMA
+	if(!Parent && Level->KWorld)
+	{
+		// go through world drawing constraints
+		// done here instead of tick, so we get contacts etc. even if Karma is paused etc.
+		KLevelDebugDrawConstraints(Level);
+	}
+#endif
+#endif
 
 	if( StencilMask && (GIsEditor || Viewport->RenDev->UseStencil) )
 	{
+#if U2_RETAIL
 		FCanvasUtil(Viewport,RI).DrawTile(
+#else
+		FCanvasUtil(&Viewport->RenderTarget,RI).DrawTile(
+#endif
 			0,0,
 			Viewport->SizeX,Viewport->SizeY,
 			0,0,
@@ -1083,8 +1534,23 @@ void FLevelSceneNode::Render(FRenderInterface* RI)
 	}
 
 	// The HUD's drawing in world space.
+#if U2_RETAIL
 	if(Viewport->Actor->myHUD)
 		Viewport->Actor->myHUD->eventWorldSpaceOverlays();
+#else
+	if(GTempLineBatcher)
+	{
+		RI->PushState();
+		RI->SetTransform(TT_WorldToCamera,WorldToCamera);
+		RI->SetTransform(TT_CameraToScreen,CameraToScreen);
+		GTempLineBatcher->Render(RI);
+		RI->PopState();
+	}
+
+	// Render the graph
+	if(GStatGraph)
+		GStatGraph->Render(Viewport, RI);
+#endif
 
 	RI->PopState();
 
@@ -1185,7 +1651,11 @@ FLOAT ufrontActorFov( FLOAT ActorFov, UViewport* Viewport )
 //
 //	FCameraSceneNode::FCameraSceneNode
 //
+#if U2_RETAIL
 FCameraSceneNode::FCameraSceneNode(UViewport* InViewport,AActor* CameraActor,FVector CameraLocation,FRotator CameraRotation,FLOAT CameraFOV) : FLevelSceneNode(InViewport)
+#else
+FCameraSceneNode::FCameraSceneNode(UViewport* InViewport,FRenderTarget* InRenderTarget,AActor* CameraActor,FVector CameraLocation,FRotator CameraRotation,FLOAT CameraFOV) : FLevelSceneNode(InViewport,InRenderTarget)
+#endif
 {
 	guard(FCameraSceneNode::FCameraSceneNode);
 
@@ -1269,7 +1739,11 @@ void FCameraSceneNode::UpdateMatrices()
 	{
 		FLOAT	Zoom = Viewport->Actor->OrthoZoom / (Viewport->SizeX * 15.0f);
 
+#if U2_RETAIL
 		CameraToScreen = FOrthoMatrix(Zoom * Viewport->SizeX / 2,Zoom * Viewport->SizeY / 2,0.5f / HALF_WORLD_MAX,HALF_WORLD_MAX);
+#else
+		CameraToScreen = FOrthoMatrix(Zoom * RenderTarget->GetWidth() / 2,Zoom * RenderTarget->GetHeight() / 2,0.5f / HALF_WORLD_MAX,HALF_WORLD_MAX);
+#endif
 	}
 	else
 	{
@@ -1288,7 +1762,7 @@ void FCameraSceneNode::UpdateMatrices()
 							FOV,
 							FOV,
 							1.f,
-							(FLOAT) Viewport->SizeX / Viewport->SizeY,
+							(FLOAT) RenderTarget->GetWidth() / RenderTarget->GetHeight(),
 							NEAR_CLIPPING_PLANE,
 							FAR_CLIPPING_PLANE
 							);
@@ -1304,6 +1778,7 @@ void FCameraSceneNode::UpdateMatrices()
 
 	CameraX = ScreenToWorld.TransformNormal(FVector(2.0f / Viewport->SizeX,0,0));
 	CameraY = ScreenToWorld.TransformNormal(FVector(0,2.0f / Viewport->SizeY,0));
+#if U2_RETAIL
 }
 
 
@@ -1315,6 +1790,7 @@ void FCameraSceneNode::SetFOV( FLOAT NewFOV )
 {
 	ViewFOV = NewFOV;
 	UpdateMatrices();
+#endif
 }
 
 //
@@ -1370,7 +1846,11 @@ void FCameraSceneNode::Render(FRenderInterface* RI)
 		{
 			RI->SetStencilOp(CF_Equal,(Stencil + 1) | ~DEPTH_COMPLEXITY_MASK(Viewport),DEPTH_COMPLEXITY_MASK(Viewport),SO_Keep,SO_Keep,SO_Keep,0);
 
+#if U2_RETAIL
 			FCanvasUtil(Viewport,RI).DrawTile(
+#else
+			FCanvasUtil(&Viewport->RenderTarget,RI).DrawTile(
+#endif
 				0,0,
 				Viewport->SizeX - 32,Viewport->SizeY,
 				0,0,
@@ -1386,7 +1866,11 @@ void FCameraSceneNode::Render(FRenderInterface* RI)
 
 			RI->SetStencilOp(CF_Always,0,0,SO_Keep,SO_Keep,SO_Keep,0);
 
+#if U2_RETAIL
 			FCanvasUtil(Viewport,RI).DrawTile(
+#else
+			FCanvasUtil(&Viewport->RenderTarget,RI).DrawTile(
+#endif
 				Viewport->SizeX - 32,Stencil * LegendHeight,
 				Viewport->SizeX,(Stencil + 1) * LegendHeight,
 				0,0,
@@ -1405,7 +1889,11 @@ void FCameraSceneNode::Render(FRenderInterface* RI)
 		{
 			RI->SetStencilOp(CF_Equal,(Stencil + 1) | ~DEPTH_COMPLEXITY_MASK(Viewport),DEPTH_COMPLEXITY_MASK(Viewport),SO_Keep,SO_Keep,SO_Keep,0);
 
+#if U2_RETAIL
 			FCanvasUtil(Viewport,RI).DrawTile(
+#else
+			FCanvasUtil(&Viewport->RenderTarget,RI).DrawTile(
+#endif
 				0,0,
 				Viewport->SizeX - 32,Viewport->SizeY,
 				0,0,
@@ -1421,7 +1909,11 @@ void FCameraSceneNode::Render(FRenderInterface* RI)
 
 			RI->SetStencilOp(CF_Always,0,0,SO_Keep,SO_Keep,SO_Keep,0);
 
+#if U2_RETAIL
 			FCanvasUtil(Viewport,RI).DrawTile(
+#else
+			FCanvasUtil(&Viewport->RenderTarget,RI).DrawTile(
+#endif
 				Viewport->SizeX - 32,Stencil * LegendHeight,
 				Viewport->SizeX,(Stencil + 1) * LegendHeight,
 				0,0,
@@ -1436,6 +1928,12 @@ void FCameraSceneNode::Render(FRenderInterface* RI)
 				);
 		}
 	}
+#if !U2_RETAIL
+	UpdateVertexPools(Viewport);
+
+	if ( Viewport->Canvas->pCanvasUtil ) 
+        Viewport->Canvas->pCanvasUtil->Flush();
+#endif
 
 	RI->PopState();
 
@@ -1445,7 +1943,11 @@ void FCameraSceneNode::Render(FRenderInterface* RI)
 //
 //	FPlayerSceneNode::FPlayerSceneNode
 //
+#if U2_RETAIL
 FPlayerSceneNode::FPlayerSceneNode(UViewport* InViewport,AActor* CameraActor,FVector CameraLocation,FRotator CameraRotation,FLOAT CameraFOV) : FCameraSceneNode(InViewport,CameraActor,CameraLocation,CameraRotation,CameraFOV)
+#else
+FPlayerSceneNode::FPlayerSceneNode(UViewport* InViewport,FRenderTarget* InRenderTarget,AActor* CameraActor,FVector CameraLocation,FRotator CameraRotation,FLOAT CameraFOV) : FCameraSceneNode(InViewport,InRenderTarget,CameraActor,CameraLocation,CameraRotation,CameraFOV)
+#endif
 {
 }
 
@@ -1455,6 +1957,9 @@ FPlayerSceneNode::FPlayerSceneNode(UViewport* InViewport,AActor* CameraActor,FVe
 void FPlayerSceneNode::Render(FRenderInterface* RI)
 {
 	guard(FPlayerSceneNode::Render);
+#if !U2_RETAIL
+	APlayerController*	Controller = Viewport->Actor;
+#endif
 
 	// (Stock 0x103fd280.)
 	RI->PushState();
@@ -1471,6 +1976,10 @@ void FPlayerSceneNode::Render(FRenderInterface* RI)
 
 	if(Viewport->Console)
 		Viewport->Console->PreRender(this);
+#if !U2_RETAIL
+    if ( Viewport->Canvas->pCanvasUtil ) 
+        Viewport->Canvas->pCanvasUtil->Flush();
+#endif
 
 	// Fiddle with the projection matrix to produce a letterbox viewport.
 	if( Viewport->bRenderCinematics )
@@ -1481,10 +1990,26 @@ void FPlayerSceneNode::Render(FRenderInterface* RI)
 		FLOAT SizeY	= Viewport->SizeY / Viewport->ScaleY;
 		RI->SetViewport( 0, (Viewport->SizeY - SizeY ) / 2, Viewport->SizeX, SizeY );
 	}
+#if !U2_RETAIL
+	INT	LastCameraEffect = 0;
+
+	for(INT EffectIndex = Controller->CameraEffects.Num() - 1;EffectIndex >= 0;EffectIndex--)
+	{
+		Controller->CameraEffects(EffectIndex)->PreRender(Viewport,RI);
+		LastCameraEffect = EffectIndex;
+
+		if(Controller->CameraEffects(EffectIndex)->FinalEffect)
+			break;
+	}
+#endif
 
 	// Render the level.
 	if( !Viewport->Console || Viewport->Console->GetDrawWorld() || Viewport->Precaching )
 		FLevelSceneNode::Render(RI);
+#if !U2_RETAIL
+	if ( Viewport->Canvas->pCanvasUtil ) 
+        Viewport->Canvas->pCanvasUtil->Flush();
+#endif
 
 	// Undo the letterbox viewport.
 	if( Viewport->bRenderCinematics )
@@ -1496,8 +2021,13 @@ void FPlayerSceneNode::Render(FRenderInterface* RI)
 
 	// The player's overlays (first person weapon and so on), counted as UI time less what the call itself
 	// counts into the counter at 0x13c.
+#if U2_RETAIL
 	if( !GIsEditor && (Viewport->Actor->ShowFlags & SHOW_Actors) )
+#else
+	for(INT EffectIndex = LastCameraEffect;EffectIndex < Controller->CameraEffects.Num();EffectIndex++)
+#endif
 	{
+#if U2_RETAIL
 		GUglyHackFlags |= 1;
 		if( Viewport->Actor )
 		{
@@ -1509,7 +2039,14 @@ void FPlayerSceneNode::Render(FRenderInterface* RI)
 			unclock(Cycles);
 			Stats = GRetailStats;
 			Stats->UI_TotalCycles += Cycles - RETAIL_STAT(Stats,0x13c) + Before;
+#else
+		Controller->CameraEffects(EffectIndex)->PostRender(Viewport,RI);
+
+		if(Controller->CameraEffects(EffectIndex)->FinalEffect)
+			break;
+#endif
 		}
+#if U2_RETAIL
 		GUglyHackFlags &= ~1;
 	}
 
@@ -1561,13 +2098,36 @@ void FPlayerSceneNode::Render(FRenderInterface* RI)
 				)
 			);
 	}
+#else
+	RI->PixoSetHint( PIXOHINT_HUD );
+
+	// Render the screen flash.
+
+	// Render the HUD and first person weapon.
+	clock(GStats.DWORDStats(GEngineStats.STATS_Game_HUDPostRender));
+
+		if ( Viewport->Actor->Pawn && Viewport->Actor->Pawn->Weapon )
+			Viewport->Actor->Pawn->Weapon->eventRenderOverlays(Viewport->Canvas);
+
+		if ( Viewport->Canvas->pCanvasUtil ) 
+			Viewport->Canvas->pCanvasUtil->Flush();
+#endif
 
 	if( Viewport->Console )
 		Viewport->Console->PostRender(this);
 
 	// Render performance stats.
+#if U2_RETAIL
 	GRetailStats->Render( Viewport, Level->Engine );
 	GRetailStats->Update( Level->Engine->bAccumulateStats );
+#else
+	unclock(GStats.DWORDStats(GEngineStats.STATS_Game_HUDPostRender));
+
+	// Render performance stats.
+	clock(GStats.DWORDStats(GEngineStats.STATS_Stats_RenderCycles));
+	GStats.Render( Viewport, Level->Engine );
+	unclock(GStats.DWORDStats(GEngineStats.STATS_Stats_RenderCycles));
+#endif
 
 	// Use the stencil buffer to render depth complexity.
 	if(Viewport->Actor->RendMap == REN_DepthComplexity)
@@ -1596,7 +2156,11 @@ void FPlayerSceneNode::Render(FRenderInterface* RI)
 		{
 			RI->SetStencilOp(CF_Equal,(Stencil + 1) | ~DEPTH_COMPLEXITY_MASK(Viewport),DEPTH_COMPLEXITY_MASK(Viewport),SO_Keep,SO_Keep,SO_Keep,0);
 
+#if U2_RETAIL
 			FCanvasUtil(Viewport,RI).DrawTile(
+#else
+			FCanvasUtil(&Viewport->RenderTarget,RI).DrawTile(
+#endif
 				0,0,
 				Viewport->SizeX - 32,Viewport->SizeY,
 				0,0,
@@ -1612,7 +2176,11 @@ void FPlayerSceneNode::Render(FRenderInterface* RI)
 
 			RI->SetStencilOp(CF_Always,0,0,SO_Keep,SO_Keep,SO_Keep,0);
 
+#if U2_RETAIL
 			FCanvasUtil(Viewport,RI).DrawTile(
+#else
+			FCanvasUtil(&Viewport->RenderTarget,RI).DrawTile(
+#endif
 				Viewport->SizeX - 32,Stencil * LegendHeight,
 				Viewport->SizeX,(Stencil + 1) * LegendHeight,
 				0,0,
@@ -1631,7 +2199,11 @@ void FPlayerSceneNode::Render(FRenderInterface* RI)
 		{
 			RI->SetStencilOp(CF_Equal,(Stencil + 1) | ~DEPTH_COMPLEXITY_MASK(Viewport),DEPTH_COMPLEXITY_MASK(Viewport),SO_Keep,SO_Keep,SO_Keep,0);
 
+#if U2_RETAIL
 			FCanvasUtil(Viewport,RI).DrawTile(
+#else
+			FCanvasUtil(&Viewport->RenderTarget,RI).DrawTile(
+#endif
 				0,0,
 				Viewport->SizeX - 32,Viewport->SizeY,
 				0,0,
@@ -1647,7 +2219,11 @@ void FPlayerSceneNode::Render(FRenderInterface* RI)
 
 			RI->SetStencilOp(CF_Always,0,0,SO_Keep,SO_Keep,SO_Keep,0);
 
+#if U2_RETAIL
 			FCanvasUtil(Viewport,RI).DrawTile(
+#else
+			FCanvasUtil(&Viewport->RenderTarget,RI).DrawTile(
+#endif
 				Viewport->SizeX - 32,Stencil * LegendHeight,
 				Viewport->SizeX,(Stencil + 1) * LegendHeight,
 				0,0,
@@ -1662,6 +2238,12 @@ void FPlayerSceneNode::Render(FRenderInterface* RI)
 				);
 		}
 	}
+#if !U2_RETAIL
+	UpdateVertexPools(Viewport);
+
+	if ( Viewport->Canvas->pCanvasUtil ) 
+        Viewport->Canvas->pCanvasUtil->Flush();
+#endif
 
 
 
@@ -1673,7 +2255,11 @@ void FPlayerSceneNode::Render(FRenderInterface* RI)
 //
 //	FActorSceneNode::FActorSceneNode
 //
+#if U2_RETAIL
 FActorSceneNode::FActorSceneNode(UViewport* InViewport,AActor* InActor,AActor* CameraActor,FVector CameraLocation,FRotator CameraRotation,FLOAT CameraFOV) : FCameraSceneNode(InViewport,CameraActor,CameraLocation,CameraRotation,CameraFOV)
+#else
+FActorSceneNode::FActorSceneNode(UViewport* InViewport,FRenderTarget* InRenderTarget,AActor* InActor,AActor* CameraActor,FVector CameraLocation,FRotator CameraRotation,FLOAT CameraFOV) : FCameraSceneNode(InViewport,InRenderTarget,CameraActor,CameraLocation,CameraRotation,CameraFOV)
+#endif
 {
 	RenderActor = InActor;
 }
@@ -1688,6 +2274,11 @@ void FActorSceneNode::Render(FRenderInterface* RI)
 	FMemMark	MemMark(GSceneMem);
 
 	RI->PushState();
+#if !U2_RETAIL
+	if( Viewport->Actor->UseFixedVisibility )
+		RI->SetTransform(TT_WorldToCamera,Viewport->Actor->RenderWorldToCamera);
+	else
+#endif
 
 	// Set the view and projection matrices.
 	RI->SetTransform(TT_WorldToCamera,WorldToCamera);
@@ -1699,7 +2290,11 @@ void FActorSceneNode::Render(FRenderInterface* RI)
 	// Find lights that affect this actor.
 	TList<FDynamicLight*>*	ActorLights = NULL;
 
+#if U2_RETAIL
 	if(Viewport->IsLit() && !RenderActor->bUnlit)
+#else
+	if(Viewport->IsLit())
+#endif
 	{
 		FDynamicLight*	Consider[256];
 		INT				NumConsider = 0;

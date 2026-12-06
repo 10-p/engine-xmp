@@ -34,13 +34,31 @@ void ULodMesh::Serialize( FArchive& Ar )
 	// Serialize the additional LodMesh variables.
 	Ar << ModelVerts;
 	Ar << Verts;
+#if !U2_RETAIL
+	if( InternalVersion < 2 ) 
+	{
+		// Dummy legacy data.
+		TArray<FMeshTri> Tris;
+#endif
 
 	// (The retail game's meshes are version 1: Tris and CollapsePointThus are members and always in the file.
 	// Stock 0x103bcfe0.)
 	Ar << Tris;
+#if !U2_RETAIL
+	}
+#endif
 	Ar << Materials;
 	Ar << Scale << Origin << RotOrigin;
+#if !U2_RETAIL
+	if( InternalVersion < 2 ) 
+	{
+		// Dummy legacy data.
+		TArray<_WORD> CollapsePointThus;
+#endif
 	Ar << CollapsePointThus;
+#if !U2_RETAIL
+	}
+#endif
 	Ar << FaceLevel;
 	Ar << Faces;
 	Ar << CollapseWedgeThus;
@@ -48,6 +66,18 @@ void ULodMesh::Serialize( FArchive& Ar )
 	Ar << MeshMaterials;
 	Ar << MeshScaleMax;
 	Ar << LODHysteresis << LODStrength << LODMinVerts << LODMorph << LODZDisplace;
+#if !U2_RETAIL
+	if( InternalVersion >= 3)
+	{
+		Ar << bImpostorPresent; 
+		Ar << ImpostorProps;
+	}	
+
+	if( InternalVersion >= 4)
+	{
+		Ar << SkinTesselationFactor; 
+	}	
+#endif
 
 	if( !Ar.IsPersistent() )
 	{		
@@ -74,6 +104,7 @@ void ULodMeshInstance::Serialize( FArchive& Ar )
 
 
 // (Stock 0x103bc630, 0x103bc660, 0x103bc690, 0x103bc6c0.)
+#if U2_RETAIL
 FName ULodMeshInstance::AnimGetBaseName(HMeshAnim InAnim)
 {
 	return InAnim ? ((FMeshAnimSeq*)InAnim)->BaseName : FName(NAME_None);
@@ -98,6 +129,7 @@ UMaterial* ULodMeshInstance::GetTexture( INT Count, AActor* Owner )
 {
 	return NULL;
 }
+#endif
 
 /*-----------------------------------------------------------------------------
 	The end.

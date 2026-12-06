@@ -2072,12 +2072,17 @@ void FStaticTexture::GetTextureData(INT MipIndex,void* Dest,INT DestStride,EText
 		};
 
 		FColor& MipColor = MipColors[Clamp(MipIndex, 0, 11)];
-		#define RETAIL_MIP_COLOR16	((QWORD)MipColor.HiColor565())
 #endif
 
 		if( DestFormat == TEXF_DXT1 )
 		{
+#if U2_RETAIL
 			QWORD	ColorPattern= RETAIL_MIP_COLOR16;
+#else
+			_WORD Color = MipColor.HiColor565();
+
+			QWORD	ColorPattern= (QWORD)Color;
+#endif
 	
 			INT		USize		= Max(Mipmap.USize,4),
 					VSize		= Max(Mipmap.VSize,4),
@@ -2097,7 +2102,13 @@ void FStaticTexture::GetTextureData(INT MipIndex,void* Dest,INT DestStride,EText
 		// Alpha is set to 0.5
 		else if( (DestFormat == TEXF_DXT3) || (DestFormat == TEXF_DXT5) )
 		{
+#if U2_RETAIL
 			QWORD	ColorPattern= RETAIL_MIP_COLOR16,
+#else
+			_WORD Color = MipColor.HiColor565();
+
+			QWORD	ColorPattern= (QWORD)Color,
+#endif
 #if __GNUG__
 					AlphaPattern= (DestFormat == TEXF_DXT3) ? 0x7777777777777777LLU : 0x8081ffffffffffffLLU;
 #else

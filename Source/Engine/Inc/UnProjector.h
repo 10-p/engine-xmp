@@ -23,7 +23,13 @@ struct FProjectorRenderInfo
 	DOUBLE				LastRenderTime;		// Time of last render
 	DOUBLE				Expires;			// Time the projector can be removed, 0 = never
 	UMaterial*			Material;			// 0x1c (retail: the object starts with a function table; no highlight or use target)
+#if !U2_RETAIL
+	UMaterial*			Highlight;
+#endif
 	UTexture*			GradientTexture;
+#if !U2_RETAIL
+	AActor*				UseTarget;
+#endif
 
 	BYTE				MaterialBlendingOp,
 						FrameBufferBlendingOp;
@@ -36,7 +42,11 @@ struct FProjectorRenderInfo
 	DWORD				ProjectorFlags;
 
 	FProjectorRenderInfo( AProjector* InProjector, FLOAT InExpires = 0 );
+#if U2_RETAIL
 	virtual ~FProjectorRenderInfo()
+#else
+	~FProjectorRenderInfo()
+#endif
 	{
 		check(ReferenceCount==0);
 	}
@@ -52,6 +62,19 @@ struct FProjectorRenderInfo
 	}
 	inline UBOOL Render( DOUBLE Now )
 	{
+#if !U2_RETAIL
+        if( 
+			Expires!=0 
+		&&  (		UTexture::__Client->Decals==0 
+				||	UTexture::__Client->Projectors==0 
+				||	UTexture::__Client->Engine->GRenDev->SupportsZBIAS==0
+			) 
+		)
+        {
+            RemoveReference();
+			return 0;
+        }
+#endif
 		// (As the stock code has it inline, e.g. in ATerrainInfo::Render: a projector that never expires is
 		// always drawn; one that does is dropped when its time is over or when it was last drawn too long ago.)
 		if( Expires!=0 && (Expires<=Now || (LastRenderTime!=0.0f && (Now-LastRenderTime>DECALREMOVETIME))) )
@@ -63,7 +86,11 @@ struct FProjectorRenderInfo
 		LastRenderTime = Now;
 		return 1;
 	}
+#if U2_RETAIL
 	virtual UMaterial* GetMaterial(class FSceneNode* SceneNode,UMaterial* BaseMaterial);
+#else
+	UMaterial* GetMaterial(class FSceneNode* SceneNode,AActor* Owner,UMaterial* BaseMaterial);
+#endif
 	
 	ENGINE_API friend FArchive& operator<<( FArchive& Ar, FProjectorRenderInfo* Info )
 	{

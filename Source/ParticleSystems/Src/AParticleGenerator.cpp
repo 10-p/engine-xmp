@@ -6,7 +6,18 @@ UBOOL AParticleGenerator::Tick( FLOAT DeltaSeconds, ELevelTick TickType )
 	guard(AParticleGenerator::Tick);
 	NOTE(debugf(TEXT("(%s)AParticleGenerator::Tick( %f )"), GetFullName(), DeltaSeconds ));
 
+#if U2_RETAIL
 	if( GIsEditor || (!bManualTick && TickType!=LEVELTICK_ViewportsOnly) )
+#else
+	LastDeltaSeconds = DeltaSeconds;
+
+//!!MERGE	if( !GIsEditor && (bManualTick || TickType==LEVELTICK_ViewportsOnly) )
+	if( !GIsEditor && TickType==LEVELTICK_ViewportsOnly )
+		return Super::Tick( DeltaSeconds, TickType );
+
+
+	if( (AttachmentBone == NAME_None || !bAttachDelayTick) && !bForceDelayTick )	// particle attachments will tick themselves in render using LastDeltaSeconds.
+#endif
 		ManualTick( DeltaSeconds );
 
 	return Super::Tick( DeltaSeconds, TickType );
@@ -22,7 +33,9 @@ void AParticleGenerator::ManualTick( FLOAT DeltaSeconds )
 
 	if (!bLockParticles) {	/*goto END*/
 
+#if U2_RETAIL
 	DeltaSeconds *= Clamp( ActorTimeDilation, 0.1f, 255.f );
+#endif
 	DeltaSeconds = Clamp( DeltaSeconds, 0.0f, 0.5f );
 
 	UBOOL bParticleTick = true;
@@ -49,7 +62,11 @@ void AParticleGenerator::ManualTick( FLOAT DeltaSeconds )
 		// ParticleLifeSpan.
 		if( ParticleLifeSpan < 0.f )
 		{
+#if U2_RETAIL
 			GetLevel()->DestroyActor( this, 0, bAttachment );
+#else
+			GetLevel()->DestroyActor( this, 0 );
+#endif
 			return;
 		}
 	}
@@ -97,8 +114,12 @@ void AParticleGenerator::ManualTick( FLOAT DeltaSeconds )
 	)
 	{
 		// Tick subclasses (generate particles).
+#if U2_RETAIL
 		FParticleStats& Stats = ParticleStats( GetLevel() );
 		clock(Stats.TickCycles);
+#else
+		clock(GStats.DWORDStats(GEngineStats.STATS_Particle_TickCycles));
+#endif
 		if( bParticleTick )
 		{
 			FLOAT RemainingTick = DeltaSeconds;
@@ -167,6 +188,7 @@ void AParticleGenerator::ManualTick( FLOAT DeltaSeconds )
 			LastYaw      = Rotation.Yaw;
 			LastRoll     = Rotation.Roll;
 		}
+#if U2_RETAIL
 		unclock(Stats.TickCycles);
 
 		// Update forces.
@@ -174,6 +196,15 @@ void AParticleGenerator::ManualTick( FLOAT DeltaSeconds )
 		// bunched up at the emmision location.  StasisTime will take care of any ambiguities involved.
 		clock(Stats.ForceCycles);
 		Stats.NumForces = Forces.Num();
+#else
+		unclock(GStats.DWORDStats(GEngineStats.STATS_Particle_TickCycles));
+
+		// Update forces.
+		// NOTE[aleiby]: Forces are examined on particles created on this tick so they don't get all
+		// bunched up at the emmision location.  StasisTime will take care of any ambiguities involved.
+		clock(GStats.DWORDStats(GEngineStats.STATS_Particle_ForceCycles));
+		GStats.DWORDStats(GEngineStats.STATS_Particle_NumForces) += Forces.Num();
+#endif
 		FLOAT OldBoundSizeSquared = GetPrimitive()->GetRenderBoundingBox(this).GetExtent().SizeSquared();
 			ForceTick(DeltaSeconds);	// factored out to allow subclasses to override.
 		FLOAT NewBoundSizeSquared = GetPrimitive()->GetRenderBoundingBox(this).GetExtent().SizeSquared();
@@ -184,7 +215,11 @@ void AParticleGenerator::ManualTick( FLOAT DeltaSeconds )
 			ClearRenderData();
 			LastBoundSizeSquared = NewBoundSizeSquared;
 		}
+#if U2_RETAIL
 		unclock(Stats.ForceCycles);
+#else
+		unclock(GStats.DWORDStats(GEngineStats.STATS_Particle_ForceCycles));
+#endif
 
 		// Update StasisTimers
 		for( INT iTemplate = 0; iTemplate < ParticleTemplates.Num(); iTemplate++ )
@@ -251,6 +286,10 @@ void AParticleGenerator::Render( FDynamicActor* Owner, FLevelSceneNode* Frame, T
 {
 	guard(AParticleGenerator::Render);
 	NOTE(debugf(TEXT("(%s)AParticleGenerator::Render"),GetFullName()));
+#if !U2_RETAIL
+	if( (AttachmentBone != NAME_None && bAttachDelayTick) || bForceDelayTick )		// delayed tick to wait for attachment location to be updated before spawning new particles.
+		ManualTick( LastDeltaSeconds );
+#endif
 
 	INT NumParticlesDrawn=0;
 
@@ -268,13 +307,25 @@ void AParticleGenerator::Render( FDynamicActor* Owner, FLevelSceneNode* Frame, T
 	// Draw bounding box.
 	if( bShowBoundingBox )
 	{
+#if !U2_RETAIL
+		RI->PushState();
+		RI->SetTransform(TT_LocalToWorld,FMatrix::Identity);
+#endif
 		FLineBatcher LineBatcher(RI);
 		FBox BoundingBox = GetPrimitive()->GetRenderBoundingBox(this).TransformBy(LocalToWorld());
 		LineBatcher.DrawBox(BoundingBox,FColor(255,0,255));
+#if !U2_RETAIL
+		LineBatcher.Flush();
+		RI->PopState();
+#endif
 	}
 	
+#if U2_RETAIL
 	FParticleStats& Stats = ParticleStats( Frame->Viewport->Actor->GetLevel() );
 	clock(Stats.DrawCycles);
+#else
+	clock(GStats.DWORDStats(GEngineStats.STATS_Particle_DrawCycles));
+#endif
 	for( INT iTemplate = 0; iTemplate < ParticleTemplates.Num(); iTemplate++ )
 	{
 		RI->PushState();
@@ -283,13 +334,18 @@ void AParticleGenerator::Render( FDynamicActor* Owner, FLevelSceneNode* Frame, T
 
 		RI->PopState();
 	}
+#if U2_RETAIL
 	unclock(Stats.DrawCycles);
+#else
+	unclock(GStats.DWORDStats(GEngineStats.STATS_Particle_DrawCycles));
+#endif
 
 	if( NumParticlesDrawn > 0 )
 	{
 		LastTimeDrawn = GetLevel()->GetLevelInfo()->TimeSeconds;	
 	}
 
+#if U2_RETAIL
 	Stats.NumParticles += NumParticlesDrawn;
 
 	unguard;
@@ -305,6 +361,9 @@ FPlane AParticleGenerator::Light( FSceneNode* SceneNode, FTransSample& Sample, D
 	for( INT i=0; i<Forces.Num(); i++ )
 		Color += Forces(i)->Light( this, SceneNode, Sample, Flags );
 	return Color;
+#else
+	GStats.DWORDStats(GEngineStats.STATS_Particle_NumParticles) += NumParticlesDrawn;
+#endif
 
 	unguard;
 }
@@ -461,7 +520,11 @@ UParticleTemplate* AParticleGenerator::GetNextTemplate()
 		}
 	}
 
+#if U2_RETAIL
 	debugf( NAME_DevSpam, TEXT("Warning: Failed to find a valid ParticleTemplate for %s"), GetFullName() );
+#else
+	debugf( NAME_Warning, TEXT("Failed to find a valid ParticleTemplate for %s"), GetFullName() );
+#endif
 	return NULL;
 	
 	unguard;
@@ -479,7 +542,11 @@ void AParticleGenerator::AddForce( UForce* F )
 
 	if( F && Forces.FindItemIndex(F)==INDEX_NONE && !ForceIsIgnored( F ) )
 	{
+#if U2_RETAIL
 		OrderedForces().AddItem( F );
+#else
+		Forces.AddItem( F );
+#endif
 		F->NotifyAttachedToSystem( this );
 	}
 
@@ -537,7 +604,11 @@ void AParticleGenerator::AddTemplate( UParticleTemplate* T )
 	NOTE(debugf(TEXT("(%s)AParticleGenerator::AddTemplate( %s )"), GetFullName(), T ? T->GetFullName() : TEXT("None")));
 	if( T )
 	{
+#if U2_RETAIL
 		OrderedTemplates().AddItem( T );
+#else
+		ParticleTemplates.AddItem( T );
+#endif
 		T->NotifyAddedToSystem( this );
 	}
 	unguard;
@@ -624,7 +695,11 @@ void AParticleGenerator::Conform( AParticleGenerator* Image, UBOOL bDeleteExisti
 	Tag = Image->Tag;
 
 	// Delete existing inner objects.	
+#if U2_RETAIL
 	{TArray<UParticleTemplate*> Remove=ParticleTemplates;
+#else
+	{TOrderedArray<UParticleTemplate*> Remove=ParticleTemplates;
+#endif
 	for( INT i=0; i<Remove.Num(); i++ )
 		if( Remove(i)->IsIn( this ) )
 			Remove(i)->DeleteUObject();}
@@ -633,10 +708,17 @@ void AParticleGenerator::Conform( AParticleGenerator* Image, UBOOL bDeleteExisti
 	ParticleTemplates.Empty();
 	for( INT i=0; i<Image->ParticleTemplates.Num(); i++ )
 		if( Image->ParticleTemplates(i) )
+#if U2_RETAIL
 			OrderedTemplates().AddItem( Image->ParticleTemplates(i)->Duplicate( this ) );
 
 	// Delete existing inner objects.	
 	{TArray<UForce*> Remove=Forces;
+#else
+			ParticleTemplates.AddItem( Image->ParticleTemplates(i)->Duplicate( this ) );
+
+	// Delete existing inner objects.	
+	{TOrderedArray<UForce*> Remove=Forces;
+#endif
 	for( INT i=0; i<Remove.Num(); i++ )
 		if( Remove(i)->IsIn( this ) )
 			Remove(i)->DeleteUObject();}
@@ -645,7 +727,11 @@ void AParticleGenerator::Conform( AParticleGenerator* Image, UBOOL bDeleteExisti
 	Forces.Empty();
 	for( INT i=0; i<Image->Forces.Num(); i++ )
 		if( Image->Forces(i) )
+#if U2_RETAIL
 			OrderedForces().AddItem( Image->Forces(i)->Duplicate( this ) );
+#else
+			Forces.AddItem( Image->Forces(i)->Duplicate( this ) );
+#endif
 
 	// Copy IgnoredForces?
 
@@ -1046,7 +1132,11 @@ void AParticleGenerator::Destroy()
 	{
 		DestroyComponents();
 
+#if U2_RETAIL
 		if( ParticleClientSettings()->ParticleSafeMode==2 )
+#else
+		if( UClient::GetDefaultSettings()->ParticleSafeMode==2 )
+#endif
 		{
 			for( TObjectIterator<UObject> It; It; ++It )
 				if( It->IsIn( this ) )

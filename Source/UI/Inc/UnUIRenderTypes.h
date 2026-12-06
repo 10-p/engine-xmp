@@ -85,7 +85,11 @@ public:
 	// FIndexBuffer interface.
 	INT GetSize()		{ return TSize * sizeof(_WORD); }
 	INT GetIndexSize()	{ return sizeof(_WORD); }
+#if U2_RETAIL
 	void GetContents(INDEXDATA* Data)
+#else
+	void GetContents(void* Data)
+#endif
 						{ appErrorf(TEXT("Bad Andrew!!  Don't call this function.  Copying copious amounts of data is slooow.")); }
 	INT GetBaseIndex()	{ return BaseIndex; }
 };
@@ -157,7 +161,11 @@ class ChunkHash
 public:
 	DWORD Hash;
 	ChunkHash(UMaterial* Material,DWORD PolyFlags)
+#if U2_RETAIL
 	:	Hash((DWORD)(PTRINT)Material^PolyFlags)
+#else
+	:	Hash((DWORD)Material^PolyFlags)
+#endif
 	{}
 	operator DWORD() const { return Hash; }
 };

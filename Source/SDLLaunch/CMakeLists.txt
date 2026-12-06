@@ -1,6 +1,7 @@
 #=============================================================================
-# SDLLaunch - the game, unreal2-bin: the engine loop over SDL2Drv, OpenGLDrv and ALAudio. On Android the same game as
-# libUnreal2.so, which SDLActivity loads and whose SDL_main it calls (Src/SDLLaunchAndroid.cpp).
+# SDLLaunch - the game, u2xmp-bin (XMP) or unreal2-bin (the retail game): the engine loop over SDL2Drv, OpenGLDrv and
+# ALAudio. On Android the same game as libUnreal2.so, which SDLActivity loads and whose SDL_main it calls
+# (Src/SDLLaunchAndroid.cpp).
 # Sources: tools/msvcabi/build.py --list SDLLaunch.
 #=============================================================================
 
@@ -11,7 +12,7 @@ if(ANDROID)
   set_target_properties(SDLLaunch PROPERTIES OUTPUT_NAME Unreal2 PREFIX "lib" SUFFIX ".so")
 else()
   add_executable(SDLLaunch ${SDLLAUNCH_SRC})
-  set_target_properties(SDLLaunch PROPERTIES OUTPUT_NAME unreal2-bin)
+  set_target_properties(SDLLaunch PROPERTIES OUTPUT_NAME ${U2_PROGRAM_NAME})
 endif()
 target_include_directories(SDLLaunch PRIVATE ${SDLLAUNCH_INC})
 
@@ -158,5 +159,5 @@ if(UE_LINUX_OPENALSOFT)
   add_custom_command(TARGET SDLLaunch POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:OpenAL> $<TARGET_FILE_DIR:SDLLaunch>/libopenal.so
     COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:OpenAL> $<TARGET_FILE_DIR:SDLLaunch>/libopenal.so.1
-    COMMENT "Copying libopenal.so (openal-soft, EAX) beside unreal2-bin; ALAudio loads it")
+    COMMENT "Copying libopenal.so (openal-soft, EAX) beside ${U2_PROGRAM_NAME}; ALAudio loads it")
 endif()

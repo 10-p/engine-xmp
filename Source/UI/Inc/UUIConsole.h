@@ -13,12 +13,18 @@ TArray<class ActionEvent*>			ActionTickListeners;
 TArray<ActionEvent*>				KeyListeners;
 TArray<ActionEvent*>				KeyEventListeners;
 TMap<EInputAction,NotifyList>*		InputActionListenerTable;
+#if !U2_RETAIL
+TArray<FString>						EventQueue;
+#endif
 
 // Main loop.
 void PostRender( FSceneNode* Frame );
 
 // Interface.
 UComponent* LoadComponent( FString Filename, FString ComponentName=TEXT("Root"), FString* Overrides=NULL );
+#if !U2_RETAIL
+UComponent* AddNewComponent( FString Name, FString Parent=TEXT("Root") );
+#endif
 void SendEvent( FString EventName );
 void Incinerate( UComponent* C );
 void MaybeFlushIncinerator();

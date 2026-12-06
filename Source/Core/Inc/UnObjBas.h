@@ -181,8 +181,12 @@ enum EObjectFlags
 	RF_Final			= 0x00000080,	// Object is not visible outside of class.
 	// (Retail: bit 0x100 is RF_NotifyStateChange, set from script with AddFlagSafe. XMP's per-object localization,
 	// which has this bit there, does not exist in the retail game: its flag is no bit here, so tests of it are false.)
+#if U2_RETAIL
 	RF_NotifyStateChange=0x00000100,	// Object calls its NotifyStateChange event before a GotoState or Goto.
 	RF_PerObjectLocalized=0x00000000,
+#else
+	RF_PerObjectLocalized=0x00000100,	// Object is localized by instance name, not by class.
+#endif
 	RF_NeedLoad			= 0x00000200,   // During load, indicates object needs loading.
 	RF_HighlightedName  = 0x00000400,	// A hardcoded name which should be syntax-highlighted.
 	RF_EliminateObject  = 0x00000400,   // NULL out references to this during garbage collecion.
@@ -776,7 +780,11 @@ public:
 	static void StaticShutdownAfterError();
 	static UObject* GetIndexedObject( INT Index );
 	static void GlobalSetProperty( const TCHAR* Value, UClass* Class, UProperty* Property, INT Offset, UBOOL Immediate );
+#if U2_RETAIL
 	static void ExportProperties( FOutputDevice& Out, UClass* ObjectClass, BYTE* Object, INT Indent, UClass* DiffClass, BYTE* Diff, INT PortFlags=0 );	// (retail: with port flags)
+#else
+	static void ExportProperties( FOutputDevice& Out, UClass* ObjectClass, BYTE* Object, INT Indent, UClass* DiffClass, BYTE* Diff );
+#endif
 	static void ResetConfig( UClass* Class );
 	static void GetRegistryObjects( TArray<FRegistryObjectInfo>& Results, UClass* Class, UClass* MetaClass, UBOOL ForceRefresh );
 	static void GetPreferences( TArray<FPreferencesInfo>& Results, const TCHAR* Category, UBOOL ForceRefresh );
@@ -825,8 +833,10 @@ public:
 	void SaveConfig( DWORD Flags=CPF_Config, const TCHAR* Filename=NULL );
 	void LoadConfig( UBOOL Propagate=0, UClass* Class=NULL, const TCHAR* Filename=NULL );
 	void LoadLocalized();
+#if U2_RETAIL
 	void LoadLocalized( UBOOL Propagate, UClass* Class=NULL );	// (the retail game's; see UnRetail.cpp)
 	static void SerializeDestroyObservers( FArchive& Ar );		// (retail; see UnRetail.cpp)
+#endif
 	void InitClassDefaultObject( UClass* InClass, UBOOL SetOuter = 0 );
 	void ProcessInternal( FFrame& TheStack, void*const Result );
 	void ParseParms( const TCHAR* Parms );
@@ -922,6 +932,7 @@ public:
 	DECLARE_FUNCTION(execAssert)
 	DECLARE_FUNCTION(execGotoLabel)
 	// The retail game's (see UnRetail.cpp):
+#if U2_RETAIL
 	DECLARE_FUNCTION(execGoto)
 	DECLARE_FUNCTION(execAddFlagSafe)
 	DECLARE_FUNCTION(execRemoveFlagSafe)
@@ -953,6 +964,7 @@ public:
 	UBOOL CanSetProperty( const FString& PropName );
 	FString GetPropertyText( const FString& PropName, UBOOL bDefault );
 	void SetPropertyText( const FString& PropName, const FString& Value );
+#endif
 	DECLARE_FUNCTION(execLet)
 	DECLARE_FUNCTION(execLetBool)
 	DECLARE_FUNCTION(execLetDelegate)
@@ -1177,6 +1189,9 @@ public:
 	DECLARE_FUNCTION(execAcos)
 	DECLARE_FUNCTION(execTan)
 	DECLARE_FUNCTION(execAtan)
+#if !U2_RETAIL
+	DECLARE_FUNCTION(execAtan2)
+#endif
 	DECLARE_FUNCTION(execExp)
 	DECLARE_FUNCTION(execLoge)
 	DECLARE_FUNCTION(execSqrt)
@@ -1229,6 +1244,9 @@ public:
 	DECLARE_FUNCTION(execFileSize)
 	DECLARE_FUNCTION(execClassIsChildOf)
 	DECLARE_FUNCTION(execClassContext)
+#if !U2_RETAIL
+	DECLARE_FUNCTION(execGoto)
+#endif
 	DECLARE_FUNCTION(execGotoState)
 	DECLARE_FUNCTION(execIsA)
 	DECLARE_FUNCTION(execEnable)

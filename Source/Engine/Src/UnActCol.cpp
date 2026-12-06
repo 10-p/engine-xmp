@@ -42,8 +42,18 @@ public:
 	FCheckResult* ActorLineCheck( FMemStack& Mem, FVector End, FVector Start, FVector Extent, DWORD TraceFlags, DWORD ExtraNodeFlags, AActor *SourceActor );
 	FCheckResult* ActorPointCheck( FMemStack& Mem, FVector Location, FVector Extent, DWORD TraceFlags, DWORD ExtraNodeFlags, UBOOL bSingleResult=0 );
 	FCheckResult* ActorRadiusCheck( FMemStack& Mem, FVector Location, FLOAT Radius, DWORD ExtraNodeFlags );
+#if U2_RETAIL
 	FCheckResult* ActorEncroachmentCheck( FMemStack& Mem, AActor* Actor, FVector Location, FRotator Rotation, DWORD ExtraNodeFlags );
+#else
+	FCheckResult* ActorEncroachmentCheck( FMemStack& Mem, AActor* Actor, FVector Location, FRotator Rotation, DWORD TraceFlags, DWORD ExtraNodeFlags );
+	FCheckResult* ActorOverlapCheck( FMemStack& Mem, AActor* Actor, FBox* Box, UBOOL bBlockKarmaOnly);
+#endif
 	void CheckActorNotReferenced( AActor* Actor );
+#if !U2_RETAIL
+	void CheckIsEmpty();
+	void CheckActorLocations(ULevel* level);
+	void Dump( ULevel *Level ); //NEW (mdf)
+#endif
 
 	// Constants.
 	enum { BULK_ALLOC  = 1024              };
@@ -61,6 +71,16 @@ public:
 		INT				 iLocation; // Based hash location.
 	} *Hash[NUM_BUCKETS], *Available;
 	TArray<FCollisionLink*> LinksToFree;
+#if !U2_RETAIL
+	FLOAT			ZE_SNF_PrimMillisec, 
+					ZE_MNF_PrimMillisec, 
+					NZE_SNF_PrimMillisec, 
+					NZE_MNF_PrimMillisec;
+	DWORD			ZE_SNF_PrimCount, 
+					ZE_MNF_PrimCount, 
+					NZE_SNF_PrimCount, 
+					NZE_MNF_PrimCount;
+#endif
 
 	// (The stock object is 0x10014 bytes, GNewCollisionHash 0x1035e8c0: it ends here, without XMP's timing counters.)
 
@@ -821,7 +841,11 @@ ENGINE_API FCollisionHashBase* GNewCollisionHash()
 	//else
 	//{
 		// (The retail game's collision is the hash: stock 0x1035e8c0.)
+#if U2_RETAIL
 		return new(TEXT("FCollisionHash"))FCollisionHash;
+#else
+		return new(TEXT("FCollisionOctree"))FCollisionOctree;
+#endif
 		//return new(TEXT("FCollisionTester"))FCollisionTester;
 	//}
 
@@ -879,6 +903,16 @@ FCollisionHash::FCollisionHash()
 	// Init hash table.
 	for( INT i=0; i<NUM_BUCKETS; i++ )
 		Hash[i] = NULL;
+#if !U2_RETAIL
+	ZE_SNF_PrimMillisec = 0;
+	ZE_MNF_PrimMillisec = 0;
+	NZE_SNF_PrimMillisec = 0;
+	NZE_MNF_PrimMillisec = 0;
+	ZE_SNF_PrimCount = 0;
+	ZE_MNF_PrimCount = 0;
+	NZE_SNF_PrimCount = 0;
+	NZE_MNF_PrimCount = 0;
+#endif
 
 	GHashBytesUsed = sizeof(FCollisionHash) + (3 * NUM_BUCKETS * sizeof(INT));
 
@@ -1234,6 +1268,9 @@ FCheckResult* FCollisionHash::ActorEncroachmentCheck
 	AActor*			Actor,
 	FVector			Location,
 	FRotator		Rotation,
+#if !U2_RETAIL
+	DWORD			TraceFlags, 
+#endif
 	DWORD			ExtraNodeFlags
 )
 {
@@ -1264,7 +1301,12 @@ FCheckResult* FCollisionHash::ActorEncroachmentCheck
 			if
 			(	Link->Actor->CollisionTag != CollisionTag && 
 				Link->iLocation           == iLocation &&
+#if U2_RETAIL
 				Link->Actor->ShouldTrace(Actor,TRACE_AllColliding) &&	// (stock 0x1035d7a0)
+#else
+				!Link->Actor->IsJoinedTo(Actor) &&
+				Link->Actor->ShouldTrace(Actor,TraceFlags) &&
+#endif
 				!(Actor->IsEncroacher() && Link->Actor->bWorldGeometry) )
 			{
 				Link->Actor->CollisionTag = CollisionTag;
@@ -1289,6 +1331,13 @@ FCheckResult* FCollisionHash::ActorEncroachmentCheck
 	*PrevLink = NULL;
 	return Result;
 	unguard;
+#if !U2_RETAIL
+}
+
+FCheckResult* FCollisionHash::ActorOverlapCheck( FMemStack& Mem, AActor* Actor, FBox* Box, UBOOL bBlockKarmaOnly)
+{
+	return NULL;
+#endif
 }
 
 //
@@ -1556,6 +1605,31 @@ void FCollisionHash::CheckActorNotReferenced( AActor* Actor )
 	#endif
 
 	unguardf(( TEXT("(%s)"), Actor->GetFullName() ));
+}
+void FCollisionHash::CheckIsEmpty()
+{
+	guard(FCollisionHash::CheckActorNotReferenced);
+	// does nothing
+	unguard;
+}
+
+void FCollisionHash::CheckActorLocations(ULevel *level)
+{
+	guard(FCollisionHash::CheckActorLocations);
+	// does nothing
+	unguard;
+}
+
+void FCollisionHash::Dump( ULevel *Level )
+{
+	guard(FCollisionHash::Dump);
+
+	debugf( TEXT("FCollisionHash::Dump:") );
+	for( INT ii=0; ii<NUM_BUCKETS; ii++ )
+		for( FCollisionLink* Link=Hash[ii]; Link; Link=Link->Next )
+			debugf( TEXT("  %s"), Link->Actor->GetFullName() );
+
+	unguard;
 }
 #endif
 

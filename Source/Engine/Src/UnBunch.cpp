@@ -19,6 +19,9 @@ FInBunch::FInBunch( UNetConnection* InConnection )
 ,	Next		( NULL )
 ,	Connection  ( InConnection )
 {
+#if !U2_RETAIL
+	ArMaxSerializeSize = 10000;		// Crash protection: the max string size serializable on this archive is 10000 bytes.
+#endif
 }
 
 //

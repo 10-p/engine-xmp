@@ -729,6 +729,19 @@ void UObject::execAssert( FFrame& Stack, RESULT_DECL )
 	unguardexecSlow;
 }
 IMPLEMENT_FUNCTION( UObject, EX_Assert, execAssert );
+#if !U2_RETAIL
+void UObject::execGotoLabel( FFrame& Stack, RESULT_DECL )
+{
+	guardSlow(UObject::execGotoLabel);
+
+	P_GET_NAME(N);
+	if( !GotoLabel( N ) )
+		Stack.Logf( TEXT("GotoLabel (%s): Label not found"), *N );
+
+	unguardexecSlow;
+}
+IMPLEMENT_FUNCTION( UObject, EX_GotoLabel, execGotoLabel );
+#endif
 
 // (Retail: the byte code's goto is execGoto, and GotoLabel is native function 992; both in UnRetail.cpp.)
 
@@ -746,7 +759,11 @@ void UObject::execLet( FFrame& Stack, RESULT_DECL )
 	Stack.Step( Stack.Object, NULL ); // Evaluate variable.
 	if( !GPropAddr )
 	{
+#if U2_RETAIL
 		Stack.Logf( NAME_ScriptWarning, TEXT("%0.3f Attempt to assign variable through None (line %d)"), appSeconds(), Stack.LineNum );	// (the retail text: stock Core.dll 0x10126680)
+#else
+		Stack.Logf( NAME_ScriptWarning, TEXT("Attempt to assign variable through None") );
+#endif
 		static BYTE Crud[1024];//!!temp
 		GPropAddr = Crud;
 		appMemzero( GPropAddr, sizeof(FString) );
@@ -1322,7 +1339,11 @@ void UObject::execFloatToString( FFrame& Stack, RESULT_DECL )
 {
 	guardSlow(UObject::execFloatToString);
 	P_GET_FLOAT(F);
+#if U2_RETAIL
 	*(FString*)Result = FString::Printf(TEXT("%f"),F);	// (retail: the stock code prints "%f")
+#else
+	*(FString*)Result = FString::Printf(TEXT("%.2f"),F);
+#endif
 	unguardexecSlow;
 }
 IMPLEMENT_CAST_FUNCTION( UObject, CST_FloatToString, execFloatToString );
@@ -2587,7 +2608,11 @@ void UObject::execAcos( FFrame& Stack, RESULT_DECL )
 
 	unguardexecSlow;
 }	
+#if U2_RETAIL
 IMPLEMENT_FUNCTION( UObject, 812, execAcos );	// (retail: native 812)
+#else
+IMPLEMENT_FUNCTION( UObject, -1, execAcos );
+#endif
 
 void UObject::execTan( FFrame& Stack, RESULT_DECL )
 {
@@ -2857,7 +2882,11 @@ void UObject::execVectorToString( FFrame& Stack, RESULT_DECL )
 {
 	guardSlow(UObject::execVectorToString);
 	P_GET_VECTOR(V);
+#if U2_RETAIL
 	*(FString*)Result = FString::Printf( TEXT("%f,%f,%f"), V.X, V.Y, V.Z );	// (retail: full precision, stock 0x1012c290)
+#else
+	*(FString*)Result = FString::Printf( TEXT("%.2f,%.2f,%.2f"), V.X, V.Y, V.Z );
+#endif
 	unguardexecSlow;
 }
 IMPLEMENT_CAST_FUNCTION( UObject, CST_VectorToString, execVectorToString );
@@ -4751,7 +4780,31 @@ void UObject::execGotoState( FFrame& Stack, RESULT_DECL )
 	P_FINISH;
 
 	// (Retail: the work is in ProcessGotoState, UnRetail.cpp, shared with GotoLabel.)
+#if U2_RETAIL
 	ProcessGotoState( Stack, S, L, 0 );
+#else
+	EGotoState Result = GOTOSTATE_Success;
+	if( S!=CurrentStateName )
+		Result = GotoState( S );
+
+	// Handle success.
+	if( Result==GOTOSTATE_Success )
+	{
+		// Now go to the label.
+		if( !GotoLabel( L==NAME_None ? FName(NAME_Begin) : L ) && L!=NAME_None )
+			Stack.Logf( TEXT("GotoState (%s %s): Label not found"), *S, *L );
+	}
+	else if( Result==GOTOSTATE_NotFound )
+	{
+		// Warning.
+		if( S!=NAME_None && S!=NAME_Auto )
+			Stack.Logf( TEXT("GotoState (%s %s): State not found"), *S, *L );
+	}
+	else
+	{
+		// Safely preempted by another GotoState.
+	}
+#endif
 
 	unguardexecSlow;
 }
@@ -5098,8 +5151,10 @@ struct FOutParmRec
 // Call a function.
 //
 // The retail game's call trace (see CallFunction and ProcessEvent).
+#if U2_RETAIL
 UBOOL        GRetailProfileTrace = 0;	// (not static: nothing sets it, and the compiler would drop the trace)
 static INT   GRetailProfileDepth = 0;
+#endif
 
 void UObject::CallFunction( FFrame& Stack, RESULT_DECL, UFunction* Function )
 {
@@ -5109,11 +5164,13 @@ void UObject::CallFunction( FFrame& Stack, RESULT_DECL, UFunction* Function )
 #endif
 	// (The retail game's call trace: a line for every script call, indented by its depth. Nothing in the
 	// stock Core.dll switches it on. Stock 0x10132ac0.)
+#if U2_RETAIL
 	if( GRetailProfileTrace )
 	{
 		GLog->Logf( NAME_None, TEXT("Pro: %*s %s: %s called from %s (line %d) (%d)"), GRetailProfileDepth*2, TEXT(""), GetFullName(), Function->GetName(), Stack.Node->GetFullName(), Stack.LineNum, GRetailProfileDepth );
 		GRetailProfileDepth++;
 	}
+#endif
 	// Found it.
 	UBOOL SkipIt = ( Function->GetFName() == NAME_Replication && GetClass()->ClassFlags & CLASS_NativeReplication );
 	if( Function->iNative )
@@ -5185,8 +5242,10 @@ void UObject::CallFunction( FFrame& Stack, RESULT_DECL, UFunction* Function )
 	Function->Cycles += Cycles;
 	Function->Calls++;
 #endif
+#if U2_RETAIL
 	if( GRetailProfileTrace && --GRetailProfileDepth==0 )
 		GLog->Logf( NAME_None, TEXT("Pro:") );
+#endif
 	unguardSlow;
 }
 
@@ -5237,12 +5296,14 @@ void UObject::ProcessInternal( FFrame& Stack, RESULT_DECL )
 void UObject::ProcessEvent( UFunction* Function, void* Parms, void* UnusedResult )
 {
 	guard(UObject::ProcessEvent);
+#if U2_RETAIL
 #if USCRIPT_PROFILE
 	DWORD Cycles=0; clock(Cycles);
 #endif
 	// (The retail game's call trace, a switch nothing in the stock Core.dll sets: see CallFunction.)
 	if( GRetailProfileTrace )
 		GLog->Logf( NAME_None, TEXT("Pro: %s: event %s called"), GetFullName(), Function->GetName() );
+#endif
 
 	// Reject.
 	if
@@ -5258,7 +5319,11 @@ void UObject::ProcessEvent( UFunction* Function, void* Parms, void* UnusedResult
 	// (The retail game clocks script time through two virtual functions, so that an actor can count its
 	// script time for its level: stock Core.dll 0x10125320.)
 	if( ++GScriptEntryTag == 1 )
+#if U2_RETAIL
 		ClockScriptCycles();
+#else
+		clock(GScriptCycles);
+#endif
 
 	// Create a new local execution stack.
 	FFrame NewStack( this, Function, 0, appAlloca(Function->PropertiesSize), Function->Func!=&UObject::ProcessInternal );
@@ -5277,6 +5342,7 @@ void UObject::ProcessEvent( UFunction* Function, void* Parms, void* UnusedResult
 			P->DestroyValue( NewStack.Locals + P->Offset );
 
 	// Stop timer.
+#if U2_RETAIL
 	if( GScriptEntryTag == 1 )
 		UnClockScriptCycles();
 	GScriptEntryTag--;
@@ -5284,6 +5350,19 @@ void UObject::ProcessEvent( UFunction* Function, void* Parms, void* UnusedResult
 	unclock(Cycles);
 	Function->Cycles += Cycles;
 	Function->Calls++;
+#endif
+#else
+	if( --GScriptEntryTag == 0 )
+	{
+		unclock(GScriptCycles);
+	/* SCRIPTTIME
+		FLOAT PT = (GScriptCycles - StartTime) * GSecondsPerCycle * 1000.0f;
+		if ( PT > 0.1f )
+			debugf(TEXT("*** %s processevent %s processing time %f"),GetName(), Function->GetName(),PT);
+		else
+			debugf(TEXT("    %s processevent %s processing time %f TOTAL %f"),GetName(), Function->GetName(),PT, GScriptCycles * GSecondsPerCycle * 1000.0f);
+	*/
+	}
 #endif
 	unguardf(( TEXT("(%s, %s)"), GetFullName(), Function->GetFullName() ));
 }
@@ -5301,6 +5380,7 @@ void UObject::ProcessDelegate( FName DelegateName, FScriptDelegate* Delegate, vo
 	else
 		ProcessEvent( FindFunctionChecked(DelegateName), Parms, UnusedResult );
 	unguard;
+#if U2_RETAIL
 }
 
 //
@@ -5322,6 +5402,7 @@ void UObject::UnClockScriptCycles()
 {
 	if( GScriptEntryTag>0 )
 		GScriptCycles += (INT)SCRIPT_CYCLES() - 11;
+#endif
 }
 
 void UObject::ProcessState( FLOAT DeltaSeconds )

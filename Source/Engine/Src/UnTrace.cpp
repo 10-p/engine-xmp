@@ -7,6 +7,15 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
+#if !U2_RETAIL
+UBOOL UModel::UseCylinderCollision( const AActor* Owner )
+{
+	guardSlow(UModel::UseCylinderCollision);
+
+	return false;
+	unguardSlow;
+}
+#endif
 
 /*---------------------------------------------------------------------------------------
    Primitive bounding boxes.
@@ -57,6 +66,17 @@ FBox UModel::GetRenderBoundingBox( const AActor* Owner )
 	return BoundingBox;
 
 	unguard;
+}
+
+FVector UModel::GetEncroachExtent(AActor* Owner) 
+{ 
+	return GetCollisionBoundingBox(Owner).GetExtent(); 
+}
+
+
+FVector UModel::GetEncroachCenter(AActor* Owner) 
+{ 
+	return GetCollisionBoundingBox(Owner).GetCenter(); 
 }
 #endif
 
@@ -329,6 +349,9 @@ UBOOL UModel::PointCheck
 )
 {
 	guard(UModel::PointCheck);
+#if !U2_RETAIL
+	INT	StartCycles = appCycles();
+#endif
 
 
 	// Perform the check.
@@ -377,6 +400,9 @@ UBOOL UModel::PointCheck
 			Hit.Item = iPrevNode*2 + IsFront;
 		}
 	}
+#if !U2_RETAIL
+	GStats.DWORDStats(GEngineStats.STATS_BSP_CollisionCycles) += (appCycles() - StartCycles);
+#endif
 
 
 	return Outside;
@@ -745,6 +771,9 @@ UBOOL UModel::LineCheck
 )
 {
 	guard(UModel::LineCheck);
+#if !U2_RETAIL
+	INT	StartCycles = appCycles();
+#endif
 
 
 	// Perform the trace.
@@ -812,6 +841,9 @@ UBOOL UModel::LineCheck
 					Hit.Normal = -Hit.Normal;
 				}
 			}
+#if !U2_RETAIL
+			GStats.DWORDStats(GEngineStats.STATS_BSP_CollisionCycles) += (appCycles() - StartCycles);
+#endif
 
 			return Outside;	
 		}
@@ -841,18 +873,25 @@ UBOOL UModel::LineCheck
 #else
 				Hit.Time      = Clamp( Hit.Time - Clamp(0.1f,0.1f/Trace.Dist, 4.f/Trace.Dist),0.f, 1.f );
 				Hit.Location  = Start + (End-Start) * Hit.Time;
+				GStats.DWORDStats(GEngineStats.STATS_BSP_CollisionCycles) += (appCycles() - StartCycles);
 #endif
 
 				return Hit.Time==1.f;
 			}
 			else 
 			{
+#if !U2_RETAIL
+				GStats.DWORDStats(GEngineStats.STATS_BSP_CollisionCycles) += (appCycles() - StartCycles);
+#endif
 				return 1;
 			}
 		}
 	}
 	else 
 	{
+#if !U2_RETAIL
+		GStats.DWORDStats(GEngineStats.STATS_BSP_CollisionCycles) += (appCycles() - StartCycles);
+#endif
 		return RootOutside;
 	}
 	unguard;

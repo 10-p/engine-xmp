@@ -34,16 +34,26 @@ public:
 	virtual void SetAmbientLight(FColor Color) {}
 	virtual void EnableLighting(UBOOL UseDynamic, UBOOL UseStatic, UBOOL Modulate2X, FBaseTexture* LightmapTexture, UBOOL LightingOnly, FSphere LitSphere) {}
     virtual void SetLight(INT LightIndex,FDynamicLight* Light,FLOAT Scale) {}
+#if !U2_RETAIL
+	virtual void SetNPatchTesselation( FLOAT Tesselation ) {}
+#endif
 
 	virtual void SetDistanceFog(UBOOL Enable,FLOAT FogStart,FLOAT FogEnd,FColor Color) {}
 	virtual void SetGlobalColor(FColor Color) {}
 	
 	virtual void SetTransform(ETransformType Type,FMatrix Matrix) {}
 
+#if U2_RETAIL
 	virtual void SetMaterial(UMaterial* Material, FString* ErrorString, UMaterial** ErrorMaterial) {}
+#else
+	virtual void SetMaterial(UMaterial* Material, FString* ErrorString, UMaterial** ErrorMaterial, INT* NumPasses) {}
+#endif
 	virtual void SetZBias(INT ZBias) {}
 	virtual void SetStencilOp(ECompareFunction Test,DWORD Ref,DWORD Mask,EStencilOp FailOp,EStencilOp ZFailOp,EStencilOp PassOp,DWORD WriteMask) {}
 	virtual void SetPrecacheMode( EPrecacheMode PrecacheMode ) {}
+#if !U2_RETAIL
+	virtual void SetEmulationMode(EHardwareEmulationMode Mode) {}
+#endif
 	virtual INT SetVertexStreams(EVertexShader Shader,FVertexStream** Streams,INT NumStreams) { Streams = NULL; return 0; }
 	virtual INT  SetDynamicStream(EVertexShader Shader,FVertexStream* Stream);
 	virtual INT SetIndexBuffer(FIndexBuffer* IndexBuffer,INT BaseVertexIndex) { return 0; }
@@ -58,10 +68,12 @@ public:
 	virtual void DrawPrimitive(EPrimitiveType PrimitiveType,INT FirstIndex,INT NumPrimitives,INT MinIndex,INT MaxIndex) {}
 
 	// (Retail only: Legend's dynamic streams and the Golem mesh draw.)
+#if U2_RETAIL
 	virtual INT LockDynamicStreamEx( TArray<FVertexStream*>* Streams, INT FirstVertex, INT NumVertices, TArray<BYTE*>* OutData, UBOOL* OutDiscarded, UBOOL bNoOverwrite ) { return 0; }
 	virtual void UnlockDynamicStreamEx( TArray<FVertexStream*>* Streams ) {}
 	virtual void SetVertexShaderEx( EVertexShader Shader, TArray<FVertexStream*>* Streams ) {}
 	virtual void DrawGolemMesh( class ULegendMeshInstance* Instance, FLOAT Detail, FVector LightDirection, DWORD Flags, INT* OutTriangles ) {}
+#endif
 
 	virtual void SetPointSprite( UBOOL EnablePointSprite ) {}
 	virtual void SetPointScale( UBOOL EnablePointScale, DWORD A, DWORD B, DWORD C ) {}
@@ -121,8 +133,13 @@ public:
 
 	virtual void ReadPixels(UViewport* Viewport,FColor* Pixels) {}
 
+#if U2_RETAIL
 	virtual FString GetStats( INT Mode, FLOAT PerFrame ) { return FString(); }
+#endif
 	virtual UBOOL SupportsTextureFormat( ETextureFormat ) { return 1; }
+#if !U2_RETAIL
+	virtual void SetEmulationMode(EHardwareEmulationMode Mode) {}
+#endif
 
 
 #if !U2_RETAIL	// (URenderDevice::GetRenderCaps is XMP's)

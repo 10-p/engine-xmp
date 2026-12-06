@@ -1,5 +1,7 @@
 #include "ParticleSystems.h"
+#if U2_RETAIL
 #include "ParticleLegendMesh.h"
+#endif
 
 #define RADIATOR_ERROR(err) RETURN;
 //#define RADIATOR_ERROR(err) { debugf(TEXT("(%s) %s: %s"), GetFullName(), Mesh ? Mesh->GetFullName() : TEXT("NULL"), TEXT(err)); return; }
@@ -14,6 +16,7 @@ INT AElectricGenerator::GetFacingTriIndex( FVector PointToFace )
 #define RETURN return iTri;
 
 	INT iTri = -1;
+#if U2_RETAIL
 	AActor* Owner = Source ? Source : this;
 
 	ULegendMesh* Mesh = Cast<ULegendMesh>(Owner->Mesh);
@@ -73,6 +76,7 @@ INT AElectricGenerator::GetFacingTriIndex( FVector PointToFace )
 			break;
 		}
 	}
+#endif
 	return iTri;
 
 #undef RETURN
@@ -89,6 +93,7 @@ FVector AElectricGenerator::GetTriLocation( INT TriangleIndex )
 #define RETURN return TriCenter;
 
 	FVector TriCenter=FVector(0,0,0);
+#if U2_RETAIL
 	AActor* Owner = Source ? Source : this;
 
 	ULegendMesh* Mesh = Cast<ULegendMesh>(Owner->Mesh);
@@ -136,6 +141,7 @@ FVector AElectricGenerator::GetTriLocation( INT TriangleIndex )
 	C = GolemToUnreal(C).TransformPointBy(MeshCoords);
 
 	TriCenter = (A+B+C)/3.f;
+#endif
 	return TriCenter;
 
 #undef RETURN
@@ -152,7 +158,9 @@ void AElectricGenerator::execGetFacingTriIndex( FFrame& Stack, RESULT_DECL )
 	P_GET_VECTOR(PointToFace);
 	P_FINISH;
 
+#if U2_RETAIL
 	*(INT*)Result = GetFacingTriIndex( PointToFace );
+#endif
 	
 	unguard;
 }
@@ -166,7 +174,9 @@ void AElectricGenerator::execGetTriLocation( FFrame& Stack, RESULT_DECL )
 	P_GET_INT(TriangleIndex);
 	P_FINISH;
 
+#if U2_RETAIL
 	*(FVector*)Result = GetTriLocation( TriangleIndex );
+#endif
 	
 	unguard;
 }

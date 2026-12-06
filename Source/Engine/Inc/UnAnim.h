@@ -21,10 +21,17 @@ struct FMeshAnimNotify
 {
 	FLOAT	Time;						// Time to occur, 0.0-1.0.
 	FName	Function;					// Name of the actor function to call.
+#if !U2_RETAIL
+	class UAnimNotify* NotifyObject;	// Notify object.
+#endif
 	friend FArchive &operator<<( FArchive& Ar, FMeshAnimNotify& N );
 
 	FMeshAnimNotify()
+#if U2_RETAIL
 		: Time(0.0), Function(NAME_None) {}
+#else
+		: Time(0.0), Function(NAME_None), NotifyObject(NULL) {}
+#endif
 };
 
 /*-----------------------------------------------------------------------------
@@ -40,14 +47,19 @@ struct FMeshAnimSeq
 {
 	FName					Name;			// 0x00: Sequence's name.
 	TArray<FName>			Groups;			// 0x04: Groups.
+#if U2_RETAIL
 	FName					SlotName;		// 0x10
 	FName					BaseName;		// 0x14
 	FName					VersionName;	// 0x18
 	FName					ExtInfoName[2];	// 0x1c: 0 the weapon's, 1 the posture's (Golem: "AnimWeaponExt", "AnimPostureExt")
+#endif
 	INT						StartFrame;		// 0x24: Starting frame number.
 	INT						NumFrames;		// 0x28: Number of frames in sequence.
 	FLOAT					Rate;			// 0x2c: Playback rate in frames per second.
 	TArray<FMeshAnimNotify> Notifys;		// 0x30: Notifications.
+#if !U2_RETAIL
+	FLOAT					Bookmark;	// Last position in the animation browser.
+#endif
 
 	void AddGroup(FName NewGroup)
 	{
@@ -58,9 +70,28 @@ struct FMeshAnimSeq
 	friend FArchive &operator<<( FArchive& Ar, FMeshAnimSeq& A );
 
 	FMeshAnimSeq()
+#if U2_RETAIL
 		: Name(NAME_None), Groups(), SlotName(NAME_None), BaseName(NAME_None), VersionName(NAME_None), StartFrame(0), NumFrames(0), Rate(30.0f), Notifys()
+#else
+		: Name(NAME_None), Groups(), StartFrame(0), NumFrames(0), Rate(30.0f), Notifys(), Bookmark(0.0f) {}
+
+	FMeshAnimSeq& operator=( const FMeshAnimSeq& Other )
+#endif
 	{
+#if U2_RETAIL
 		ExtInfoName[0] = ExtInfoName[1] = NAME_None;
+#else
+		guard(FMeshAnimSeq::operator =);
+		this->Name = Other.Name;
+		this->Groups = Other.Groups;
+		this->StartFrame = Other.StartFrame;
+		this->NumFrames = Other.NumFrames;
+		this->Rate = Other.Rate;
+		this->Notifys = Other.Notifys;		
+		this->Bookmark = Other.Bookmark;
+		return *this;
+		unguard;
+#endif
 	}
 
 	void Erase()
@@ -70,6 +101,9 @@ struct FMeshAnimSeq
 		Notifys.Empty();		
 		unguard;
 	}	
+#if !U2_RETAIL
+	void UpdateOldNotifies(UObject *Outer);
+#endif
 };
 #if U2_STOCK_ABI
 static_assert( sizeof(FMeshAnimNotify)==8 && sizeof(FMeshAnimSeq)==0x3c && __builtin_offsetof(FMeshAnimSeq,Notifys)==0x30, "the retail layout" );

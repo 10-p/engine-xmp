@@ -66,12 +66,14 @@ inline FLOAT appStoredFloat( DOUBLE Value )
 }
 #endif
 
+#if U2_RETAIL
 #if U2_STOCK_ABI && !CORE_PRIVATE_BUILD
 // Members of Core's math classes the stock modules never inline (Visual C++ 7 inlined only the forced inline ones):
 // they call Core's copy, so the vector goes in as stored and the result comes back as Core's. Ours do the same.
 #define RETAIL_CORE_CALL __declspec(noinline)
 #else
 #define RETAIL_CORE_CALL
+#endif
 #endif
 
 // Magic numbers for numerical precision.
@@ -303,11 +305,19 @@ public:
 	}
 
 	// Binary comparison operators.
+#if U2_RETAIL
 	RETAIL_CORE_CALL UBOOL operator==( const FVector& V ) const
+#else
+	UBOOL operator==( const FVector& V ) const
+#endif
 	{
 		return X==V.X && Y==V.Y && Z==V.Z;
 	}
+#if U2_RETAIL
 	RETAIL_CORE_CALL UBOOL operator!=( const FVector& V ) const
+#else
+	UBOOL operator!=( const FVector& V ) const
+#endif
 	{
 		return X!=V.X || Y!=V.Y || Z!=V.Z;
 	}
@@ -350,12 +360,20 @@ public:
 		return *this;
 	}
 #endif
+#if U2_RETAIL
 	RETAIL_CORE_CALL FVector operator*=( const FVector& V )
+#else
+	FVector operator*=( const FVector& V )
+#endif
 	{
 		X *= V.X; Y *= V.Y; Z *= V.Z;
 		return *this;
 	}
+#if U2_RETAIL
 	RETAIL_CORE_CALL FVector operator/=( const FVector& V )
+#else
+	FVector operator/=( const FVector& V )
+#endif
 	{
 		X /= V.X; Y /= V.Y; Z /= V.Z;
 		return *this;
@@ -370,18 +388,31 @@ public:
 	}
 
 	// Simple functions.
+#if U2_RETAIL
 	RETAIL_CORE_CALL FLOAT GetMax() const
+#else
+	FLOAT GetMax() const
+#endif
 	{
 		return Max(Max(X,Y),Z);
 	}
+#if U2_RETAIL
 	RETAIL_CORE_CALL FLOAT GetAbsMax() const
+#else
+	FLOAT GetAbsMax() const
+#endif
 	{
 		return Max(Max(Abs(X),Abs(Y)),Abs(Z));
 	}
+#if U2_RETAIL
 	RETAIL_CORE_CALL FLOAT GetMin() const
+#else
+	FLOAT GetMin() const
+#endif
 	{
 		return Min(Min(X,Y),Z);
 	}
+#if U2_RETAIL
 #if U2_STOCK_ABI
 	// (Stock Core 0x101037d0, 0x10108b80: the x87's square root is returned as it is, not rounded to a float; the
 	// callers use that value. UnMath.cpp.)
@@ -393,9 +424,17 @@ public:
 	}
 #endif
 	RETAIL_CORE_CALL FLOAT SizeSquared() const
+#else
+	FLOAT Size() const
+	{
+		return appSqrt( X*X + Y*Y + Z*Z );
+	}
+	FLOAT SizeSquared() const
+#endif
 	{
 		return X*X + Y*Y + Z*Z;
 	}
+#if U2_RETAIL
 #if U2_STOCK_ABI
 	FLOAT Size2D() const;
 #else
@@ -405,17 +444,32 @@ public:
 	}
 #endif
 	RETAIL_CORE_CALL FLOAT SizeSquared2D() const
+#else
+	FLOAT Size2D() const 
+	{
+		return appSqrt( X*X + Y*Y );
+	}
+	FLOAT SizeSquared2D() const 
+#endif
 	{
 		return X*X + Y*Y;
 	}
+#if U2_RETAIL
 	RETAIL_CORE_CALL int IsNearlyZero() const
+#else
+	int IsNearlyZero() const
+#endif
 	{
 		return
 				Abs(X)<KINDA_SMALL_NUMBER
 			&&	Abs(Y)<KINDA_SMALL_NUMBER
 			&&	Abs(Z)<KINDA_SMALL_NUMBER;
 	}
+#if U2_RETAIL
 	RETAIL_CORE_CALL UBOOL IsZero() const
+#else
+	UBOOL IsZero() const
+#endif
 	{
 		return X==0.f && Y==0.f && Z==0.f;
 	}
@@ -720,19 +774,35 @@ public:
 	FPlane TransformByUsingAdjointT( const FMatrix& M, const FMatrix& TA ) const;
 	FPlane TransformPlaneByOrtho( const FCoords& Coords ) const;
 	FPlane TransformBy( const FCoords& Coords ) const;
+#if U2_RETAIL
 	RETAIL_CORE_CALL UBOOL operator==( const FPlane& V ) const
+#else
+	UBOOL operator==( const FPlane& V ) const
+#endif
 	{
 		return X==V.X && Y==V.Y && Z==V.Z && W==V.W;
 	}
+#if U2_RETAIL
 	RETAIL_CORE_CALL UBOOL operator!=( const FPlane& V ) const
+#else
+	UBOOL operator!=( const FPlane& V ) const
+#endif
 	{
 		return X!=V.X || Y!=V.Y || Z!=V.Z || W!=V.W;
 	}
+#if U2_RETAIL
 	RETAIL_CORE_CALL FPlane operator+( const FPlane& V ) const
+#else
+	FPlane operator+( const FPlane& V ) const
+#endif
 	{
 		return FPlane( X + V.X, Y + V.Y, Z + V.Z, W + V.W );
 	}
+#if U2_RETAIL
 	RETAIL_CORE_CALL FPlane operator-( const FPlane& V ) const
+#else
+	FPlane operator-( const FPlane& V ) const
+#endif
 	{
 		return FPlane( X - V.X, Y - V.Y, Z - V.Z, W - V.W );
 	}
@@ -751,30 +821,54 @@ public:
 		return FPlane( X * RScale, Y * RScale, Z * RScale, W * RScale );
 	}
 #endif
+#if U2_RETAIL
 	RETAIL_CORE_CALL FPlane operator*( FLOAT Scale ) const
+#else
+	FPlane operator*( FLOAT Scale ) const
+#endif
 	{
 		return FPlane( X * Scale, Y * Scale, Z * Scale, W * Scale );
 	}
+#if U2_RETAIL
 	RETAIL_CORE_CALL FPlane operator*( const FPlane& V )
+#else
+	FPlane operator*( const FPlane& V )
+#endif
 	{
 		return FPlane ( X*V.X,Y*V.Y,Z*V.Z,W*V.W );
 	}
+#if U2_RETAIL
 	RETAIL_CORE_CALL FPlane operator+=( const FPlane& V )
+#else
+	FPlane operator+=( const FPlane& V )
+#endif
 	{
 		X += V.X; Y += V.Y; Z += V.Z; W += V.W;
 		return *this;
 	}
+#if U2_RETAIL
 	RETAIL_CORE_CALL FPlane operator-=( const FPlane& V )
+#else
+	FPlane operator-=( const FPlane& V )
+#endif
 	{
 		X -= V.X; Y -= V.Y; Z -= V.Z; W -= V.W;
 		return *this;
 	}
+#if U2_RETAIL
 	RETAIL_CORE_CALL FPlane operator*=( FLOAT Scale )
+#else
+	FPlane operator*=( FLOAT Scale )
+#endif
 	{
 		X *= Scale; Y *= Scale; Z *= Scale; W *= Scale;
 		return *this;
 	}
+#if U2_RETAIL
 	RETAIL_CORE_CALL FPlane operator*=( const FPlane& V )
+#else
+	FPlane operator*=( const FPlane& V )
+#endif
 	{
 		X *= V.X; Y *= V.Y; Z *= V.Z; W *= V.W;
 		return *this;
@@ -1615,22 +1709,38 @@ public:
 					NewBox += FVector( GetExtrema(i).X, GetExtrema(j).Y, GetExtrema(k).Z ).TransformPointBy( Coords );
 		return NewBox;
 	}
+#if U2_RETAIL
 	RETAIL_CORE_CALL FBox ExpandBy( FLOAT W ) const
+#else
+	FBox ExpandBy( FLOAT W ) const
+#endif
 	{
 		return FBox( Min - FVector(W,W,W), Max + FVector(W,W,W) );
 	}
 	// Returns the midpoint between the min and max points.
+#if U2_RETAIL
 	RETAIL_CORE_CALL FVector GetCenter() const
+#else
+	FVector GetCenter() const
+#endif
 	{
 		return FVector( ( Min + Max ) * 0.5f );
 	}
 	// Returns the extent around the center
+#if U2_RETAIL
 	RETAIL_CORE_CALL FVector GetExtent() const
+#else
+	FVector GetExtent() const
+#endif
 	{
 		return 0.5f*(Max - Min);
 	}
 
+#if U2_RETAIL
 	RETAIL_CORE_CALL void GetCenterAndExtents( FVector & center, FVector & Extents ) const
+#else
+	void GetCenterAndExtents( FVector & center, FVector & Extents ) const
+#endif
 	{
 		Extents = Max - Min;
 		Extents *= .5f;

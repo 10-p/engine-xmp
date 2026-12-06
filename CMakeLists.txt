@@ -1,10 +1,12 @@
 #=============================================================================
-# engine-u2 -- the native build of Unreal II: The Awakening, the retail single-player game (Epic engine build 829
-# with Legend's changes, package version 110), from the source that replaces the retail game's DLLs.
+# engine-u2 -- the native build of Legend's Unreal II engine for one of two games (U2_GAME): xmp, Unreal II XMP
+# (eXpanded MultiPlayer, the game of the source drop: Epic engine build 2226, package version 126), or retail,
+# Unreal II: The Awakening, the retail single-player game (Epic engine build 829 with Legend's changes, package
+# version 110), from the source that replaces the retail game's DLLs.
 #
-# U2_RETAIL always: the retail game's data, scripts and behaviour, without the stock binary layout (U2_STOCK_ABI,
-# which only tools/msvcabi/build.py, the wine build, defines). The file lists are build.py's (cmake/U2Package.cmake).
-# XMP, the multiplayer game this source started from, is not built here any more; it will be ported later.
+# retail defines U2_RETAIL: the retail game's data, scripts and behaviour, without the stock binary layout
+# (U2_STOCK_ABI, which only tools/msvcabi/build.py, the wine build, defines). xmp leaves it undefined: the #else
+# branches, XMP's own code. The file lists are build.py's (cmake/U2Package.cmake; --xmp for XMP's).
 #
 # Linux (32 and 64 bits, the presets), Android (the Gradle project in Android/, through the if(ANDROID) arms of
 # engine-ut2004) and the web (the wasm presets, through the if(EMSCRIPTEN) arms of engine-ut2004); the MinGW presets
@@ -40,6 +42,18 @@ option(UE_ANDROID_ARM64_NOSIMD "Android arm64-v8a only, for the emulator: -march
 option(UE_WEB_PERF "Emscripten: the shipping build (-O3, no assertions, no debug information; the wasm-perf preset)" OFF)
 option(UE_WEB_DEBUG "Emscripten: -O0 (the wasm-debug preset)" OFF)
 option(U2_KARMA_TRACE "unreal2-bin traces the calls the engine and Golem make into Karma (-KARMATRACE=<file>; Source/KarmaTrace, tools/test/karma-trace)" OFF)
+
+# The game: xmp (Unreal II XMP: u2xmp-bin, U2XMP.ini) or retail (the single-player game: unreal2-bin, Unreal2.ini).
+set(U2_GAME "xmp" CACHE STRING "The game built: xmp (Unreal II XMP) or retail (Unreal II: The Awakening)")
+set_property(CACHE U2_GAME PROPERTY STRINGS xmp retail)
+if(U2_GAME STREQUAL "retail")
+  set(U2_IS_RETAIL TRUE)
+elseif(U2_GAME STREQUAL "xmp")
+  set(U2_IS_RETAIL FALSE)
+else()
+  message(FATAL_ERROR "U2_GAME is '${U2_GAME}': xmp or retail")
+endif()
+message(STATUS "Game: ${U2_GAME}")
 
 #-----------------------------------------------------------------------------
 # Architecture
@@ -104,8 +118,10 @@ endif()
 # Platform defines
 #-----------------------------------------------------------------------------
 
-# The retail game, natively: U2_RETAIL without U2_STOCK_ABI (Core/Inc/UnBuild.h).
-add_definitions(-DU2_RETAIL=1)
+# The retail game, natively: U2_RETAIL without U2_STOCK_ABI (Core/Inc/UnBuild.h). XMP: neither.
+if(U2_IS_RETAIL)
+  add_definitions(-DU2_RETAIL=1)
+endif()
 
 # Every package is a static library linked into one program: Epic's own __STATIC_LINK scheme.
 add_definitions(-D__STATIC_LINK=1)
@@ -572,9 +588,9 @@ add_library(roq STATIC Thirdparty/RoQ/Src/roq_none.c)
 target_include_directories(roq PUBLIC Thirdparty/RoQ/Inc)
 
 # U2Music, the portable player of the game's DirectMusic scripts (Thirdparty/U2Music, its own CMakeLists), for
-# Engine/Src/Retail/UnMusicScript.cpp, once it is there.
+# Engine/Src/Retail/UnMusicScript.cpp, once it is there. (XMP's music is Ogg Vorbis, played by ALAudio.)
 set(U2_MUSIC_TARGET)
-if(EXISTS ${CMAKE_SOURCE_DIR}/Thirdparty/U2Music/CMakeLists.txt)
+if(U2_IS_RETAIL AND EXISTS ${CMAKE_SOURCE_DIR}/Thirdparty/U2Music/CMakeLists.txt)
   add_subdirectory(Thirdparty/U2Music)
   foreach(_t U2Music u2music)
     if(TARGET ${_t} AND NOT U2_MUSIC_TARGET)
@@ -582,7 +598,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/Thirdparty/U2Music/CMakeLists.txt)
     endif()
   endforeach()
   message(STATUS "U2Music: ${U2_MUSIC_TARGET}")
-else()
+elseif(U2_IS_RETAIL)
   message(STATUS "U2Music: Thirdparty/U2Music/CMakeLists.txt not there yet: Engine links no music player")
 endif()
 
@@ -598,8 +614,11 @@ u2_package(Feast LIST feast PUBLIC_INCLUDES ${CMAKE_SOURCE_DIR}/Thirdparty/Feast
 
 # Golem (GlmLib), the retail game's mesh and animation library: the standalone set (GLM_HYBRID=0) without the
 # hybrid's hooks and forwarders and without the tool stubs. Its ragdoll joints are the recovered Karma's
-# MdtSkeletalGlm, GlmLib.dll's own revision of the skeletal joint (GLM_KARMA_SKELETAL_GLM).
-u2_package(GlmLib LIST GlmLibSA DEPS Feast metoolkit_decomp::all DEFINES GLM_HYBRID=0 GLM_KARMA_SKELETAL_GLM=1)
+# MdtSkeletalGlm, GlmLib.dll's own revision of the skeletal joint (GLM_KARMA_SKELETAL_GLM). (XMP has no Golem: its
+# characters are skeletal meshes.)
+if(U2_IS_RETAIL)
+  u2_package(GlmLib LIST GlmLibSA DEPS Feast metoolkit_decomp::all DEFINES GLM_HYBRID=0 GLM_KARMA_SKELETAL_GLM=1)
+endif()
 
 add_subdirectory(Source/Core)
 add_subdirectory(Source/Engine)
@@ -611,10 +630,22 @@ u2_package(Legend DEPS Engine)
 u2_package(ParticleSystems DEPS Engine Feast)
 u2_package(UI DEPS Engine Feast)
 u2_package(U2 DEPS UI Legend ParticleSystems)
-u2_package(U2AI DEPS Engine)
-u2_package(U2Dialog DEPS UI Feast)
-# The Editor package's exporters and batchexport only (build.py EditorExport): ucc-bin's level export.
-u2_package(Editor LIST EditorExport DEPS Engine DEFINES U2_EDITOR_EXPORT=1)
+if(U2_IS_RETAIL)
+  u2_package(U2AI DEPS Engine)
+  u2_package(U2Dialog DEPS UI Feast)
+  # The Editor package's exporters and batchexport only (build.py EditorExport): ucc-bin's level export.
+  u2_package(Editor LIST EditorExport DEPS Engine DEFINES U2_EDITOR_EXPORT=1)
+elseif(NOT ANDROID AND NOT EMSCRIPTEN)
+  # XMP's Editor (its script compiler, importers, exporters and commandlets), for ucc-bin only; its shader import
+  # reads XML through the system's expat.
+  if(UE_PTR_BYTES EQUAL 4)
+    find_library(U2_EXPAT_LIBRARY NAMES expat libexpat.so.1 PATHS /usr/lib/i386-linux-gnu /usr/lib32 NO_DEFAULT_PATH REQUIRED)
+  else()
+    find_library(U2_EXPAT_LIBRARY NAMES expat libexpat.so.1 REQUIRED)
+  endif()
+  message(STATUS "expat: ${U2_EXPAT_LIBRARY}")
+  u2_package(Editor DEPS Engine ${U2_EXPAT_LIBRARY})
+endif()
 
 # The client: SDL2 windowing and input, the OpenGL renderer (no GL library is linked: the driver binds every entry
 # point through SDL_GL_GetProcAddress), OpenAL audio (loaded at run time).
@@ -643,11 +674,14 @@ if(EMSCRIPTEN)
     Core     Source/Core/Src/UnObj.cpp
     Core     Source/Core/Src/UnLinker.cpp
     Engine   Source/Engine/Src/UnGame.cpp
-    U2       Source/U2/Src/Retail/USoundTable.cpp
     Feast    Source/Feast/Src/LexMain.cpp
     Feast    Source/Feast/Src/PrsMain.cpp
-    GlmLib   Source/GlmLib/Src/GlmAgent.cpp
     OpenGLDrv Source/OpenGLDrv/Src/OpenGLRenderInterface.cpp)
+  if(U2_IS_RETAIL)
+    list(APPEND _u2_web_eh
+      U2       Source/U2/Src/Retail/USoundTable.cpp
+      GlmLib   Source/GlmLib/Src/GlmAgent.cpp)
+  endif()
   while(_u2_web_eh)
     list(POP_FRONT _u2_web_eh _t _f)
     set_source_files_properties(${CMAKE_SOURCE_DIR}/${_f} TARGET_DIRECTORY ${_t} PROPERTIES COMPILE_OPTIONS -fexceptions)
@@ -655,7 +689,8 @@ if(EMSCRIPTEN)
 endif()
 
 #-----------------------------------------------------------------------------
-# Programs: unreal2-bin (the game) and ucc-bin (the commandlets), at the top of the build folder
+# Programs: the game (u2xmp-bin for XMP, unreal2-bin for the retail game) and ucc-bin (the commandlets), at the top
+# of the build folder
 #-----------------------------------------------------------------------------
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
@@ -663,7 +698,13 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 # Static link: every package whole (-Wl,--whole-archive), so the class and native registrants (IMPLEMENT_CLASS,
 # IMPLEMENT_FUNCTION's static lists, Golem's own) survive, and -Wl,-export-dynamic, so appGetDllHandle finds a
 # linked-in package by its GLoaded<Package> symbol: the registration of the XMP Linux build.
-set(U2_GAME_PACKAGES U2Dialog U2AI U2 UI ParticleSystems Legend UWeb IpDrv Fire Engine Core GlmLib)
+if(U2_IS_RETAIL)
+  set(U2_GAME_PACKAGES U2Dialog U2AI U2 UI ParticleSystems Legend UWeb IpDrv Fire Engine Core GlmLib)
+  set(U2_PROGRAM_NAME unreal2-bin)
+else()
+  set(U2_GAME_PACKAGES U2 UI ParticleSystems Legend UWeb IpDrv Fire Engine Core)
+  set(U2_PROGRAM_NAME u2xmp-bin)
+endif()
 set(U2_CLIENT_PACKAGES OpenGLDrv ALAudio SDL2Drv ${U2_GAME_PACKAGES})
 if(ANDROID OR EMSCRIPTEN)
   list(PREPEND U2_CLIENT_PACKAGES GL4ESDrv)

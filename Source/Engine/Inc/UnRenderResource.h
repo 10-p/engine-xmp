@@ -330,9 +330,15 @@ public:
 
 	virtual INT GetSize() = 0;
 
+#if U2_RETAIL
 	virtual void GetContents(INDEXDATA* Data) = 0;
 
 	XMP_VIRTUAL INT GetIndexSize() XMP_INDEXSIZE	// (retail: no slot; its index buffers are 16 bit)
+#else
+	virtual void GetContents(void* Data) = 0;
+
+	virtual INT GetIndexSize() = 0;
+#endif
 
 	virtual INT GetBaseIndex(){ return 0; }
 };

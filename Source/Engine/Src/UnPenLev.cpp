@@ -182,6 +182,7 @@ void UNetPendingLevel::NotifyReceivedText( UNetConnection* Connection, const TCH
 		Parse( Text, TEXT("CHALLENGE="), Connection->Challenge );
 		Parse( Text, TEXT("STATS="), RemoteStats );
 		Parse( Text, TEXT("SEC="),Sec);
+		CastChecked<UGameEngine>( Engine )->bCheatProtection = UBOOL(Sec);
 #endif
 
 		FURL PartialURL(URL);

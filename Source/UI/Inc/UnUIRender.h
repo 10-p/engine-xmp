@@ -28,7 +28,9 @@ class /*UI_API*/ FDefaultUIRenderer: public FUIRenderer
 public:
 	FDefaultUIRenderer(UViewport* InViewport)
 	:	Viewport(InViewport), RI(InViewport->RI)
+#if U2_RETAIL
 	,	Stats(InViewport->Actor->GetLevel()->Engine->Stats)
+#endif
 	,	bNeedsRender(false), bReleased(false)
 	{
 		guard(FDefaultUIRenderer::FDefaultUIRenderer);
@@ -85,7 +87,9 @@ public:
 		guard(FDefaultUIRenderer::Flush);
 		NOTE(debugf(TEXT("FDefaultUIRenderer::Flush")));
 		
+#if U2_RETAIL
 		Stats->UI_NumFlushes++;
+#endif
 
 		Render();
 		Reset();
@@ -98,7 +102,9 @@ public:
 		guardSlow(FDefaultUIRenderer::DrawTile);
 		NOTE0(debugf(TEXT("FDefaultUIRenderer::DrawQuad( %s, %s, %f, %d, %s )"),Material?Material->GetFullName():TEXT("None"),*Quad.String(),Z,PolyFlags,*Color.String()));
 
+#if U2_RETAIL
 		FClock Clock(Stats->UI_DrawQuadCycles);
+#endif
 
 		if(bReleased) return;
 
@@ -144,7 +150,9 @@ public:
 	// NOTE[aleiby]: Broken out so it can be timed separately from DrawString.
 	void DrawTile( FImage* Image, const FRectangle &Loc, FLOAT Z=0, DWORD PolyFlags=0, FColor Color=FColor(255,255,255,255) )
 	{
+#if U2_RETAIL
 		FClock Clock(Stats->UI_DrawTileCycles);
+#endif
 		DrawTileEx(Image,Loc,Z,PolyFlags,Color);
 	}
 	void DrawTileEx( FImage* Image, const FRectangle &Loc, FLOAT Z=0, DWORD PolyFlags=0, FColor Color=FColor(255,255,255,255) )
@@ -242,7 +250,9 @@ public:
 		guardSlow(FDefaultUIRenderer::DrawString);
 		NOTE(debugf(TEXT("FDefaultUIRenderer::DrawString( %s, %f, %f, %s, %d, %s, %s, %s )"),Text,DrawX,DrawY,Font?Font->GetFullName():TEXT("None"),PolyFlags,*Color.String(),bClip?TEXT("True"):TEXT("False"),bHandleApersand?TEXT("True"):TEXT("False")));
 
+#if U2_RETAIL
 		FClock Clock(Stats->UI_DrawStringCycles);
+#endif
 
 		if(bReleased) return 0;
 
@@ -336,7 +346,9 @@ private:
 		guard(FDefaultUIRenderer::Render);
 		NOTE(debugf(TEXT("FDefaultUIRenderer::Render")));
 
+#if U2_RETAIL
 		FClock Clock(Stats->UI_RenderCycles);
+#endif
 
 		if(!bNeedsRender) return;
 
@@ -414,7 +426,9 @@ private:
 			RI->DrawPrimitive(PT_TriangleList,BaseIndex,NumPrims,0,MaxIndex);
 			NOTE(debugf(TEXT("DrawPrim %d %d %d %d"),BaseIndex,NumPrims,0,MaxIndex));
 
+#if U2_RETAIL
 			Stats->UI_Triangles += NumPrims;
+#endif
 
 			BaseIndex += VertexStreamChunk::INDICES;
 		}
@@ -465,7 +479,9 @@ private:
 
 	UViewport* Viewport;
 	FRenderInterface* RI;
+#if U2_RETAIL
 	FStats* Stats;		// (the engine's statistics: UEngine::Stats)
+#endif
 
 	TArray<FRectangle> ClipStack;
 	FRectangle* Clip;

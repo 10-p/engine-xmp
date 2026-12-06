@@ -87,9 +87,14 @@ void FDynamicLight::Update()
 
 		Dynamic = 1;
 	}
+#if U2_RETAIL
 	else if(Actor->LightType == LT_Scripted)
+#else
+	else if ( Actor->LightType == LT_FadeOut )
+#endif
 	{
 		// (Retail, stock 0x10407460: a scripted light takes brightness and colour from its script.)
+#if U2_RETAIL
 		AScriptedLight*	ScriptedLight = Cast<AScriptedLight>(Actor);
 
 		if(ScriptedLight)
@@ -128,6 +133,9 @@ void FDynamicLight::Update()
 		}
 
 		Actor->ScaleGlow = Intensity;
+#else
+		Intensity = ::Min(1.f,1.5f*(1.f - Actor->LifeFraction()));
+#endif
 	}
 	Color = BaseColor * (Actor->LightBrightness / 255.0f) * Intensity * Actor->Level->Brightness;
 
@@ -148,7 +156,11 @@ void FDynamicLight::Update()
 	Alpha = 1.0f;
 
 	Dynamic = Actor->bDynamicLight;
+#if U2_RETAIL
 	Changed = Actor->bDynamicLight && (Actor->bLightChanged || Actor->bDeleteMe);	// (retail)
+#else
+	Changed = !Actor->bDynamicLight && (Actor->bLightChanged || Actor->bDeleteMe);
+#endif
 
 	Revision = Actor->RenderRevision;
 }
@@ -465,18 +477,35 @@ void MergeLightMap(BYTE* IlluminationMap,INT MinX,INT MinY,INT MaxX,INT MaxY,FDy
 	// component at 0x10405277 - so a light map texel holds twice UT2003's value.)
 	FVector	LightColor(Light->Color.X * 2.0f,Light->Color.Y * 2.0f,Light->Color.Z * 2.0f);
 #else
-	FVector	LightColor(Light->Color.X,Light->Color.Y,Light->Color.Z);
 #endif
 	FColor	Palette[256];
+#if U2_RETAIL
 	BYTE	LightFactorR = 32 - appCeilLogTwo(LightColor.X * 256.0f),
 			LightFactorG = 32 - appCeilLogTwo(LightColor.Y * 256.0f),
 			LightFactorB = 32 - appCeilLogTwo(LightColor.Z * 256.0f);
+#else
+	BYTE	LightFactorR = 32 - appCeilLogTwo(Light->Color.X * 256.0f),
+			LightFactorG = 32 - appCeilLogTwo(Light->Color.Y * 256.0f),
+			LightFactorB = 32 - appCeilLogTwo(Light->Color.Z * 256.0f);
+#endif
 	DWORD	FixR = 0,
+#if U2_RETAIL
 			FixDR = appFloor(LightColor.X * (1 << LightFactorR)),
+#else
+			FixDR = appFloor(Light->Color.X * (1 << LightFactorR)),
+#endif
 			FixG = 0,
+#if U2_RETAIL
 			FixDG = appFloor(LightColor.Y * (1 << LightFactorG)),
+#else
+			FixDG = appFloor(Light->Color.Y * (1 << LightFactorG)),
+#endif
 			FixB = 0,
+#if U2_RETAIL
 			FixDB = appFloor(LightColor.Z * (1 << LightFactorB));
+#else
+			FixDB = appFloor(Light->Color.Z * (1 << LightFactorB));
+#endif
 
 	for(INT PaletteIndex = 0;PaletteIndex < 256;PaletteIndex++)
 	{
@@ -1013,6 +1042,9 @@ FLightMap::FLightMap(ULevel* InLevel,INT InSurfaceIndex,INT InZoneIndex)
 void FLightMap::GetTextureData(INT MipIndex,void* Dest,INT DestStride,ETextureFormat DestFormat,UBOOL ColoredMips)
 {
 	guard(FLightMap::GetTextureData);
+#if !U2_RETAIL
+	clock(GStats.DWORDStats(GEngineStats.STATS_LightMap_Cycles));
+#endif
 
 
 	UModel*		Model = Level->Model;
@@ -1208,6 +1240,10 @@ void FLightMap::GetTextureData(INT MipIndex,void* Dest,INT DestStride,ETextureFo
 	// Unlock the cached lightmap.
 
 	CacheItem->Unlock();
+#if !U2_RETAIL
+	unclock(GStats.DWORDStats(GEngineStats.STATS_LightMap_Cycles));
+	GStats.DWORDStats(GEngineStats.STATS_LightMap_Updates)++;
+#endif
 
 
 	unguard;

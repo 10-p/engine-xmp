@@ -416,7 +416,11 @@ void UComponent::Serialize( FArchive &Ar )
 	NOTE(debugf(TEXT("(%s)UComponent::Serialize"), *GetFullName() ));
 
 	// Parent not serialized since that will be set when we are added to a container.
+#if U2_RETAIL
 	Ar << Location << Align << DrawOrder << Name << Owner << Listeners << DisabledEvents;	// (retail: with Owner)
+#else
+	Ar << Location << Align << DrawOrder << Name << Listeners << DisabledEvents;
+#endif
 
 	NOTE(debugf(TEXT("%s %s..."),Ar.IsLoading()?TEXT("Loading"):Ar.IsSaving()?TEXT("Saving"):TEXT("Neither saving nor loading"),**Name));
 	
@@ -427,7 +431,11 @@ void UComponent::Serialize( FArchive &Ar )
 	Ar << Accessors << AccessFlags << LockFlags;
 
 	// EventTable
+#if U2_RETAIL
 	AR_POINTER_WORD( Ar, EventTable );
+#else
+	Ar << *(DWORD*)&EventTable;
+#endif
 	if( EventTable )
 	{
 		struct EventTableFixup { static void UI_CALLBACK Fixup( FArchive& Ar, void* _owner )
@@ -522,6 +530,20 @@ void UComponent::Destroy()
 		delete EventTable;
 		EventTable=NULL;
 	}
+#if !U2_RETAIL
+#define REMOVE_MOUSE_LISTENERS(type) \
+	if( AccessFlags & (ACCESSOR_Mouse##type | ACCESSOR_MouseClick) ) \
+		for( INT i=0; i<GetGMouseList().Num(); i++ )	/* we don't keep pointers to our mice so we'll go through all of them just to be safe. */ \
+			if( GetGMouseList()(i) ) \
+				GetGMouseList()(i)->RemoveAllMouseActionListeners(MA_##type, this);
+
+	REMOVE_MOUSE_LISTENERS(Enter)
+	REMOVE_MOUSE_LISTENERS(Exit)
+	REMOVE_MOUSE_LISTENERS(Press)
+	REMOVE_MOUSE_LISTENERS(Release)
+
+#undef REMOVE_MOUSE_LISTENERS
+#endif
 
 	Reset();
 
@@ -642,7 +664,11 @@ void UComponent::SendNotification( FString FuncName )
 	NOTE(debugf(TEXT("(%s)UComponent::SendNotification( %s )"), *GetFullName(), FuncName ));
 
 	for( INT i=0; i<Listeners.Num(); i++ )
+#if U2_RETAIL
 		FNotifyInfo(Listeners(i),FuncName).SendNotification();
+#else
+		FInterfaceNotifyInfo(Listeners(i),FuncName).SendNotification();
+#endif
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
@@ -1452,6 +1478,7 @@ APlayerController* UComponent::GetPlayerOwner()
 }
 
 //------------------------------------------------------------------------------
+#if U2_RETAIL
 UObject* UComponent::GetOwner()
 {
 	guard(UComponent::GetOwner);
@@ -1499,6 +1526,7 @@ void UComponent::LoadAndSetTexture( FString Name, UTexture*& Texture )
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
+#endif
 
 //------------------------------------------------------------------------------
 DOUBLE UComponent::GetTimeSeconds()

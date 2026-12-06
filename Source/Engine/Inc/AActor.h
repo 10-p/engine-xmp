@@ -304,7 +304,11 @@
 	// AI functions.
 	void CheckNoiseHearing(FLOAT Loudness);
 	int TestCanSeeMe(class APlayerController *Viewer);
+#if U2_RETAIL
 	virtual ADDMYMARKER_RESULT AddMyMarker(AActor *S) { return 0; };
+#else
+	virtual INT AddMyMarker(AActor *S) { return 0; };
+#endif
 	XMP_VIRTUAL void ClearMarker() {};
 	virtual AActor* AssociatedLevelGeometry();
 	virtual UBOOL HasAssociatedLevelGeometry(AActor *Other);

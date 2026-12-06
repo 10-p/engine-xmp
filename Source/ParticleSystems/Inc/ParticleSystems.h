@@ -37,6 +37,7 @@ typedef UParticle* FParticleHandle;
 // does not have, so the five counters the particle systems write are declared here, at their places in the
 // retail FStats (read from the stock ParticleSystems.dll: AParticleGenerator::ManualTick and Render).
 // !!This belongs in Engine's UnStats.h, with the rest of the retail FStats.
+#if U2_RETAIL
 struct FParticleStats
 {
 	DWORD DrawCycles;		// FStats+0x28: cycles in AParticleGenerator::Render's templates
@@ -84,6 +85,7 @@ inline UClient* ParticleClientSettings()
 	static UClient* (*volatile GetDefaultSettings)() = &UClient::GetDefaultSettings;
 	return GetDefaultSettings();
 }
+#endif
 
 
 /*-----------------------------------------------------------------------------
@@ -374,6 +376,7 @@ inline FVector CalcPerpAxis( FVector& A, FVector& B )
 		delete Vars; \
 	} else { NOTE(debugf(TEXT("(%s) Attempt to detatch ForceVar from %s failed: ForceVar not found."), GetFullName(), particle->GetClassName() )); }
 
+#if U2_RETAIL
 #define DECLARE_ADDITIONALVARS_CLASS \
 	public: \
 	void NotifyAttachedToSystem( AParticleGenerator* System ); \
@@ -384,6 +387,20 @@ inline FVector CalcPerpAxis( FVector& A, FVector& B )
 	void InitParticle( UParticle* Particle ); \
 	void UnInitParticle( UParticle* Particle ); \
 	public:
+#else
+#define DECLARE_ADDITIONALVARS_CLASS \
+	public: \
+	void NotifyAttachedToSystem( AParticleGenerator* System ); \
+	void NotifyExternallyAttached( UParticleTemplate* Template ); \
+	void NotifyParticleCreated( AParticleGenerator* System, UParticle* &Particle ); \
+	void NotifyDetachedFromSystem( AParticleGenerator* System ); \
+	void NotifyExternallyDetached( UParticleTemplate* Template ); \
+	void NotifyParticleDestroyed( AParticleGenerator* System, UParticle* &Particle ); \
+	private: \
+	void InitParticle( UParticle* Particle ); \
+	void UnInitParticle( UParticle* Particle ); \
+	public:
+#endif
 
 // *cough*HACK*cough*
 //
@@ -401,6 +418,7 @@ inline FVector CalcPerpAxis( FVector& A, FVector& B )
 #define IMPLEMENT_ADDITIONALVARS_CLASS_POSTOVERRIDE(name,postoverride1,postoverride2,postoverride3,postoverride4,postoverride5) \
 	IMPLEMENT_ADDITIONALVARS_CLASS_OVERRIDE(name,{},{},{},{},{},postoverride1,postoverride2,postoverride3,postoverride4,postoverride5)
 
+#if U2_RETAIL
 #define IMPLEMENT_ADDITIONALVARS_CLASS_OVERRIDE(name,preoverride1,preoverride2,preoverride3,preoverride4,preoverride5,postoverride1,postoverride2,postoverride3,postoverride4,postoverride5) \
 	void name::NotifyAttachedToSystem( AParticleGenerator* System ) \
 	{ \
@@ -451,6 +469,80 @@ inline FVector CalcPerpAxis( FVector& A, FVector& B )
 		postoverride5; \
 		unguardf(( TEXT("(%s)"), Particle ? *Particle->GetClassName() : TEXT("None") )); \
 	}
+#else
+#define IMPLEMENT_ADDITIONALVARS_CLASS_OVERRIDE(name,preoverride1,preoverride2,preoverride3,preoverride4,preoverride5,postoverride1,postoverride2,postoverride3,postoverride4,postoverride5) \
+	void name::NotifyAttachedToSystem( AParticleGenerator* System ) \
+	{ \
+		guard(name::NotifyAttachedToSystem); \
+		NOTE(debugf(TEXT("(%s)::NotifyAttachedToSystem( %s )"), GetFullName(), System ? System->GetFullName() : TEXT("NULL") )); \
+		preoverride1; \
+		PARTICLE_ITERATOR_NO_STASIS_BEGIN \
+			InitParticle( Particle ); \
+		PARTICLE_ITERATOR_NO_STASIS_END \
+		postoverride1; \
+		unguardf(( TEXT("(%s)"), System ? System->GetFullName() : TEXT("None") )); \
+	} \
+	void name::NotifyExternallyAttached( UParticleTemplate* Template ) \
+	{ \
+		guard(name::NotifyExternallyAttached); \
+		NOTE(debugf(TEXT("(%s)::NotifyExternallyAttached( %s )"), GetFullName(), Template ? Template->GetFullName() : TEXT("NULL") )); \
+		for( INT i=0; i<Template->ParticleList.Num(); i++ ) \
+		{ \
+			UParticle* Particle = Template->ParticleList(i); \
+			InitParticle(Particle); \
+		} \
+		unguardf(( TEXT("(%s)"), Template ? Template->GetFullName() : TEXT("None") )); \
+	} \
+	void name::NotifyParticleCreated( AParticleGenerator* System, UParticle* &Particle ) \
+	{ \
+		guard(name::NotifyParticleCreated); \
+		NOTE(debugf(TEXT("(%s)::NotifyParticleCreated( %s, %s )"), GetFullName(), System ? System->GetFullName() : TEXT("NULL"), Particle ? Particle->GetClassName() : TEXT("NULL") )); \
+		preoverride2; \
+		InitParticle( Particle ); \
+		postoverride2; \
+		unguardf(( TEXT("(%s)"), System ? System->GetFullName() : TEXT("None") )); \
+	} \
+	void name::NotifyDetachedFromSystem( AParticleGenerator* System ) \
+	{ \
+		guard(name::NotifyDetachedFromSystem); \
+		NOTE(debugf(TEXT("(%s)::NotifyDetachedFromSystem( %s )"), GetFullName(), System ? System->GetFullName() : TEXT("NULL") )); \
+		preoverride3; \
+		PARTICLE_ITERATOR_NO_STASIS_BEGIN \
+			UnInitParticle( Particle ); \
+		PARTICLE_ITERATOR_NO_STASIS_END \
+		Super::NotifyDetachedFromSystem( System ); \
+		postoverride3; \
+		unguardf(( TEXT("(%s)"), System ? System->GetFullName() : TEXT("None") )); \
+	} \
+	void name::NotifyExternallyDetached( UParticleTemplate* Template ) \
+	{ \
+		guard(name::NotifyExternallyDetached); \
+		NOTE(debugf(TEXT("(%s)::NotifyExternallyDetached( %s )"), GetFullName(), Template ? Template->GetFullName() : TEXT("NULL") )); \
+		for( INT i=0; i<Template->ParticleList.Num(); i++ ) \
+		{ \
+			UParticle* Particle = Template->ParticleList(i); \
+			UnInitParticle(Particle); \
+		} \
+		unguardf(( TEXT("(%s)"), Template ? Template->GetFullName() : TEXT("None") )); \
+	} \
+	void name::NotifyParticleDestroyed( AParticleGenerator* System, UParticle* &Particle ) \
+	{ \
+		guard(name::NotifyParticleDestroyed); \
+		NOTE(debugf(TEXT("(%s)::NotifyParticleDestroyed( %s, %s )"), GetFullName(), System ? System->GetFullName() : TEXT("NULL"), Particle ? Particle->GetClassName() : TEXT("NULL") )); \
+		preoverride4; \
+		UnInitParticle( Particle ); \
+		postoverride4; \
+		unguardf(( TEXT("(%s)"), System ? System->GetFullName() : TEXT("None") )); \
+	} \
+	void name::UnInitParticle( UParticle* Particle ) \
+	{ \
+		guard(name::UnInitParticle); \
+		preoverride5; \
+		DETACH_FORCEVARS(name##Vars,Particle); \
+		postoverride5; \
+		unguardf(( TEXT("(%s)"), Particle ? *Particle->GetClassName() : TEXT("None") )); \
+	}
+#endif
 
 
 /*-----------------------------------------------------------------------------
@@ -466,7 +558,9 @@ inline FVector CalcPerpAxis( FVector& A, FVector& B )
 #include "ParticleSystemsClasses.h"
 #endif
 
+#if U2_RETAIL
 #include "UParticleSprayerRI.h"		// (retail only: a class its script does not export)
+#endif
 
 #include "SerializeParticles.h"
 

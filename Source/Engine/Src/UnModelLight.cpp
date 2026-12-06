@@ -139,9 +139,17 @@ public:
 		RI->SetPrecacheMode( PrecacheMode );
 	}
 
+#if U2_RETAIL
 	virtual void SetMaterial(UMaterial* Material,FString* ErrorString,UMaterial** ErrorMaterial)
+#else
+	virtual void SetMaterial(UMaterial* Material,FString* ErrorString,UMaterial** ErrorMaterial,INT* NumPasses)
+#endif
 	{
+#if U2_RETAIL
 		RI->SetMaterial(Material,ErrorString,ErrorMaterial);
+#else
+		RI->SetMaterial(Material,ErrorString,ErrorMaterial,NumPasses);
+#endif
 	}
 
 	virtual INT SetVertexStreams(EVertexShader Shader,FVertexStream** Streams,INT NumStreams)
@@ -193,6 +201,7 @@ public:
 	}
 
 	// (Retail only: Legend's dynamic streams and the Golem mesh draw; passed on as they come.)
+#if U2_RETAIL
 	virtual INT LockDynamicStreamEx( TArray<FVertexStream*>* Streams, INT FirstVertex, INT NumVertices, TArray<BYTE*>* OutData, UBOOL* OutDiscarded, UBOOL bNoOverwrite )
 	{
 		return RI->LockDynamicStreamEx( Streams, FirstVertex, NumVertices, OutData, OutDiscarded, bNoOverwrite );
@@ -212,6 +221,7 @@ public:
 	{
 		RI->DrawGolemMesh( Instance, Detail, LightDirection, Flags, OutTriangles );
 	}
+#endif
 
 	virtual void SetPointSprite( UBOOL EnablePointSprite )
 	{
@@ -238,7 +248,11 @@ public:
 
 	// Constructor/destructor.
 
+#if U2_RETAIL
 	FLightMapSceneNode(UViewport* InViewport,AActor* LightActor,FLightMap* InLightMap) : FLevelSceneNode(InViewport)
+#else
+	FLightMapSceneNode(UViewport* InViewport,AActor* LightActor,FLightMap* InLightMap) : FLevelSceneNode(InViewport,&InViewport->RenderTarget)
+#endif
 	{
 		LightMap = InLightMap;
 

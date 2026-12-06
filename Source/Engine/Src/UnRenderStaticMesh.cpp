@@ -95,7 +95,11 @@ public:
 		return sizeof(_WORD);
 	}
 
+#if U2_RETAIL
 	virtual void GetContents(INDEXDATA* VoidDest)
+#else
+	virtual void GetContents(void* VoidDest)
+#endif
 	{
 		guard(FSortedIndexBuffer::GetContents);
 
@@ -195,7 +199,21 @@ void CalculateStaticMeshLighting(UStaticMesh* StaticMesh,UStaticMeshInstance* St
 
 					// (Retail: the light's colour times its intensity, without the actor's ScaleGlow.)
 					if(*BitPtr & BitMask)
+#if U2_RETAIL
 						*ColorPtr += FColor(Light->Color * Light->SampleIntensity(SamplePoint,SampleNormal));
+#else
+					{
+					    *ColorPtr += FColor(
+									    Owner->Actor->ScaleGlow *
+											0.5f *
+											Light->Color *
+											Light->SampleIntensity(
+												SamplePoint,
+												SampleNormal
+												)
+										);
+					}
+#endif
 
 					ColorPtr++;
 					VertexPtr++;
@@ -238,7 +256,9 @@ void CalculateStaticMeshLighting(UStaticMesh* StaticMesh,UStaticMeshInstance* St
 
 // The statistics object of the engine. (The stock module reads it through a pointer of its own, 0x1063cce8,
 // which UEngine::Init sets together with UEngine::Stats.)
+#if U2_RETAIL
 #define STATICMESH_STATS (GRetailStats)
+#endif
 
 //
 //	DrawSection (stock 0x104086f0)
@@ -262,8 +282,14 @@ void DrawSection(UStaticMesh* StaticMesh,INT SectionIndex,UMaterial* Material,FR
 			);
 	}
 
+#if U2_RETAIL
 	STATICMESH_STATS->StaticMesh_Sections++;
 	STATICMESH_STATS->StaticMesh_Triangles += Section->NumTriangles;
+#else
+	GStats.DWORDStats(GEngineStats.STATS_StaticMesh_UnbatchedUnsortedSections)++;
+	GStats.DWORDStats(GEngineStats.STATS_StaticMesh_UnbatchedUnsortedTriangles) += Section->NumTriangles;
+	GStats.DWORDStats(GEngineStats.STATS_StaticMesh_Triangles) += Section->NumTriangles;
+#endif
 }
 
 //
@@ -286,9 +312,16 @@ void DrawSortedSection(FLevelSceneNode* SceneNode,FDynamicActor* Owner,UStaticMe
 
 		INT	BaseIndex = RI->SetDynamicIndexBuffer(&IndexBuffer,0);
 
+#if U2_RETAIL
 		STATICMESH_STATS->StaticMesh_SortedSections++;
 		STATICMESH_STATS->StaticMesh_SortedTriangles += Section->NumTriangles;
 		STATICMESH_STATS->StaticMesh_SortCycles += (appCycles() - SortStartTime);
+#else
+		GStats.DWORDStats(GEngineStats.STATS_StaticMesh_UnbatchedSortedSections)++;
+		GStats.DWORDStats(GEngineStats.STATS_StaticMesh_UnbatchedSortedTriangles) += Section->NumTriangles;
+		GStats.DWORDStats(GEngineStats.STATS_StaticMesh_UnbatchedSortCycles) += (appCycles() - SortStartTime);
+		GStats.DWORDStats(GEngineStats.STATS_StaticMesh_Triangles) += Section->NumTriangles;
+#endif
 
 		// Render the section.
 		RI->DrawPrimitive(
@@ -300,6 +333,7 @@ void DrawSortedSection(FLevelSceneNode* SceneNode,FDynamicActor* Owner,UStaticMe
 			);
 	}
 
+#if U2_RETAIL
 	STATICMESH_STATS->StaticMesh_Sections++;
 	STATICMESH_STATS->StaticMesh_Triangles += Section->NumTriangles;
 }
@@ -352,6 +386,7 @@ static UMaterial* StyleStaticMeshMaterial(UFinalBlend* StyleBlend,AActor* Actor,
 	}
 
 	return StyleBlend;
+#endif
 }
 
 //
@@ -362,8 +397,13 @@ void RenderStaticMesh(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDyn
 {
 	guard(RenderStaticMesh);
 
+#if U2_RETAIL
 	FStats*					Stats = STATICMESH_STATS;
 	INT						StartCycles = appCycles();
+#else
+	clock(GStats.DWORDStats(GEngineStats.STATS_StaticMesh_RenderCycles));
+	clock(GStats.DWORDStats(GEngineStats.STATS_StaticMesh_UnbatchedRenderCycles));
+#endif
 
 	AActor*					Actor = Owner->Actor;
 	UStaticMesh*			StaticMesh = Actor->StaticMesh;
@@ -371,6 +411,25 @@ void RenderStaticMesh(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDyn
 
 	if(!StaticMesh->VertexStream.Vertices.Num())
 		return;
+#if !U2_RETAIL
+	UBOOL  NeedTB = false;
+	UBOOL  UseHardwareShader = false;
+
+	for(INT SectionIndex = 0;SectionIndex < StaticMesh->Sections.Num();SectionIndex++)
+	{
+		UHardwareShader*	Material = Cast<UHardwareShader>(StaticMesh->GetSkin(Owner->Actor,SectionIndex));
+		if(Material)
+		{
+			INT trash;
+			if(Material->StreamMapping.FindItem(FVF_Tangent,trash) || Material->StreamMapping.FindItem(FVF_Binormal,trash))
+			{
+				NeedTB = true;
+			}
+			UseHardwareShader = true;
+			break;
+		}
+	}
+#endif
 
 	if(Actor->bSelected && (SceneNode->Viewport->Actor->ShowFlags & SHOW_SelectionHighlight))
 	{
@@ -379,12 +438,17 @@ void RenderStaticMesh(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDyn
 		RI->EnableLighting(1,1,0,NULL,SceneNode->Viewport->Actor->RendMap == REN_LightingOnly,Owner->BoundingSphere);
 		RI->SetAmbientLight(FColor(102,255,102));
 	}
+#if U2_RETAIL
 	else if(!SceneNode->Viewport->IsLit())
+#else
+	else if(Actor->GetAmbientLightingActor()->bUnlit || !SceneNode->Viewport->IsLit())
+#endif
 	{
 		// Disable lighting for this staticmesh.
 
 		RI->EnableLighting(1,1,0,NULL,SceneNode->Viewport->Actor->RendMap == REN_LightingOnly,Owner->BoundingSphere);
 		RI->SetAmbientLight(FColor(255,255,255));
+#if U2_RETAIL
 	}
 	else if(Actor->bUnlit)
 	{
@@ -392,6 +456,7 @@ void RenderStaticMesh(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDyn
 
 		RI->EnableLighting(1,1,0,NULL,SceneNode->Viewport->Actor->RendMap == REN_LightingOnly,Owner->BoundingSphere);
 		RI->SetAmbientLight(FColor(255,255,255).Scale(Actor->ScaleGlow));
+#endif
 	}
 	else if(!SceneNode->Viewport->IsWire())
 	{
@@ -452,12 +517,23 @@ void RenderStaticMesh(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDyn
 
 		// Set the hardware lights for the actor.
 
+#if U2_RETAIL
 		FSphere	LightSphere = Owner->BoundingSphere;
+#else
+        FSphere lightSphere = Owner->BoundingSphere;
+        if( Owner->Actor->bSpecialLit && !Owner->Actor->bStaticLighting )
+            lightSphere.W = -1.0f;
+#endif
 
 		if(Owner->Actor->StaticSectionBatches.Num() != StaticMesh->Sections.Num())
 		{
+#if U2_RETAIL
 			RI->EnableLighting(1,1,1,NULL,SceneNode->Viewport->Actor->RendMap == REN_LightingOnly,LightSphere);
 			RI->SetAmbientLight(Owner->AmbientColor);
+#else
+			RI->EnableLighting(1,1,1,NULL,SceneNode->Viewport->Actor->RendMap == REN_LightingOnly,lightSphere);
+			 RI->SetAmbientLight(FColor(Owner->AmbientColor.operator FPlane() * 0.5f));
+#endif
 		}
 		else
 		{
@@ -470,14 +546,22 @@ void RenderStaticMesh(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDyn
 					break;
 				}
 
+#if U2_RETAIL
 			RI->EnableLighting(UseHardwareLighting,1,1,NULL,SceneNode->Viewport->Actor->RendMap == REN_LightingOnly,LightSphere);
+#else
+			RI->EnableLighting(UseHardwareLighting,1,1,NULL,SceneNode->Viewport->Actor->RendMap == REN_LightingOnly,lightSphere);
+#endif
 			RI->SetAmbientLight(FColor(0,0,0));
 		}
 
 		INT	NumHardwareLights = 0;
 
 		for(TList<FDynamicLight*>* LightList = Lights;LightList;LightList = LightList->Next)
+#if U2_RETAIL
 			if(!StaticMeshInstance || LightList->Element->Dynamic || LightList->Element->Changed)
+#else
+			if(!StaticMeshInstance || LightList->Element->Dynamic || LightList->Element->Changed || UseHardwareShader)
+#endif
 				RI->SetLight(NumHardwareLights++,LightList->Element);
 	}
 
@@ -522,6 +606,10 @@ void RenderStaticMesh(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDyn
 			0,
 			StaticMesh->VertexStream.Vertices.Num() - 1
 			);
+#if !U2_RETAIL
+		for(INT SectionIndex = 0;SectionIndex < StaticMesh->Sections.Num();SectionIndex++)
+			GStats.DWORDStats(GEngineStats.STATS_StaticMesh_Triangles) += StaticMesh->Sections(SectionIndex).NumTriangles;
+#endif
 	}
 	else
 	{
@@ -544,17 +632,27 @@ void RenderStaticMesh(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDyn
 						UMaterial*	Material = StaticMesh->GetSkin(Owner->Actor,SectionIndex);
 						UBOOL		RequiresSorting = Material->RequiresSorting() && (Owner->BoundingSphere - SceneNode->ViewOrigin).SizeSquared() < Square(8192.0f);
 
+#if U2_RETAIL
 						if(Owner->Actor->Style != STY_Normal)
 						{
 							DECLARE_STATIC_UOBJECT( UFinalBlend, BatchedStyleBlend, {} );
 							Material = StyleStaticMeshMaterial(BatchedStyleBlend,Owner->Actor,Material);
 						}
+#endif
 
 						RI->SetMaterial(Material);
 
 						FVertexStream*	VertexStreams[1] = { &Batch.Vertices };
 
+#if U2_RETAIL
 						RI->SetVertexStreams(VS_FixedFunction,VertexStreams,1);
+#else
+						UBOOL			ReportDynamicUploads = !SceneNode->Viewport->Precaching && SceneNode->Viewport->GetOuterUClient()->ReportDynamicUploads;
+						INT				UploadedSize = RI->SetVertexStreams(VS_FixedFunction,VertexStreams,1);
+
+						if(UploadedSize && ReportDynamicUploads)
+							debugf(TEXT("Uploading Batched StaticMesh: Actor=[%s] StaticMesh=[%s], Size=[%i]"), Owner->Actor->GetPathName(), Owner->Actor->StaticMesh->GetPathName(), UploadedSize );
+#endif
 
 						FStaticMeshBatch::FBatchElement&	Element = Batch.Elements(Ref.ElementIndex);
 
@@ -564,18 +662,30 @@ void RenderStaticMesh(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDyn
 
 							if(Pass == 0 && !RequiresSorting)
 							{
+#if U2_RETAIL
 								Stats->StaticMesh_Sections++;
 								Stats->StaticMesh_Triangles += Element.NumPrimitives;
+#else
+								GStats.DWORDStats(GEngineStats.STATS_StaticMesh_UnbatchedUnsortedSections)++;
+								GStats.DWORDStats(GEngineStats.STATS_StaticMesh_UnbatchedUnsortedTriangles) += Element.NumPrimitives;
+								GStats.DWORDStats(GEngineStats.STATS_StaticMesh_Triangles) += Element.NumPrimitives;
+#endif
 
 								RI->SetIndexBuffer(&Batch.Indices,0);
 								BaseIndex = Element.FirstIndex;
 							}
 							else if(Pass == 1 && RequiresSorting)
 							{
+#if U2_RETAIL
 								Stats->StaticMesh_SortedSections++;
 								Stats->StaticMesh_SortedTriangles += Element.NumPrimitives;
 								Stats->StaticMesh_Sections++;
 								Stats->StaticMesh_Triangles += Element.NumPrimitives;
+#else
+								GStats.DWORDStats(GEngineStats.STATS_StaticMesh_UnbatchedSortedSections)++;
+								GStats.DWORDStats(GEngineStats.STATS_StaticMesh_UnbatchedSortedTriangles) += Element.NumPrimitives;
+								GStats.DWORDStats(GEngineStats.STATS_StaticMesh_Triangles) += Element.NumPrimitives;
+#endif
 
 								// Build a sorted index buffer.
 
@@ -598,7 +708,11 @@ void RenderStaticMesh(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDyn
 							// Render the projectors hitting the section.
 
 							AActor* ProjectorBase = Owner->Actor->GetProjectorBase();
+#if U2_RETAIL
 							if(ProjectorBase && ProjectorBase->Projectors.Num() && !SceneNode->Viewport->IsWire())
+#else
+							if(ProjectorBase->Projectors.Num() && !SceneNode->Viewport->IsWire() && (SceneNode->Viewport->Actor->ShowFlags & SHOW_Projectors))
+#endif
 							{
 								INT	ProjectorStartCycles = appCycles();
 
@@ -617,7 +731,11 @@ void RenderStaticMesh(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDyn
 									// Setup blending.
 
 									RI->EnableLighting(0,0);
+#if U2_RETAIL
 									RI->SetMaterial(ProjectorInfo->GetMaterial(SceneNode,StaticMesh->GetSkin(Owner->Actor,SectionIndex)));
+#else
+									RI->SetMaterial(ProjectorInfo->GetMaterial(SceneNode,ProjectorBase,StaticMesh->GetSkin(Owner->Actor,SectionIndex)));
+#endif
 
 									// Render the projector.
 
@@ -629,18 +747,31 @@ void RenderStaticMesh(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDyn
 										Element.MaxVertexIndex
 										);
 
+#if U2_RETAIL
 									Stats->Projector_Projectors++;
 									Stats->Projector_Triangles += Element.NumPrimitives;
+#else
+									GStats.DWORDStats(GEngineStats.STATS_Projector_Projectors)++;
+									GStats.DWORDStats(GEngineStats.STATS_Projector_Triangles) += Element.NumPrimitives;
+#endif
 								}
 
 								RI->PopState();
 
+#if U2_RETAIL
 								Stats->Projector_RenderCycles += appCycles() - ProjectorStartCycles;
+#else
+								GStats.DWORDStats(GEngineStats.STATS_Projector_RenderCycles) += appCycles() - ProjectorStartCycles;
+#endif
 							}
 
 							// Render the dynamic projectors hitting the static mesh.
 
+#if U2_RETAIL
 							if(!SceneNode->Viewport->IsWire())
+#else
+							if(!SceneNode->Viewport->IsWire() && (SceneNode->Viewport->Actor->ShowFlags & SHOW_Projectors))
+#endif
 							{
 								INT	ProjectorStartCycles = appCycles();
 
@@ -656,7 +787,11 @@ void RenderStaticMesh(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDyn
 									// Setup blending.
 
 									RI->EnableLighting(0,0);
+#if U2_RETAIL
 									RI->SetMaterial(ProjectorInfo->GetMaterial(SceneNode,Material));
+#else
+									RI->SetMaterial(ProjectorInfo->GetMaterial(SceneNode,ProjectorBase,StaticMesh->GetSkin(Owner->Actor,SectionIndex)));
+#endif
 
 									// Render the projector.
 
@@ -668,13 +803,22 @@ void RenderStaticMesh(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDyn
 										Element.MaxVertexIndex
 									);
 
+#if U2_RETAIL
 									Stats->Projector_Projectors++;
 									Stats->Projector_Triangles += Element.NumPrimitives;
+#else
+									GStats.DWORDStats(GEngineStats.STATS_Projector_Projectors)++;
+									GStats.DWORDStats(GEngineStats.STATS_Projector_Triangles) += Element.NumPrimitives;
+#endif
 								}
 
 								RI->PopState();
 
+#if U2_RETAIL
 								Stats->Projector_RenderCycles += appCycles() - ProjectorStartCycles;
+#else
+								GStats.DWORDStats(GEngineStats.STATS_Projector_RenderCycles) += appCycles() - ProjectorStartCycles;
+#endif
 							}
 						}
 					}
@@ -715,7 +859,17 @@ void RenderStaticMesh(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDyn
 				if(RequiredUVStreams & UVStreamMask)
 					VertexStreams[NumVertexStreams++] = &StaticMesh->UVStreams(UVIndex);
 
+#if U2_RETAIL
 			RI->SetVertexStreams(VS_FixedFunction,VertexStreams,NumVertexStreams);
+#else
+ 			if(NeedTB && StaticMesh->TBStream.TBs.Num() > 0)
+                VertexStreams[NumVertexStreams++] = &StaticMesh->TBStream;
+
+			UBOOL	ReportDynamicUploads	= !SceneNode->Viewport->Precaching && SceneNode->Viewport->GetOuterUClient()->ReportDynamicUploads;
+			INT		UploadedSize			= RI->SetVertexStreams(UseHardwareShader ? VS_HardwareShaderDefined : VS_FixedFunction,VertexStreams,NumVertexStreams);
+			if( UploadedSize && ReportDynamicUploads )
+				debugf(TEXT("Uploading StaticMesh: Actor=[%s] StaticMesh=[%s], Size=[%i]"), Owner->Actor->GetPathName(), Owner->Actor->StaticMesh->GetPathName(), UploadedSize );
+#endif
 			RI->SetIndexBuffer(&StaticMesh->IndexBuffer,0);
 
 			// Draw the static mesh normally.
@@ -727,11 +881,13 @@ void RenderStaticMesh(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDyn
 					UMaterial*	Material = StaticMesh->GetSkin(Owner->Actor,SectionIndex);
 					UBOOL		RequiresSorting = Material->RequiresSorting() && (Owner->BoundingSphere - SceneNode->ViewOrigin).SizeSquared() < Square(8192.0f);
 
+#if U2_RETAIL
 					if(Owner->Actor->Style != STY_Normal)
 					{
 						DECLARE_STATIC_UOBJECT( UFinalBlend, StyleBlend, {} );
 						Material = StyleStaticMeshMaterial(StyleBlend,Owner->Actor,Material);
 					}
+#endif
 
 					if(Pass == 0 && !RequiresSorting)
 						DrawSection(StaticMesh,SectionIndex,Material,RI);
@@ -742,11 +898,19 @@ void RenderStaticMesh(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDyn
 
 			// Render the projectors hitting the static mesh.
 			AActor* ProjectorBase = Owner->Actor->GetProjectorBase();
+#if U2_RETAIL
 			if(ProjectorBase && ProjectorBase->Projectors.Num() && !SceneNode->Viewport->IsWire())
+#else
+	        if(ProjectorBase->Projectors.Num() && !SceneNode->Viewport->IsWire() && (SceneNode->Viewport->Actor->ShowFlags & SHOW_Projectors))
+#endif
 			{
 				INT	ProjectorStartCycles = appCycles();
 
 				RI->SetIndexBuffer(&StaticMesh->IndexBuffer,0);
+#if !U2_RETAIL
+				RI->PushState();
+				RI->SetZBias(1);
+#endif
 
 				for(INT ProjectorIndex = 0;ProjectorIndex < ProjectorBase->Projectors.Num();ProjectorIndex++)
 				{
@@ -771,22 +935,43 @@ void RenderStaticMesh(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDyn
 
 						// Render the projector.
 
+#if U2_RETAIL
 						DrawSection(StaticMesh,SectionIndex,ProjectorInfo->GetMaterial(SceneNode,StaticMesh->GetSkin(Owner->Actor,SectionIndex)),RI);
 
 						Stats->Projector_Projectors++;
 						Stats->Projector_Triangles += Section->NumPrimitives;
+#else
+						DrawSection(StaticMesh,SectionIndex,ProjectorInfo->GetMaterial(SceneNode,ProjectorBase,StaticMesh->GetSkin(Owner->Actor,SectionIndex)),RI);
+
+						GStats.DWORDStats(GEngineStats.STATS_Projector_Projectors)++;
+						GStats.DWORDStats(GEngineStats.STATS_Projector_Triangles) += Section->NumPrimitives;
+#endif
 					}
 				}
 
+#if U2_RETAIL
 				Stats->Projector_RenderCycles += appCycles() - ProjectorStartCycles;
+#else
+				RI->PopState();
+
+				GStats.DWORDStats(GEngineStats.STATS_Projector_RenderCycles) += appCycles() - ProjectorStartCycles;
+#endif
 			}
 
 			// Render the dynamic projectors hitting the static mesh.
+#if U2_RETAIL
 			if(!SceneNode->Viewport->IsWire())
+#else
+			if(!SceneNode->Viewport->IsWire() && (SceneNode->Viewport->Actor->ShowFlags & SHOW_Projectors))
+#endif
 			{
 				INT	ProjectorStartCycles = appCycles();
 
 				RI->SetIndexBuffer(&StaticMesh->IndexBuffer,0);
+#if !U2_RETAIL
+				RI->PushState();
+				RI->SetZBias(1);
+#endif
 
 				for(TList<FProjectorRenderInfo*>* ProjectorList = Projectors;ProjectorList;ProjectorList = ProjectorList->Next)
 				{
@@ -808,21 +993,38 @@ void RenderStaticMesh(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDyn
 
 						// Render the projector.
 
+#if U2_RETAIL
 						DrawSection(StaticMesh,SectionIndex,ProjectorInfo->GetMaterial(SceneNode,StaticMesh->GetSkin(Owner->Actor,SectionIndex)),RI);
 
 						Stats->Projector_Projectors++;
 						Stats->Projector_Triangles += Section->NumPrimitives;
+#else
+						DrawSection(StaticMesh,SectionIndex,ProjectorInfo->GetMaterial(SceneNode,ProjectorBase,StaticMesh->GetSkin(Owner->Actor,SectionIndex)),RI);
+
+						GStats.DWORDStats(GEngineStats.STATS_Projector_Projectors)++;
+						GStats.DWORDStats(GEngineStats.STATS_Projector_Triangles) += Section->NumPrimitives;
+#endif
 					}
 				}
 
+#if U2_RETAIL
 				Stats->Projector_RenderCycles += appCycles() - ProjectorStartCycles;
+#else
+				RI->PopState();
+
+				GStats.DWORDStats(GEngineStats.STATS_Projector_RenderCycles) += appCycles() - ProjectorStartCycles;
+#endif
 			}
 		}
 	}
 
 	// Batch projectors on this static mesh.
 
+#if U2_RETAIL
 	if(!SceneNode->Viewport->IsWire())
+#else
+	if(!SceneNode->Viewport->IsWire() && (SceneNode->Viewport->Actor->ShowFlags & SHOW_Projectors))
+#endif
 	{
 		for(INT ProjectorIndex = 0;ProjectorIndex < Actor->StaticMeshProjectors.Num();ProjectorIndex++)
 		{
@@ -895,12 +1097,29 @@ void RenderStaticMesh(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDyn
 			LineBatcher.DrawLine(Vertex.Position,Vertex.Position + Vertex.Normal * 8.0f,FColor(255,255,0));
 		}
 	}
+#if !U2_RETAIL
+#ifdef WITH_KARMA
+	// Draw Karma collision primitives
+	if(StaticMesh->KPhysicsProps && Actor->bBlockKarma)
+	{
+		McdModelID model = Actor->getKModel();
+		if(model)
+			KModelDraw(model, KGData->DebugDrawOpt, KLineDraw);
+		else
+			StaticMesh->KPhysicsProps->Draw(RI, SceneNode->Viewport->Actor->ShowFlags);
+	}
+#endif
+#endif
 
 	// If we have a simple collision model, and its being used, draw it.
 	// (Karma's collision primitives are not drawn here in the retail game.)
 	if(SceneNode->Viewport->Actor->ShowFlags & SHOW_Collision &&
 		StaticMesh->CollisionModel && 
+#if U2_RETAIL
 		(StaticMesh->UseSimpleBoxCollision || StaticMesh->UseSimpleLineCollision) )
+#else
+		(StaticMesh->UseSimpleBoxCollision || StaticMesh->UseSimpleLineCollision || StaticMesh->UseSimpleKarmaCollision) )
+#endif
 	{
 		UEngine* Engine = SceneNode->Viewport->GetOuterUClient()->Engine;
 
@@ -919,7 +1138,12 @@ void RenderStaticMesh(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDyn
 		}
 	}
 
+#if U2_RETAIL
 	Stats->StaticMesh_RenderCycles += appCycles() - StartCycles;
+#else
+	unclock(GStats.DWORDStats(GEngineStats.STATS_StaticMesh_UnbatchedRenderCycles));
+	unclock(GStats.DWORDStats(GEngineStats.STATS_StaticMesh_RenderCycles));
+#endif
 
 	unguard;
 }
@@ -962,10 +1186,17 @@ void RenderBatchedStaticMesh(FStaticMeshBatchList& BatchList,FDynamicActor* Dyna
 
 	// Batch projectors on this static mesh.
 
+#if U2_RETAIL
 	AActor* ProjectorBase = SceneNode->Viewport->IsWire() ? NULL : Actor->GetProjectorBase();
 
 	if(ProjectorBase)
+#else
+	if(!SceneNode->Viewport->IsWire() && (SceneNode->Viewport->Actor->ShowFlags & SHOW_Projectors))
+#endif
 	{
+#if !U2_RETAIL
+		AActor* ProjectorBase = Actor->GetProjectorBase();
+#endif
 		for(INT ProjectorIndex = 0;ProjectorIndex < ProjectorBase->StaticMeshProjectors.Num();ProjectorIndex++)
 		{
 			FStaticProjectorInfo*	ProjectorInfo = ProjectorBase->StaticMeshProjectors(ProjectorIndex);
@@ -1023,12 +1254,28 @@ void RenderBatchedStaticMesh(FStaticMeshBatchList& BatchList,FDynamicActor* Dyna
 			ProjectorBatch->AddPrimitive(new(GSceneMem) FStaticProjectorPrimitive(ProjectorInfo));
 		}
 	}
+#if !U2_RETAIL
+#ifdef WITH_KARMA
+	if(StaticMesh->KPhysicsProps && Actor->bBlockKarma)
+	{
+		McdModelID model = Actor->getKModel();
+		if(model)
+			KModelDraw(model, KGData->DebugDrawOpt, KLineDraw);
+		else
+			StaticMesh->KPhysicsProps->Draw(RI, SceneNode->Viewport->Actor->ShowFlags);
+	}
+#endif
+#endif
 
 	// If we have a simple collision model, and its being used, draw it.
 
 	if(SceneNode->Viewport->Actor->ShowFlags & SHOW_Collision &&
 		StaticMesh->CollisionModel && 
+#if U2_RETAIL
 		(StaticMesh->UseSimpleBoxCollision || StaticMesh->UseSimpleLineCollision) )
+#else
+		(StaticMesh->UseSimpleBoxCollision || StaticMesh->UseSimpleLineCollision || StaticMesh->UseSimpleKarmaCollision) )
+#endif
 	{
 		UEngine* Engine = SceneNode->Viewport->GetOuterUClient()->Engine;
 

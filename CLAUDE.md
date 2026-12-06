@@ -24,12 +24,14 @@ path, and nothing committed names a path outside the work folder.
 
 ## Facts that constrain changes
 
-- **Two switches.** `U2_RETAIL` is the retail game (its data, scripts and behaviour): every build defines it.
+- **Two switches.** `U2_RETAIL` is the retail game (its data, scripts and behaviour): every build of it defines it.
   `U2_STOCK_ABI` is what lets a DLL stand in for a stock one (the stock layouts by `RETAIL_LAYOUT`/`GLM_LAYOUT` and
   size asserts, MSVC mangled names, `/alternatename` and `/export` pragmas, hand-declared Win32 imports): only
   `build.py --retail` defines it (`Source/Core/Inc/UnBuild.h`). Golem's hybrid DLL (hooks into the stock one) is
   `GLM_HYBRID`, the stock-ABI build's `GlmLib` target only. XMP's code stays in the `#else`
-  branches; XMP is not built.
+  branches, and the native build compiles it with `U2_GAME=xmp` (the default of this branch): `U2_RETAIL` is then
+  undefined. `tools/dev/xmp-restore.py` puts XMP's code back where the retail work changed it, with a check that the
+  retail view of each file does not change.
 - **The stock-ABI build must keep working.** A change to shared code is checked with `build.py --retail` (every
   target links), `tools/msvcabi/exports.py` against the stock DLLs, `build.py --retail --vtables` and `--layout`
   (BUILD.md "The stock-ABI build"); objects that should not change are compared byte for byte.

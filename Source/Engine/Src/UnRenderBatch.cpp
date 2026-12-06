@@ -128,7 +128,11 @@ public:
 
 	virtual INT GetSize() { return Size; }
 	virtual INT GetIndexSize() { return sizeof(_WORD); }
+#if U2_RETAIL
 	virtual void GetContents(INDEXDATA* Data)
+#else
+	virtual void GetContents(void* Data)
+#endif
 	{
 		guard(FCompositeIndexBuffer::GetContents);
 
@@ -202,8 +206,13 @@ void FProjectorRenderBatch::Render(FSceneNode* SceneNode,FRenderInterface* RI)
 		VertexBufferSize / VertexStride - 1
 		);
 
+#if U2_RETAIL
 	STAT(GRetailStats->Projector_Projectors += NumPrimitives);
 	STAT(GRetailStats->Projector_Triangles += IndexBufferSize / (3 * sizeof(_WORD)));
+#else
+	STAT(GStats.DWORDStats(GEngineStats.STATS_Projector_Projectors) += NumPrimitives);
+	STAT(GStats.DWORDStats(GEngineStats.STATS_Projector_Triangles) += IndexBufferSize / (3 * sizeof(_WORD)));
+#endif
 
 	RI->PopState();
 
@@ -374,7 +383,11 @@ FStaticMeshBatchIndexBuffer::FStaticMeshBatchIndexBuffer()
 //	FStaticMeshBatchIndexBuffer::GetContents
 //
 
+#if U2_RETAIL
 void FStaticMeshBatchIndexBuffer::GetContents(INDEXDATA* Dest)
+#else
+void FStaticMeshBatchIndexBuffer::GetContents(void* Dest)
+#endif
 {
 	guard(FStaticMeshBatchIndexBuffer::GetContents);
 
@@ -586,10 +599,18 @@ public:
 
 	virtual INT GetSize() { return Size; }
 	virtual INT GetIndexSize() { return sizeof(_WORD); }
+#if U2_RETAIL
 	virtual void GetContents(INDEXDATA* Dest)
+#else
+	virtual void GetContents(void* Dest)
+#endif
 	{
 		guard(FSortedStaticMeshBatchIndexBuffer::GetContents);
+#if U2_RETAIL
 		clock(RETAIL_STAT(GRetailStats,0x104));
+#else
+		clock(GStats.DWORDStats(GEngineStats.STATS_StaticMesh_BatchedSortCycles));
+#endif
 
 		_WORD* DestIndex = (_WORD*)Dest;
 
@@ -673,7 +694,11 @@ public:
 			}
 		}
 
+#if U2_RETAIL
 		unclock(RETAIL_STAT(GRetailStats,0x104));
+#else
+		unclock(GStats.DWORDStats(GEngineStats.STATS_StaticMesh_BatchedSortCycles));
+#endif
 		unguard;
 	}
 };
@@ -686,11 +711,19 @@ void FStaticMeshBatchList::Render(FSceneNode* SceneNode,FRenderInterface* RI)
 {
 	guard(FStaticMeshBatchList::Render);
 
+#if U2_RETAIL
 	clock(RETAIL_STAT(GRetailStats,0x110));
 	clock(GRetailStats->StaticMesh_RenderCycles);
+#else
+	clock(GStats.DWORDStats(GEngineStats.STATS_StaticMesh_BatchedRenderCycles));
+	clock(GStats.DWORDStats(GEngineStats.STATS_StaticMesh_RenderCycles));
+#endif
 
 	RI->SetTransform(TT_LocalToWorld,FMatrix::Identity);
 	RI->SetCullMode(CM_CW);
+#if !U2_RETAIL
+	UBOOL ReportDynamicUploads = !SceneNode->Viewport->Precaching && SceneNode->Viewport->GetOuterUClient()->ReportDynamicUploads;
+#endif
 
 	// Render solid batches.
 	for(INT BatchIndex = 0;BatchIndex < NumBatches;BatchIndex++)
@@ -704,7 +737,13 @@ void FStaticMeshBatchList::Render(FSceneNode* SceneNode,FRenderInterface* RI)
 
 			FVertexStream*	VertexStreams[1] = { &Batch.Vertices };
 
+#if U2_RETAIL
 			RI->SetVertexStreams(VS_FixedFunction,VertexStreams,1);
+#else
+			INT UploadedSize = RI->SetVertexStreams(VS_FixedFunction,VertexStreams,1);
+			if( UploadedSize && ReportDynamicUploads )
+				debugf(TEXT("Uploading Unsorted Batch: Index=[%u] Size=[%u]"),BatchIndex,UploadedSize);
+#endif
 			RI->SetIndexBuffer(&Batch.Indices,0);
 
 			for(INT ElementIndex = 0;ElementIndex < NumVisibleBatchElements[Batches[BatchIndex]];ElementIndex++)
@@ -712,12 +751,22 @@ void FStaticMeshBatchList::Render(FSceneNode* SceneNode,FRenderInterface* RI)
 				FStaticMeshBatch::FBatchElement&	Element = Batch.Elements(VisibleBatchElements[Batches[BatchIndex]][ElementIndex]);
 
 				RI->DrawPrimitive(PT_TriangleList,Element.FirstIndex,Element.NumPrimitives,Element.MinVertexIndex,Element.MaxVertexIndex);
+#if U2_RETAIL
 				RETAIL_STAT(GRetailStats,0xfc)++;
 				RETAIL_STAT(GRetailStats,0x100) += Element.NumPrimitives;
 				GRetailStats->StaticMesh_Triangles += Element.NumPrimitives;
+#else
+				GStats.DWORDStats(GEngineStats.STATS_StaticMesh_BatchedUnsortedSections)++;
+				GStats.DWORDStats(GEngineStats.STATS_StaticMesh_BatchedUnsortedTriangles) += Element.NumPrimitives;
+				GStats.DWORDStats(GEngineStats.STATS_StaticMesh_Triangles) += Element.NumPrimitives;
+#endif
 			}
 
+#if U2_RETAIL
 			RETAIL_STAT(GRetailStats,0xf8)++;
+#else
+			GStats.DWORDStats(GEngineStats.STATS_StaticMesh_Batches)++;
+#endif
 		}
 	}
 
@@ -735,7 +784,14 @@ void FStaticMeshBatchList::Render(FSceneNode* SceneNode,FRenderInterface* RI)
 			FVertexStream*						VertexStreams[1] = { &Batch.Vertices };
 			FSortedStaticMeshBatchIndexBuffer	IndexBuffer(&Batch,VisibleBatchElements[Batches[BatchIndex]],NumVisibleBatchElements[Batches[BatchIndex]],SceneNode->ViewOrigin);
 
+#if U2_RETAIL
 			RI->SetVertexStreams(VS_FixedFunction,VertexStreams,1);
+#else
+			INT	UploadedSize = RI->SetVertexStreams(VS_FixedFunction,VertexStreams,1);
+			
+			if(UploadedSize && ReportDynamicUploads)
+				debugf(TEXT("Uploading Sorted Batch: Index=[%u] Size=[%u]"),BatchIndex,UploadedSize);
+#endif
 			INT	BaseIndex = RI->SetDynamicIndexBuffer(&IndexBuffer,0);
 
 			for(INT ElementIndex = 0;ElementIndex < NumVisibleBatchElements[Batches[BatchIndex]];ElementIndex++)
@@ -745,12 +801,22 @@ void FStaticMeshBatchList::Render(FSceneNode* SceneNode,FRenderInterface* RI)
 				RI->DrawPrimitive(PT_TriangleList,BaseIndex,Element.NumPrimitives,Element.MinVertexIndex,Element.MaxVertexIndex);
 				BaseIndex += Element.NumPrimitives * 3;
 
+#if U2_RETAIL
 				RETAIL_STAT(GRetailStats,0x108)++;
 				RETAIL_STAT(GRetailStats,0x10c) += Element.NumPrimitives;
 				GRetailStats->StaticMesh_Triangles += Element.NumPrimitives;
+#else
+				GStats.DWORDStats(GEngineStats.STATS_StaticMesh_BatchedSortedSections)++;
+				GStats.DWORDStats(GEngineStats.STATS_StaticMesh_BatchedSortedTriangles) += Element.NumPrimitives;
+				GStats.DWORDStats(GEngineStats.STATS_StaticMesh_Triangles) += Element.NumPrimitives;
+#endif
 			}
 
+#if U2_RETAIL
 			RETAIL_STAT(GRetailStats,0xf8)++;
+#else
+			GStats.DWORDStats(GEngineStats.STATS_StaticMesh_Batches)++;
+#endif
 		}
 	}
 
@@ -759,8 +825,13 @@ void FStaticMeshBatchList::Render(FSceneNode* SceneNode,FRenderInterface* RI)
 	NumBatches = 0;
 	appMemzero(VisibleBatchElements,Level->StaticMeshBatches.Num() * sizeof(INT*));
 
+#if U2_RETAIL
 	unclock(GRetailStats->StaticMesh_RenderCycles);
 	unclock(RETAIL_STAT(GRetailStats,0x110));
+#else
+	unclock(GStats.DWORDStats(GEngineStats.STATS_StaticMesh_RenderCycles));
+	unclock(GStats.DWORDStats(GEngineStats.STATS_StaticMesh_BatchedRenderCycles));
+#endif
 
 	unguard;
 }

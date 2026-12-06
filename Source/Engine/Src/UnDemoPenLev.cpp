@@ -42,9 +42,17 @@ UDemoPlayPendingLevel::UDemoPlayPendingLevel( UEngine* InEngine, const FURL& InU
 //
 ULevel* UDemoPlayPendingLevel::NotifyGetLevel()
 {
+#if U2_RETAIL
 	guardSlow(UDemoPlayPendingLevel::NotifyGetLevel);	// (no guard in the stock code: compared rev2)
+#else
+	guard(UDemoPlayPendingLevel::NotifyGetLevel);
+#endif
 	return NULL;
+#if U2_RETAIL
 	unguardSlow;
+#else
+	unguard;
+#endif
 }
 void UDemoPlayPendingLevel::NotifyReceivedText( UNetConnection* Connection, const TCHAR* Text )
 {

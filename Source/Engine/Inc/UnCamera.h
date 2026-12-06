@@ -364,7 +364,7 @@ class ENGINE_API UViewport : public UPlayer
 	virtual UBOOL Exec( const TCHAR* Cmd, FOutputDevice& Ar=*GLog );
 	virtual void TryRenderDevice( const TCHAR* ClassName, INT NewX, INT NewY, UBOOL Fullscreen ) {}
 #if !U2_RETAIL	// (not in the retail viewport, nor UInput's: retail key names are never localized)
-	XMP_VIRTUAL	TCHAR* GetLocalizedKeyName( EInputKey Key ) XMP_PURE;
+	virtual	TCHAR* GetLocalizedKeyName( EInputKey Key )=0;
 #endif
 
 
@@ -489,12 +489,20 @@ class ENGINE_API UClient : public UObject
 	BITFIELD	Decals:1;
 	BITFIELD	NoDynamicLights:1;
 	BITFIELD    NoFractalAnim:1;
+#if U2_RETAIL
 	BITFIELD	NoFilter:1;
 	BITFIELD	BlobShadows:1;
 	BITFIELD	BlurShadows:1;
 	BITFIELD	LightSourceShadows:1;
 	BITFIELD	bEliminateHighMIP:1;
 	BITFIELD	bLowDetailGeometry:1;
+#else
+	BITFIELD	Coronas:1;
+	BITFIELD	DecoLayers:1;
+	BITFIELD	Projectors:1;
+	BITFIELD	PlayerShadows:1;
+	BITFIELD	ReportDynamicUploads:1;
+#endif
 	INT			WindowedViewportX GCC_PACK(4);
 	INT			WindowedViewportY;
 	INT			WindowedOffsetX; //NEW (mdf) windowed mode offset support
@@ -504,13 +512,23 @@ class ENGINE_API UClient : public UObject
 	FLOAT		Brightness;
 	FLOAT		Contrast;
 	FLOAT		Gamma;
+#if U2_RETAIL
 	FLOAT		MipFactor;
 	BYTE		NoneDetail;
 	BYTE		TextureDetail;
 	BYTE		SkinDetail;
 	BYTE		UnusedDetails[5];
+#else
+	FLOAT		MouseSpeed;
+#endif
 	FLOAT		MinDesiredFrameRate;
+#if !U2_RETAIL
+	BYTE		ParticleDensity;
+	BYTE		ParticleSafeMode;
+	BYTE		TextureLODSet[LODSET_MAX];
+#endif
 	UViewport*	LastCurrent;
+#if U2_RETAIL
 	INT			ParticleDensity;
 	INT			ParticleSafeMode;
 	BYTE		GoreDetailLevel;
@@ -529,6 +547,7 @@ class ENGINE_API UClient : public UObject
 	INT			ShadowTraceDistance;
 	FLOAT		ShadowCullDistance;
 	FLOAT		MouseSpeed;
+#endif
 	
 	// Constructors.
 	UClient();

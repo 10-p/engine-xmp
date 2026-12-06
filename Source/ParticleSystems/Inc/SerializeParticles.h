@@ -15,10 +15,12 @@
 // source had them with Core's versions (UnObjVer.h), which this tree does not; the numbers are the ones the stock
 // ParticleSystems.dll compares with (UParticleTemplate::Serialize, USpriteParticle::Serialize, UParticle::Serialize).
 // !!These belong in Core's UnObjVer.h.
+#if U2_RETAIL
 #ifndef LVERSION_PARTICLESERIALIZATION
 #define LVERSION_PARTICLESERIALIZATION			11	// templates save their particles
 #define LVERSION_PARTICLE_CORONA_OPTIMIZATION	14	// USpriteParticle: LastTraceTime, LastTraceResult
 #define LVERSION_PARTICLE_CHILD					16	// UParticle: bChild
+#endif
 #endif
 
 /*----------------------------------------------------------------------------
@@ -41,7 +43,9 @@ public:
 		ArVer			= Ar.Ver();
 		ArNetVer		= Ar.NetVer();
 		ArLicenseeVer	= Ar.LicenseeVer();
+#if U2_RETAIL
 		ArLicenseeFlags	= Ar.LicenseeFlags();
+#endif
 		ArIsLoading		= Ar.IsLoading();
 		ArIsSaving		= Ar.IsSaving();
 		ArIsTrans		= Ar.IsTrans();
@@ -138,11 +142,13 @@ public:
 
 	FArchiveParticles& operator<<( UParticle* &A );
 	FArchiveParticles& operator<<( UForceVars* &A );
+#if U2_RETAIL
 #if !U2_STOCK_ABI
 private:
 	// The key an object is written with: a number from 1 on per object (SerializeParticles.cpp); 0 for NULL.
 	DWORD KeyOf( void* Object );
 	TMap< QWORD, DWORD > Keys;
+#endif
 #endif
 };
 

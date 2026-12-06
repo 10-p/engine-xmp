@@ -27,6 +27,19 @@ public:
 public:
 	ActionEvent* NextAction;
 	DWORD Type;	// AccessorMask: see UComponent.h
+#if !U2_RETAIL
+};
+
+class UI_API CachedEvent : public ActionEvent
+{
+public:	// should be private, but needed for serialization.
+	CachedEvent(){}
+public:
+	CachedEvent( DWORD Type ): ActionEvent(Type){}
+	UBOOL NeedsUpdate();
+private:
+	FLOAT LastFrameIndex;
+#endif
 };
 
 class UI_API EventSender : public ActionEvent
@@ -104,13 +117,22 @@ private:
 	FString Command;
 };
 
+#if U2_RETAIL
 class UI_API ScriptEvent : public ActionEvent
+#else
+class UI_API ScriptEvent : public CachedEvent
+#endif
 {
 public:	// should be private, but needed for serialization.
 	ScriptEvent(){}
 public:
+#if U2_RETAIL
 	ScriptEvent( DWORD Type, UObject* InTarget, FString InFuncName ): ActionEvent(Type), Target(InTarget), FuncName(InFuncName){}
 	void OnEvent( void* Parms=NULL ){ ActionEvent::OnEvent(Parms); FNotifyInfo(Target,FuncName).SendNotification(Parms); }
+#else
+	ScriptEvent( DWORD Type, UObject* InTarget, FString InFuncName ): CachedEvent(Type), Target(InTarget), FuncName(InFuncName){}
+	void OnEvent( void* Parms=NULL ){ ActionEvent::OnEvent(Parms); FInterfaceNotifyInfo(Target,FuncName).SendNotification(Parms); }	// Fix ARL: Cache FInterfaceNotifyInfo for speed?  -- This may break calling functions overridden in states.
+#endif
 	BYTE GetID() const { return 4; }
 	UBOOL operator==( const ActionEvent& Other ) const
 		{ if(GetID()==Other.GetID()) return *this==*(ScriptEvent*)&Other; else return false; }
@@ -126,12 +148,20 @@ private:
 	FString FuncName;
 };
 
+#if U2_RETAIL
 class UI_API PlayerEvent : public ActionEvent
+#else
+class UI_API PlayerEvent : public CachedEvent
+#endif
 {
 public:	// should be private, but needed for serialization.
 	PlayerEvent(){}
 public:
+#if U2_RETAIL
 	PlayerEvent( DWORD Type, FString InFuncName ): ActionEvent(Type), FuncName(InFuncName){}
+#else
+	PlayerEvent( DWORD Type, FString InFuncName ): CachedEvent(Type), FuncName(InFuncName){}
+#endif
 	void OnEvent( void* Parms=NULL );
 	BYTE GetID() const { return 5; }
 	UBOOL operator==( const ActionEvent& Other ) const
@@ -159,34 +189,84 @@ public:
 
 // Calls a script function of the owner of a component (UComponent::GetOwner: the Owner of the component or
 // of the nearest container that has one, as UPlayerID gives the pawn to its components).
+#if U2_RETAIL
 class UI_API OwnerEvent : public ActionEvent
+#else
+class UI_API WeaponEvent : public CachedEvent
+#endif
 {
 public:	// should be private, but needed for serialization.
+#if U2_RETAIL
 	OwnerEvent(){}
+#else
+	WeaponEvent(){}
+#endif
 public:
+#if U2_RETAIL
 	OwnerEvent( DWORD Type, UComponent* InOwner, FString InFuncName ): ActionEvent(Type), Owner(InOwner), FuncName(InFuncName) {}
+#else
+	WeaponEvent( DWORD Type, FString InFuncName ): CachedEvent(Type), FuncName(InFuncName){}
+#endif
 	void OnEvent( void* Parms=NULL );
 	BYTE GetID() const { return 7; }
 	UBOOL operator==( const ActionEvent& Other ) const
+#if U2_RETAIL
 		{ if(GetID()==Other.GetID()) return *this==*(OwnerEvent*)&Other; else return false; }
 	UBOOL operator==( const OwnerEvent& Other ) const
 		{ return Owner==Other.Owner && FuncName==Other.FuncName; }
+#else
+		{ if(GetID()==Other.GetID()) return *this==*(WeaponEvent*)&Other; else return false; }
+	UBOOL operator==( const WeaponEvent& Other ) const
+		{ return FuncName==Other.FuncName; }
+#endif
 	virtual void Serialize( FArchive &Ar );
 public:	// should be private, but exposed for serialization.
+#if U2_RETAIL
 	UComponent* Owner;
+#endif
 	FString FuncName;
 };
 
+#if U2_RETAIL
 class UI_API KeyframeEvent : public ActionEvent
+#else
+class UI_API PlayerIDEvent : public ActionEvent
+{
+public:	// should be private, but needed for serialization.
+	PlayerIDEvent(){}
+public:
+	PlayerIDEvent( DWORD Type, FString InFuncName, UComponent* InOwner ): ActionEvent(Type), FuncName(InFuncName), Owner(InOwner) {}
+	void OnEvent( void* Parms=NULL );
+	BYTE GetID() const { return 8; }
+	UBOOL operator==( const ActionEvent& Other ) const
+		{ if(GetID()==Other.GetID()) return *this==*(PlayerIDEvent*)&Other; else return false; }
+	UBOOL operator==( const PlayerIDEvent& Other ) const
+		{ return FuncName==Other.FuncName && Owner==Other.Owner; }
+	virtual void Serialize( FArchive &Ar );
+public:	// should be private, but exposed for serialization.
+	FString FuncName;
+	UComponent* Owner;
+};
+
+class UI_API KeyframeEvent : public CachedEvent
+#endif
 {
 public:	// should be private, but needed for serialization.
 	KeyframeEvent(){}
 public:
+#if U2_RETAIL
 	KeyframeEvent( DWORD Type ): ActionEvent(Type), Keyframes(), iCurrent(0), Delta(0.f), KeyframeDeltaSum(-1.f) {}	// (LastFrameIndex and Value are not set, as in the stock code)
+#else
+	KeyframeEvent( DWORD Type ): CachedEvent(Type), Keyframes(), iCurrent(0), Delta(0.f), KeyframeDeltaSum(-1.f) {}
+#endif
 	void AddFrame( FLOAT Value, FLOAT Delta ){ new(Keyframes)Keyframe(Value,Delta); }
 	void OnEvent( void* Parms=NULL );
 	void Reset(){ iCurrent=0; Delta=0.f; }
+#if U2_RETAIL
 	BYTE GetID() const { return 8; }
+#else
+	BYTE GetID() const { return 9; }
+#endif
 	UBOOL operator==( const ActionEvent& Other ) const
 		{ if(GetID()==Other.GetID()) return *this==*(KeyframeEvent*)&Other; else return false; }
 	UBOOL operator==( const KeyframeEvent& Other ) const
@@ -216,6 +296,7 @@ private:
 	TArray<Keyframe> Keyframes;
 	INT iCurrent;
 	FLOAT Delta, KeyframeDeltaSum;
+#if U2_RETAIL
 	FLOAT LastFrameIndex;	// the console's FrameIndex when Value was worked out: once a frame
 	FLOAT Value;
 };
@@ -248,17 +329,24 @@ private:
 	FLOAT TimeLeft;
 	FLOAT Duration;
 	ActionEvent* Events;
+#endif
 };
 
 #include <string.h>
+#if U2_RETAIL
 class UI_API ExpressionEvent : public ActionEvent
+#else
+class UI_API ExpressionEvent : public CachedEvent
+#endif
 {
 public:	// should be private, but needed for serialization.
 	ExpressionEvent(){}
 public:
 	ExpressionEvent( DWORD Type, FString InExpression, UComponent* InOwner );
 	void OnEvent( void* Parms=NULL );
+#if U2_RETAIL
 	UBOOL NeedsUpdate();
+#endif
 	BYTE GetID() const { return 10; }
 	UBOOL operator==( const ActionEvent& Other ) const
 		{ if(GetID()==Other.GetID()) return *this==*(ExpressionEvent*)&Other; else return false; }
@@ -272,13 +360,21 @@ public:	// should be private, but exposed for serialization.
 	FLOAT LastFrameIndex;
 };
 
+#if U2_RETAIL
 class UI_API GameFlagEvent : public ActionEvent
+#else
+class UI_API GameFlagEvent : public CachedEvent
+#endif
 {
 public:	// should be private, but needed for serialization.
 	GameFlagEvent(){}
 public:
 	GameFlagEvent( DWORD Type, FString _FlagName, UBOOL _Default=1 )
+#if U2_RETAIL
 		: ActionEvent(Type), FlagName(_FlagName), Default(_Default), Game(NULL){}
+#else
+		: CachedEvent(Type), FlagName(_FlagName), Default(_Default), Game(NULL){}
+#endif
 	void OnEvent( void* Parms=NULL );
 	void Reset(){ Game=NULL; }
 	BYTE GetID() const { return 11; }
@@ -300,6 +396,36 @@ private:
 	INT FlagOffset;
 	BITFIELD FlagMask;
 };
+#if !U2_RETAIL
+class UI_API GRIFlagEvent : public CachedEvent
+{
+public:	// should be private, but needed for serialization.
+	GRIFlagEvent(){}
+public:
+	GRIFlagEvent( DWORD Type, FString _FlagName, UBOOL _Default=1 )
+		: CachedEvent(Type), FlagName(_FlagName), Default(_Default), GRI(NULL){}
+	void OnEvent( void* Parms=NULL );
+	void Reset(){ GRI=NULL; }
+	BYTE GetID() const { return 12; }
+	UBOOL operator==( const ActionEvent& Other ) const
+		{ if(GetID()==Other.GetID()) return *this==*(GRIFlagEvent*)&Other; else return false; }
+	UBOOL operator==( const GRIFlagEvent& Other ) const
+		{ return FlagName==Other.FlagName && Default==Other.Default; }
+	virtual void Serialize( FArchive &Ar )
+	{
+		Ar << FlagName << Default;
+		GRI = NULL;
+		// The rest will get set automatically.
+		ActionEvent::Serialize(Ar);
+	}
+private:
+	FString FlagName;
+	UBOOL Default;
+	AGameReplicationInfo* GRI;
+	INT FlagOffset;
+	BITFIELD FlagMask;
+};
+#endif
 
 class UI_API PlayerCommandEvent : public ActionEvent
 {
@@ -308,7 +434,11 @@ public:	// should be private, but needed for serialization.
 public:
 	PlayerCommandEvent( DWORD Type, FString InCommand ): ActionEvent(Type), Command(InCommand){}
 	void OnEvent( void* Parms=NULL );
+#if U2_RETAIL
 	BYTE GetID() const { return 12; }
+#else
+	BYTE GetID() const { return 13; }
+#endif
 	UBOOL operator==( const ActionEvent& Other ) const
 		{ if(GetID()==Other.GetID()) return *this==*(PlayerCommandEvent*)&Other; else return false; }
 	UBOOL operator==( const PlayerCommandEvent& Other ) const
@@ -329,7 +459,11 @@ public:	// should be private, but needed for serialization.
 public:
 	EventDisabler( DWORD Type, class UComponent* InTarget, uiEvent InEvent ): ActionEvent(Type), Target(InTarget), Event(InEvent){}
 	void OnEvent( void* Parms=NULL );
+#if U2_RETAIL
 	BYTE GetID() const { return 13; }
+#else
+	BYTE GetID() const { return 14; }
+#endif
 	UBOOL operator==( const ActionEvent& Other ) const
 		{ if(GetID()==Other.GetID()) return *this==*(EventDisabler*)&Other; else return false; }
 	UBOOL operator==( const EventDisabler& Other ) const
@@ -347,7 +481,11 @@ public:	// should be private, but needed for serialization.
 public:
 	EventEnabler( DWORD Type, class UComponent* InTarget, uiEvent InEvent ): ActionEvent(Type), Target(InTarget), Event(InEvent){}
 	void OnEvent( void* Parms=NULL );
+#if U2_RETAIL
 	BYTE GetID() const { return 14; }
+#else
+	BYTE GetID() const { return 15; }
+#endif
 	UBOOL operator==( const ActionEvent& Other ) const
 		{ if(GetID()==Other.GetID()) return *this==*(EventEnabler*)&Other; else return false; }
 	UBOOL operator==( const EventEnabler& Other ) const
@@ -356,6 +494,29 @@ public:
 public:	// should be private, but exposed for serialization.
 	class UComponent* Target;
 	uiEvent Event;
+#if !U2_RETAIL
+};
+
+class UI_API TriggerEvent : public ActionEvent
+{
+public:	// should be private, but needed for serialization.
+	TriggerEvent(){}
+public:
+	TriggerEvent( DWORD Type, FName InEvent ): ActionEvent(Type), Event(InEvent){}
+	void OnEvent( void* Parms=NULL );
+	BYTE GetID() const { return 16; }
+	UBOOL operator==( const ActionEvent& Other ) const
+		{ if(GetID()==Other.GetID()) return *this==*(TriggerEvent*)&Other; else return false; }
+	UBOOL operator==( const TriggerEvent& Other ) const
+		{ return Event==Other.Event; }
+	virtual void Serialize( FArchive &Ar )
+	{
+		Ar << Event;
+		ActionEvent::Serialize(Ar);
+	}
+private:
+	FName Event;
+#endif
 };
 
 
@@ -386,7 +547,11 @@ public:
 	virtual void Serialize( FArchive& Ar );
 	friend FArchive& operator<<( FArchive& Ar, ComponentNotifyInfo* &C )
 	{
+#if U2_RETAIL
 		AR_POINTER_WORD( Ar, C );
+#else
+		Ar << *(DWORD*)&C;
+#endif
 		if( C )
 		{
 			if( Ar.IsLoading() )

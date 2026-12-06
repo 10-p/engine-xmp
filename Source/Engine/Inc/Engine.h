@@ -77,6 +77,7 @@ ENGINE_API extern FLOAT				GGameDeltaTime;				/* Game-level DeltaTime between la
 // What AActor::AddMyMarker returns: the count of markers in XMP, nothing in the retail game (its Engine.dll exports
 // "void AActor::AddMyMarker(AActor*)"). The classes that override it declare it with this.
 #if U2_RETAIL
+#if U2_RETAIL
 #define ADDMYMARKER_RESULT void
 #else
 #define ADDMYMARKER_RESULT INT
@@ -89,6 +90,13 @@ ENGINE_API extern FLOAT				GGameDeltaTime;				/* Game-level DeltaTime between la
 #if defined(_MSC_VER) || U2_RETAIL
 #ifndef WITH_KARMA
 #  define WITH_KARMA
+#endif
+#endif
+#else
+#if defined(_MSC_VER)
+#ifndef WITH_KARMA
+#  define WITH_KARMA
+#endif
 #endif
 #endif
 
@@ -185,8 +193,10 @@ enum ECamOrientation
 
 // Struct for storing Matinee camera orientations (this is mirrored in MatObject.uc and SceneManager.uc - keep all definitions in sync!)
 class UMatSubAction;
+#if U2_RETAIL
 #if !U2_STOCK_ABI
 #pragma pack (push,4)	// a script mirror: laid out as the script (and Visual C++'s /Zp4) lays it out, 8-byte members on 4
+#endif
 #endif
 struct ENGINE_API FOrientation
 {
@@ -228,8 +238,10 @@ struct ENGINE_API FOrientation
 		return (MA != Other.MA);
 	}
 };
+#if U2_RETAIL
 #if !U2_STOCK_ABI
 #pragma pack (pop)
+#endif
 #endif
 
 // Ease In and Ease Out Interpolation is done by calculating the 
@@ -656,7 +668,9 @@ struct FBatchReference
 #include "UnStats.h"			// Performance stat gathering.
 #endif
 #include "UnObj.h"				// Standard object definitions.
+#if U2_RETAIL
 #include "UnPointerWords.h"		// C++ pointers handed to script as ints.
+#endif
 #include "UnPrim.h"				// Primitive class.
 #include "UnConvexVolume.h"		// Convex volume primitive.
 #include "UnRenderResource.h"	// Render resource objects.

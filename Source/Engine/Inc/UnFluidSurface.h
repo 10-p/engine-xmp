@@ -1,5 +1,7 @@
+#if U2_RETAIL
 #if !U2_STOCK_ABI
 #pragma pack (push,4)	// script mirrors: laid out as the script (and Visual C++'s /Zp4) lays them out, 8-byte members on 4
+#endif
 #endif
 class AFluidSurfaceInfo;
 
@@ -53,7 +55,11 @@ public:
     DECLARE_CLASS(AFluidSurfaceInfo,AInfo,0,Engine)
 	NO_DEFAULT_CONSTRUCTOR(AFluidSurfaceInfo)
 
+#if U2_RETAIL
 	BYTE FluidGridType GCC_PACK(4);
+#else
+	BYTE FluidGridType;
+#endif
 	FLOAT FluidGridSpacing;
     INT FluidXSize;
     INT FluidYSize;
@@ -115,8 +121,13 @@ public:
 	void FillVertexBuffer(void* Dest);
 	void SimpleFillVertexBuffer(void* Dest);
 
+#if U2_RETAIL
 	void FillIndexBuffer(INDEXDATA* Data);		// (retail: 16 bit indices)
 	void SimpleFillIndexBuffer(INDEXDATA* Data);
+#else
+	void FillIndexBuffer(void* Data);
+	void SimpleFillIndexBuffer(void* Data);
+#endif
 
 	void RebuildClampedBitmap();
 
@@ -235,8 +246,14 @@ public:
 	}
 
 	virtual INT GetSize();
+#if U2_RETAIL
 	virtual void GetContents(INDEXDATA* Data);
+#else
+	virtual void GetContents(void* Data);
+#endif
 };
+#if U2_RETAIL
 #if !U2_STOCK_ABI
 #pragma pack (pop)
+#endif
 #endif

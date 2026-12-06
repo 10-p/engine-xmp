@@ -159,7 +159,38 @@ IMPLEMENT_CLASS(UMesh);
 //
 FArchive &operator<<( FArchive& Ar, FMeshAnimNotify& N )
 {
+#if !U2_RETAIL
+	if( Ar.Ver() < 112 )
+	{
+		N.NotifyObject = NULL;
+#endif
 	return Ar << N.Time << N.Function;
+#if !U2_RETAIL
+	}
+	else
+		return Ar << N.Time << N.Function << N.NotifyObject;
+}
+
+//
+// FMeshAnimSeq support
+//
+void FMeshAnimSeq::UpdateOldNotifies(UObject* Outer)
+{
+	guard(FMeshAnimSeq::UpdateOldNotifies);
+	// Update old notify function names to new UAnimNotify objects.
+	for( INT i=0;i<Notifys.Num();i++ )
+	{
+		if( Notifys(i).Function != NAME_None )
+		{
+			UAnimNotify_Script* ScriptNotify = ConstructObject<UAnimNotify_Script>( UAnimNotify_Script::StaticClass(),Outer,NAME_None,RF_Public);
+			ScriptNotify->NotifyName = Notifys(i).Function;
+			
+			Notifys(i).NotifyObject = ScriptNotify;
+			Notifys(i).Function = NAME_None;
+		}
+	}
+	unguard;
+#endif
 }
 
 //
@@ -167,7 +198,15 @@ FArchive &operator<<( FArchive& Ar, FMeshAnimNotify& N )
 //
 FArchive &operator<<( FArchive& Ar, FMeshAnimSeq& A )
 {
+#if U2_RETAIL
 	Ar << A.Name << A.Groups << A.SlotName << A.BaseName << A.VersionName << A.ExtInfoName[0] << A.ExtInfoName[1];
 	return Ar << A.StartFrame << A.NumFrames << A.Notifys << A.Rate;
+#else
+	if( Ar.Ver() >= 115 )
+		Ar << A.Bookmark;
+	else
+		A.Bookmark = 0.f;
+	return Ar << A.Name << A.Groups << A.StartFrame << A.NumFrames << A.Notifys << A.Rate;
+#endif
 }
 

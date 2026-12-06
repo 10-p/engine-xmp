@@ -691,8 +691,12 @@ UObject* ULevelFactory::FactoryCreateText
 #if 1 //NEW: ParticleSystems
 			if( !Actor->IsA(TEXT("ParticleGenerator")) )
 #endif
+#if U2_RETAIL
 #if U2_EDITOR_EXPORT	// (the native export subset has no UnEditor.cpp, where ImportProperties is)
 				appErrorf( TEXT("!!NOT PORTED: importing a level as text needs the whole Editor (ImportProperties)") );
+#else
+				ImportProperties( Actor->GetClass(), (BYTE*)Actor, InLevel, **PropText, InParent, Warn, 0 );
+#endif
 #else
 				ImportProperties( Actor->GetClass(), (BYTE*)Actor, InLevel, **PropText, InParent, Warn, 0 );
 #endif

@@ -59,9 +59,17 @@ void UInput::StaticInitInput()
 
 	// Create input alias struct.
 	UStruct* AliasStruct = new(StaticClass(),TEXT("Alias"))UStruct( NULL );
+#if U2_RETAIL
 	AliasStruct->SetPropertiesSize( sizeof(FAlias) );	// (FAlias's own size and offset: FString is 8-aligned at 64 bits)
+#else
+	AliasStruct->SetPropertiesSize( sizeof(FName) + sizeof(FString));
+#endif
 	new(AliasStruct,TEXT("Alias"),  RF_Public)UNameProperty( EC_CppProperty, 0,             TEXT(""), CPF_Config );
+#if U2_RETAIL
 	new(AliasStruct,TEXT("Command"),RF_Public)UStrProperty ( EC_CppProperty, STRUCT_OFFSET(FAlias,Command), TEXT(""), CPF_Config );
+#else
+	new(AliasStruct,TEXT("Command"),RF_Public)UStrProperty ( EC_CppProperty, sizeof(FName), TEXT(""), CPF_Config );
+#endif
 	AliasStruct->Link( ArDummy, 0 );
 
 	// Add alias list to class.
@@ -75,7 +83,11 @@ void UInput::StaticInitInput()
 		if( InputKeys->Names(i)!=NAME_None )
 		{
 			const TCHAR* Str = *InputKeys->Names(i);
+#if U2_RETAIL
 			new(StaticClass(),Str+3,RF_Public)UStrProperty( EC_CppProperty, (INT)(PTRINT)&((UInput*)NULL)->Bindings[i], TEXT("RawKeys"), CPF_Config );
+#else
+			new(StaticClass(),Str+3,RF_Public)UStrProperty( EC_CppProperty, (INT)&((UInput*)NULL)->Bindings[i], TEXT("RawKeys"), CPF_Config );
+#endif
 		}
 	}
 	StaticClass()->Link( ArDummy, 0 );

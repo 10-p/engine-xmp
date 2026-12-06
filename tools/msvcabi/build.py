@@ -93,7 +93,10 @@ PACKAGES = {
     'Legend': dict(vcproj='Source/Legend/Src/Legend.vcproj', inc=['Source/Legend/Inc', 'Source/Legend/Src'] + ENGINE_INC,
                    retail_exclude=['Legend.cpp'], retail_src=['Source/Legend/Src/Retail/*.cpp'],
                    deps=['Core', 'Engine'], syslibs=[], static=[], base='0x10800000'),
+    # (The project lists the retail game's breaking glass and particle sprayer, written from its stock DLL: XMP has
+    # neither.)
     'ParticleSystems': dict(vcproj='Source/ParticleSystems/Src/ParticleSystems.vcproj',
+                            xmp_exclude=['ABreakableGlass.cpp', 'AParticleSprayer.cpp'],
                             inc=['Source/ParticleSystems/Inc', 'Source/ParticleSystems/Src', 'Source/Core/Loki', 'Thirdparty/Feast/Inc'] + ENGINE_INC,
                             deps=['Core', 'Engine'], syslibs=[], static=[], droplibs=['Feast/Lib/feast_mtdll.lib'], base='0x10900000'),
     'UI': dict(vcproj='Source/UI/Src/UI.vcproj', inc=['Source/UI/Inc', 'Source/UI/Src', 'Source/Core/Loki', 'Thirdparty/Feast/Inc'] + ENGINE_INC,
@@ -124,7 +127,8 @@ PACKAGES = {
                    defines=['_WIN32_IE=0x0200'], rc='Source/Window/Src/Res/WindowRes.rc',
                    deps=['Core', 'Engine'], syslibs=['comctl32', 'comdlg32', 'user32', 'gdi32', 'shell32', 'advapi32', 'ole32'],
                    static=[], base='0x11000000'),
-    'Editor': dict(vcproj='Source/Editor/Src/Editor.vcproj',
+    # (Natively, XMP's ucc-bin links the whole Editor but its TrueType font import, which renders through GDI.)
+    'Editor': dict(vcproj='Source/Editor/Src/Editor.vcproj', native_exclude=['TTFontImport.cpp'],
                    inc=['Source/Editor/Src', 'Source/Editor/Inc', 'Source/Window/Inc'] + ENGINE_INC,
                    defines=['_EDITOR_', '_WIN32_IE=0x0200'],
                    deps=['Core', 'Engine'], syslibs=['user32', 'gdi32'], static=[], droplibs=['Editor/Lib/libexpat.lib'],
@@ -217,7 +221,8 @@ NATIVE = {
 
 def package_sources(spec, retail, native=False):
     """The sources of one package: a Visual Studio project's own list (with the retail changes when retail), or
-    the globs of 'src'. native: the native build's set (retail; 'native_exclude' out, 'native_src' in)."""
+    the globs of 'src'. native: the native build's set ('native_exclude' out, 'native_src' in), of the retail game
+    when retail, else of XMP."""
     import fnmatch
     if 'vcproj' in spec:
         # The project's own list: the Src folders hold files no project builds.
@@ -228,12 +233,16 @@ def package_sources(spec, retail, native=False):
         missing = [f for f in files if not os.path.exists(f)]
         if missing:
             sys.exit('build.py: in the project, not in the tree: ' + ' '.join(missing))
-        # Files of the retail game's version that no XMP project lists, and XMP files for what retail has not.
-        if retail or native:
+        # Files of the retail game's version that no XMP project lists, and XMP files for what retail has not; the
+        # retail game's files a project lists that XMP has not.
+        if retail:
             drop = set(spec.get('retail_exclude', []))
             files = [f for f in files if os.path.basename(f) not in drop]
             for g in spec.get('retail_src', []):
                 files += sorted(glob.glob(S(g)))
+        else:
+            drop = set(spec.get('xmp_exclude', []))
+            files = [f for f in files if os.path.basename(f) not in drop]
     else:
         files = []
         for g in spec['src']:
@@ -246,16 +255,18 @@ def package_sources(spec, retail, native=False):
     return files
 
 
-def native_list(name):
+def native_list(name, retail=True):
     """--list: what the native build (CMakeLists.txt) needs of one package, a line each: 'src <file>' (the sources),
-    'inc <dir>' (the include folders), 'dep <file>' and 'glob <pattern>' (what makes CMake read the lists again)."""
+    'inc <dir>' (the include folders), 'dep <file>' and 'glob <pattern>' (what makes CMake read the lists again).
+    retail: the retail game's set; else XMP's (--xmp)."""
     spec = NATIVE.get(name) or PACKAGES.get(name) or STATIC.get(name)
     if not spec:
         sys.exit(f'build.py: --list: no package {name}')
-    out = [f'src {f}' for f in package_sources(spec, True, native=True)]
+    out = [f'src {f}' for f in package_sources(spec, retail, native=True)]
     out += [f'inc {S(i)}' for i in spec['inc']]
     out += [f'dep {S(spec["vcproj"])}'] if 'vcproj' in spec else []
-    out += [f'glob {S(g)}' for g in spec.get('src', []) + spec.get('retail_src', []) + spec.get('native_src', [])]
+    out += [f'glob {S(g)}' for g in spec.get('src', []) + (spec.get('retail_src', []) if retail else [])
+            + spec.get('native_src', [])]
     return out
 # The drop's FEAST library, and the switch to ours: Source/Feast (STATIC 'feast') is linked into every package whose
 # droplibs name it (UI, U2Dialog, ParticleSystems, GlmLib); U2_FEAST=stock links the drop's library instead.
@@ -673,11 +684,14 @@ def main():
     ap.add_argument('--list', action='store_true',
                     help="no build, no tools needed: print the native (CMake) build's sources and include folders of "
                          "the packages named (U2_RETAIL without U2_STOCK_ABI), as CMakeLists.txt reads them")
+    ap.add_argument('--xmp', action='store_true',
+                    help="with --list: XMP's sets (the projects' own lists with the native platform files), not the "
+                         "retail game's")
     ap.add_argument('packages', nargs='*')
     o = ap.parse_args()
     if o.list:
         for name in o.packages:
-            print('\n'.join(native_list(name)))
+            print('\n'.join(native_list(name, retail=not o.xmp)))
         return
     if o.retail and o.out == S('build-msvcabi'):
         o.out = S('build-retail')

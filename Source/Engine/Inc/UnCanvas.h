@@ -5,8 +5,10 @@
 	Revision history:
 		* Created by Andrew Scheidecker
 =============================================================================*/
+#if U2_RETAIL
 #if !U2_STOCK_ABI
 #pragma pack (push,4)	// script mirrors: laid out as the script (and Visual C++'s /Zp4) lays them out, 8-byte members on 4
+#endif
 #endif
 
 /*
@@ -34,9 +36,19 @@ public:
 	BITFIELD		bNoSmooth:1;
 	INT				SizeX, SizeY;
 	// (Retail's Canvas.uc, 120 bytes: no tiny font, no font names, no shared canvas utility.)
+#if U2_RETAIL
 	UFont			*SmallFont, *MedFont;
+#else
+	UFont			*TinyFont, *SmallFont, *MedFont;
+#endif
 	UFont			*DebugFont;	//NEW (mdf) console debugging font
+#if !U2_RETAIL
+	FStringNoInit	TinyFontName, SmallFontName, MedFontName;
+#endif
 	UViewport*		Viewport;
+#if !U2_RETAIL
+    FCanvasUtil*    pCanvasUtil; // shared canvas util for batching successive canvas rendering funcs
+#endif
 
 	// UCanvas interface.
 	virtual void Init( UViewport* InViewport );
@@ -57,12 +69,21 @@ public:
 
 	void DrawActor( AActor* Actor, UBOOL WireFrame, UBOOL ClearZ, FLOAT DisplayFOV );
 
+#if U2_RETAIL
 	XMP_VIRTUAL void DrawTileStretched(UMaterial* Mat, FLOAT Left, FLOAT Top, FLOAT AWidth, FLOAT AHeight);
 	XMP_VIRTUAL void DrawTileScaled(UMaterial* Mat, FLOAT Left, FLOAT Top, FLOAT NewXScale, FLOAT NewYScale);
 	XMP_VIRTUAL void DrawTileBound(UMaterial* Mat, FLOAT Left, FLOAT Top, FLOAT Width, FLOAT Height);
 	XMP_VIRTUAL void DrawTileJustified(UMaterial* Mat, FLOAT Left, FLOAT Top, FLOAT Width, FLOAT Height, BYTE Justification);
 	XMP_VIRTUAL void DrawTileScaleBound(UMaterial* Mat, FLOAT Left, FLOAT Top, FLOAT Width, FLOAT Height);
 	XMP_VIRTUAL void VARARGS DrawTextJustified(BYTE Justification, FLOAT x1, FLOAT y1, FLOAT x2, FLOAT y2, const TCHAR* Fmt, ... );
+#else
+	void virtual DrawTileStretched(UMaterial* Mat, FLOAT Left, FLOAT Top, FLOAT AWidth, FLOAT AHeight);
+	void virtual DrawTileScaled(UMaterial* Mat, FLOAT Left, FLOAT Top, FLOAT NewXScale, FLOAT NewYScale);
+	void virtual DrawTileBound(UMaterial* Mat, FLOAT Left, FLOAT Top, FLOAT Width, FLOAT Height);
+	void virtual DrawTileJustified(UMaterial* Mat, FLOAT Left, FLOAT Top, FLOAT Width, FLOAT Height, BYTE Justification);
+	void virtual DrawTileScaleBound(UMaterial* Mat, FLOAT Left, FLOAT Top, FLOAT Width, FLOAT Height);
+	void virtual VARARGS DrawTextJustified(BYTE Justification, FLOAT x1, FLOAT y1, FLOAT x2, FLOAT y2, const TCHAR* Fmt, ... );
+#endif
 
 
 	virtual void SetClip( INT X, INT Y, INT XL, INT YL );
@@ -128,6 +149,8 @@ private:
 #endif
 };
 
+#if U2_RETAIL
 #if !U2_STOCK_ABI
 #pragma pack (pop)
+#endif
 #endif

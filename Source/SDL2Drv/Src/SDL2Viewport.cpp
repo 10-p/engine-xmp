@@ -2102,6 +2102,17 @@ void USDL2Viewport::SetMouseCapture( UBOOL Capture, UBOOL Clip, UBOOL FocusOnly 
 
 #else
 //
+// A typed character for the console and the text fields (XMP's UEngine::Key takes the character too).
+//
+void USDL2Viewport::TypeKey( INT Char )
+{
+    guard(USDL2Viewport::TypeKey);
+    if( Char > 0 && Char < 0x100 && Char != 0x0d )
+        GetOuterUSDL2Client()->Engine->Key( this, (EInputKey)Char, (TCHAR)Char );
+    unguard;
+}
+
+//
 // Update input -- full SDL2 event loop.
 // Handles keyboard (scancode-based), mouse (relative + absolute),
 // text input, and window events.

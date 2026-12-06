@@ -204,7 +204,9 @@ void UViewport::Destroy()
 
 	// Delete the input subsystem.
 	guard(ExitInput);
+#if U2_RETAIL
 	if( Input )
+#endif
 		delete Input;
 	unguard;
 
@@ -216,7 +218,9 @@ void UViewport::Destroy()
 
 	// Delete the canvas.
 	guard(DeleteCanvas);
+#if U2_RETAIL
 	if( Canvas )
+#endif
 		delete Canvas;
 	unguard;
 

@@ -142,11 +142,18 @@ public:
 	virtual void SetAmbientLight(FColor Color) = 0;
 	virtual void EnableLighting(UBOOL UseDynamic, UBOOL UseStatic=1, UBOOL Modulate2X=0, FBaseTexture* UseLightmap=NULL, UBOOL LightingOnly=0, FSphere LitSphere=FSphere(FVector(0,0,0),0)) = 0;
 	virtual void SetLight(INT LightIndex,class FDynamicLight* Light, FLOAT Scale=1.0f) = 0;
+#if !U2_RETAIL
+	virtual void SetNPatchTesselation( FLOAT Tesselation ) = 0;
+#endif
 
 	virtual void SetDistanceFog(UBOOL Enable,FLOAT FogStart,FLOAT FogEnd,FColor Color) = 0;
 	virtual void SetGlobalColor(FColor Color) = 0;
 	virtual void SetTransform(ETransformType Type,FMatrix Matrix) = 0;
+#if U2_RETAIL
 	virtual void SetMaterial(UMaterial* Material,FString* ErrorString=NULL, UMaterial** ErrorMaterial=NULL) = 0;
+#else
+	virtual void SetMaterial(UMaterial* Material,FString* ErrorString=NULL, UMaterial** ErrorMaterial=NULL, INT* NumPasses=NULL) = 0;
+#endif
 
 	virtual void SetStencilOp(ECompareFunction Test,DWORD Ref,DWORD Mask,EStencilOp FailOp,EStencilOp ZFailOp,EStencilOp PassOp,DWORD WriteMask) = 0;
 
@@ -176,6 +183,7 @@ public:
 	// Slot 28: locks NumVertices vertices from FirstVertex in each stream's dynamic buffer (D3DLOCK_NOOVERWRITE when
 	// bNoOverwrite) and gives each stream's pointer in OutData; a buffer made again (its size changed) sets
 	// *OutDiscarded and starts at vertex 0. Returns the first vertex used.
+#if U2_RETAIL
 	virtual INT LockDynamicStreamEx( TArray<FVertexStream*>* Streams, INT FirstVertex, INT NumVertices, TArray<BYTE*>* OutData, UBOOL* OutDiscarded, UBOOL bNoOverwrite ) = 0;	// slot 28
 	virtual void UnlockDynamicStreamEx( TArray<FVertexStream*>* Streams ) = 0;		// slot 29: unlocks them and sets them as the stream sources
 	virtual void SetVertexShaderEx( EVertexShader Shader, TArray<FVertexStream*>* Streams ) = 0;	// slot 30: a declaration of all the streams' components
@@ -183,16 +191,24 @@ public:
 	// Detail is the level of detail's vertex count over the model's, LightDirection the direction to the first light;
 	// Flags 0x200000 wireframe, 0x20 the vertex cache thrashed this frame; *OutTriangles gets the triangles drawn.
 	virtual void DrawGolemMesh( class ULegendMeshInstance* Instance, FLOAT Detail, FVector LightDirection, DWORD Flags, INT* OutTriangles ) = 0;
+#endif
 
 	virtual void SetPointSprite( UBOOL EnablePointSprite ) = 0;
 	virtual void SetPointScale( UBOOL EnablePointScale, DWORD A, DWORD B, DWORD C ) = 0;
 
 	// XMP's; no slots in the retail interface.
+#if U2_RETAIL
 	void SetNPatchTesselation( FLOAT Tesselation ) {}
 	void PixoSetHint(DWORD Hint){}
 	void PixoResetHint(DWORD Hint){}
 	UTexture* PixoCreateTexture( FRenderTarget* RenderTarget, UBOOL CreateMips ) { return NULL; }
 	UBOOL PixoIsVisible( FBox& BoundingBox ){ return 1; }
+#else
+	virtual void PixoSetHint(DWORD Hint){}
+	virtual void PixoResetHint(DWORD Hint){}
+	virtual UTexture* PixoCreateTexture( FRenderTarget* RenderTarget, UBOOL CreateMips ) { return NULL; }
+	virtual UBOOL PixoIsVisible( FBox& BoundingBox ){ return 1; }
+#endif
 };
 
 /*
@@ -249,10 +265,15 @@ class ENGINE_API URenderDevice : public USubsystem
 	// LowQualityTerrain and SkyboxHack. No SuperHighDetailActors.)
 	BYTE			DecompFormat;
 	INT				RecommendedLOD;
+#if U2_RETAIL
 	FString			Description;
 	DWORD			DescFlags;
+#endif
 	DWORD			TerrainLOD;
 	BITFIELD		HighDetailActors;
+#if !U2_RETAIL
+	BITFIELD		SuperHighDetailActors;
+#endif
 	BITFIELD		DetailTextures;
 	BITFIELD		PrecacheOnFlip;
 	BITFIELD		SupportsCubemaps;

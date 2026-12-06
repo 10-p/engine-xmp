@@ -83,7 +83,11 @@ class ENGINE_API UVertMeshInstance : public ULodMeshInstance
 	// Get text associated with a given notify.
 	const TCHAR* AnimGetNotifyText(HMeshAnim InAnim, INT InNotifyIndex);
 	// Get function associated with given notify.
+#if U2_RETAIL
 	FName AnimGetNotifyFunction(HMeshAnim InAnim, INT InNotifyIndex);
+#else
+	UAnimNotify* AnimGetNotifyObject(HMeshAnim InAnim, INT InNotifyIndex);
+#endif
 	// change to void* => AnimGetNotifyObject() ? #debug
 
 	UBOOL IsAnimTweening(INT Channel=0);
@@ -94,9 +98,15 @@ class ENGINE_API UVertMeshInstance : public ULodMeshInstance
 	FName GetActiveAnimSequence(INT Channel=0);
 	FLOAT GetActiveAnimRate(INT Channel=0);
 	FLOAT GetActiveAnimFrame(INT Channel=0);
+#if U2_RETAIL
 	void SetAnimFrame(INT Channel, FLOAT NewFrame);
 
 	UBOOL AnimForcePose( FName SeqName, FLOAT AnimFrame, INT Channel = 0 );
+#else
+	void SetAnimFrame(INT Channel, FLOAT NewFrame, INT UnitFlag=0 );
+
+	UBOOL AnimForcePose( FName SeqName, FLOAT AnimFrame, FLOAT Delta, INT Channel = 0 );
+#endif
 
 	// TODO -clean up texture retrieval logic - some sources obsolete?
 	UMaterial* GetMaterial( INT Count, AActor* Owner )	// (the stock DLL exports it under this name, not virtual)
@@ -124,7 +134,11 @@ class ENGINE_API UVertMeshInstance : public ULodMeshInstance
 
 	// Render support.
 	virtual FMatrix MeshToWorld();	
+#if U2_RETAIL
 	void Render(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDynamicLight*>* Lights,FRenderInterface* RI);
+#else
+	void Render(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDynamicLight*>* Lights,TList<FProjectorRenderInfo*>* Projectors,FRenderInterface* RI);
+#endif
 	
 	// Helper(s) at construction time.
 	void MeshBuildBounds();
@@ -164,6 +178,9 @@ class ENGINE_API UVertMesh : public ULodMesh
 
 	//  Object interface.
 	void Serialize( FArchive& Ar );	
+#if !U2_RETAIL
+	void PostLoad();
+#endif
 
 	// Constructor.
 	UVertMesh()

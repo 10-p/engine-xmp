@@ -83,7 +83,11 @@ void UMouseCursor::Serialize( FArchive &Ar )
 	GetGMouseList().Reserve(MouseIndex+1);
 	GetGMouseList()(MouseIndex)=this;
 
+#if U2_RETAIL
 	AR_POINTER_WORD( Ar, MouseActionListenerTable );
+#else
+	Ar << *(DWORD*)&MouseActionListenerTable;
+#endif
 	if( MouseActionListenerTable )
 	{
 		if( Ar.IsLoading() )
@@ -451,7 +455,9 @@ void UMouseCursor::SetConsole( UUIConsole* C )
 	guard(UMouseCursor::SetConsole);
 	NOTE(debugf(TEXT("(%s)UMouseCursor::SetConsole"), *GetFullName() ));
 
+#if U2_RETAIL
 	Client = C->Viewport->Actor->GetLevel()->Engine->Client;
+#endif
 
 	C->AddInputActionListener( IST_Axis, this, UI_NATIVE_CALLBACK(None,this,UMouseCursor,MouseMove_Event) );			// Fix ARL: Memory leak.
 	C->AddInputActionListener( IST_Press, this, UI_NATIVE_CALLBACK(None,this,UMouseCursor,MousePress_Event) );			// Fix ARL: Memory leak.
@@ -566,12 +572,20 @@ void UMouseCursor::MouseMove_Event( void* Parms )
 		{
 		case IK_MouseX:
 			MouseAction();
+#if U2_RETAIL
 			MousePos.X += Client->MouseSpeed * Delta;
+#else
+			MousePos.X += GetClient()->MouseSpeed * Delta;
+#endif
 			MousePos.X = Clamp( MousePos.X, MinX, MaxX );
 			P->bHandled = true; return;
 		case IK_MouseY:
 			MouseAction();
+#if U2_RETAIL
 			MousePos.Y -= Client->MouseSpeed * Delta;
+#else
+			MousePos.Y -= GetClient()->MouseSpeed * Delta;
+#endif
 			MousePos.Y = Clamp( MousePos.Y, MinY, MaxY );
 			P->bHandled = true; return;
 		}

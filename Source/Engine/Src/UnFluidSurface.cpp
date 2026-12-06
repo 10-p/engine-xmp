@@ -21,11 +21,27 @@ const DOUBLE MyU2Rad = (DOUBLE)0.000095875262;
 // the test inline, e.g. in AFluidSurfaceInfo::Tick 0x1038bda0.)
 inline UBOOL UsingLowDetail(AFluidSurfaceInfo* Fluid)
 {
+#if U2_RETAIL
 	ULevel* level = Fluid->XLevel;
 	if(!level || !level->Engine || !level->Engine->Client)
+#else
+	ULevel* level = Fluid->GetLevel();
+	if(!level)
+#endif
 		return 0;
 
+#if U2_RETAIL
 	return level->Engine->Client->FluidSurfaceDetail == 0;
+#else
+	ALevelInfo* info = level->GetLevelInfo();
+	if(!info)
+		return 0;
+
+	if(info->PhysicsDetailLevel == PDL_Low)
+		return 1;
+	else
+		return 0;
+#endif
 }
 
 /* ********************* UFLUIDSURFACEPRIM ***************** */
@@ -360,6 +376,40 @@ void AFluidSurfaceInfo::RebuildClampedBitmap()
 	// Ensure all heights are zeroed. Looks weird otherwise.
 	appMemset( &Verts0(0), 0, FluidXSize * FluidYSize * sizeof(FLOAT) );
 	appMemset( &Verts1(0), 0, FluidXSize * FluidYSize * sizeof(FLOAT) );
+#if !U2_RETAIL
+	for (INT i=0; i<GetLevel()->Actors.Num(); i++)
+	{
+		AActor* actor = GetLevel()->Actors(i);
+
+		// If this actor is a blocking volume, or has (and is using) simple collision model, check fluid against it.
+		ABlockingVolume* bvol = Cast<ABlockingVolume>(actor);
+
+		if(	actor && !actor->bDeleteMe && (
+			( bvol && bvol->bClampFluid ) || 
+			(actor->IsA(AStaticMeshActor::StaticClass()) && actor->StaticMesh && actor->StaticMesh->CollisionModel && actor->StaticMesh->UseSimpleBoxCollision) ) )
+		{
+			for(x=1; x<FluidXSize-1; x++)
+			{
+				for(y=1; y<FluidYSize-1; y++)
+				{
+					// Dont bother doing point test if this vertex is already clamped.
+					if(!GetClampedBitmap(x,y))
+					{
+						FCheckResult TestHit(1.f);
+
+						FVector posWorld = GetVertexPosWorld(x, y);
+
+						UBOOL noHit = actor->GetPrimitive()->PointCheck(
+							TestHit, actor, posWorld, FVector(0, 0, 0), 0);
+
+						if(!noHit)
+							SetClampedBitmap(x, y, 1);
+					}
+				}
+			}
+		}
+	}
+#endif
 
 	// (The retail game does not clamp the fluid against blocking volumes and static meshes.)
 
@@ -438,6 +488,9 @@ void AFluidSurfaceInfo::Render(FDynamicActor* Actor,
 		if(CamPos.Z < NoRenderZ)
 			return;
 	}
+#if !U2_RETAIL
+	INT	StartTime = appCycles();
+#endif
 
 
 	if( FluidXSize > 0 && FluidYSize > 0 && Verts0.Num() > 0)
@@ -533,6 +586,9 @@ void AFluidSurfaceInfo::Render(FDynamicActor* Actor,
 		FLineBatcher nevel(RI);
 		nevel.DrawBox(FluidBoundingBox.TransformBy(LocalToWorld()), FColor(255,255,255));
 	}
+#if !U2_RETAIL
+	GStats.DWORDStats( GEngineStats.STATS_Fluid_RenderCycles ) += (appCycles() - StartTime);
+#endif
 
 
 	unguard;
@@ -786,6 +842,9 @@ void AFluidSurfaceInfo::UpdateSimulation( FLOAT DeltaTime )
 		OldH = &(Verts0);
 		LatestVerts = 0;
 	}
+#if !U2_RETAIL
+	INT	StartUpdateTime = appCycles();
+#endif
 
 	// Update water surface simulation
 
@@ -874,6 +933,9 @@ void AFluidSurfaceInfo::UpdateSimulation( FLOAT DeltaTime )
 				}	
 			}
 		}
+#if !U2_RETAIL
+		GStats.DWORDStats( GEngineStats.STATS_Fluid_SimulateCycles ) += (appCycles() - StartUpdateTime);
+#endif
 
 	}
 	// RECT GRID
@@ -911,6 +973,9 @@ void AFluidSurfaceInfo::UpdateSimulation( FLOAT DeltaTime )
 				}
 			}
 		}
+#if !U2_RETAIL
+		GStats.DWORDStats( GEngineStats.STATS_Fluid_SimulateCycles ) += (appCycles() - StartUpdateTime);
+#endif
 		
 		
 		
@@ -1011,7 +1076,11 @@ INT FFluidSurfaceIndexBuffer::GetSize()
 }
 
 
+#if U2_RETAIL
 void FFluidSurfaceIndexBuffer::GetContents(INDEXDATA* Data)
+#else
+void FFluidSurfaceIndexBuffer::GetContents(void* Data)
+#endif
 {
 	if( UsingLowDetail(Fluid) )
 		Fluid->SimpleFillIndexBuffer(Data);
@@ -1024,6 +1093,9 @@ void FFluidSurfaceIndexBuffer::GetContents(INDEXDATA* Data)
 void AFluidSurfaceInfo::SimpleFillVertexBuffer(void* Dest)
 {
 	guard(AFluidSurfaceInfo::SimpleFillVertexBuffer);
+#if !U2_RETAIL
+	INT StartVertGenTime = appCycles();
+#endif
 
 
 	FFluidSurfaceVertex* Vertex = (FFluidSurfaceVertex*)Dest;
@@ -1074,6 +1146,9 @@ void AFluidSurfaceInfo::SimpleFillVertexBuffer(void* Dest)
 	Vertex->U			= UOffset + UTiles;
 	Vertex->V			= VOffset + VTiles;
 	Vertex->Color		= Color;
+#if !U2_RETAIL
+	GStats.DWORDStats( GEngineStats.STATS_Fluid_VertexGenCycles ) += (appCycles() - StartVertGenTime);
+#endif
 
 
 	unguard;
@@ -1085,6 +1160,7 @@ void AFluidSurfaceInfo::FillVertexBuffer(void* Dest)
 {
 #if !U2_RETAIL
 	guard(AFluidSurfaceInfo::FillVertexBuffer);
+	INT StartVertGenTime = appCycles();
 #endif
 
 
@@ -1462,6 +1538,9 @@ void AFluidSurfaceInfo::FillVertexBuffer(void* Dest)
 			Vertex++;
 		}
 	}
+#if !U2_RETAIL
+	GStats.DWORDStats( GEngineStats.STATS_Fluid_VertexGenCycles ) += (appCycles() - StartVertGenTime);
+#endif
 
 
 #if !U2_RETAIL
@@ -1469,7 +1548,11 @@ void AFluidSurfaceInfo::FillVertexBuffer(void* Dest)
 #endif
 }
 
+#if U2_RETAIL
 void AFluidSurfaceInfo::SimpleFillIndexBuffer(INDEXDATA* Data)
+#else
+void AFluidSurfaceInfo::SimpleFillIndexBuffer(void* Data)
+#endif
 {
 	guard(AFluidSurfaceInfo::SimpleFillIndexBuffer);
 
@@ -1486,7 +1569,11 @@ void AFluidSurfaceInfo::SimpleFillIndexBuffer(INDEXDATA* Data)
 	unguard;
 }
 
+#if U2_RETAIL
 void AFluidSurfaceInfo::FillIndexBuffer(INDEXDATA* Data)
+#else
+void AFluidSurfaceInfo::FillIndexBuffer(void* Data)
+#endif
 {
 	guard(AFluidSurfaceInfo::FillIndexBuffer);
 

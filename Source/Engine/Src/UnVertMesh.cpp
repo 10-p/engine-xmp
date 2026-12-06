@@ -42,6 +42,17 @@ void UVertMeshInstance::Serialize( FArchive& Ar )
 
 	unguardobj;
 }
+#if !U2_RETAIL
+void UVertMesh::PostLoad()
+{
+	guard(UVertMesh::PostLoad);
+	Super::PostLoad();
+	//OLDVER: convert old notifies to objects
+	for( INT i=0;i<AnimSeqs.Num();i++ )
+		AnimSeqs(i).UpdateOldNotifies(GetOuter());
+	unguard;
+}
+#endif
 
 
 // Legacy GetAnimSeq 
@@ -58,10 +69,29 @@ FMeshAnimSeq* UVertMeshInstance::GetAnimSeq( FName SeqName )
 	unguardSlow;
 }
 
+#if U2_RETAIL
 void UVertMeshInstance::SetAnimFrame(INT Channel, FLOAT NewFrame)
+#else
+void UVertMeshInstance::SetAnimFrame(INT Channel, FLOAT NewFrame, INT UnitFlag )
+{
+	guard(UVertMeshInstance::SetAnimFrame);
+
+	if( UnitFlag == 0)
+#endif
 {
 	// (Stock 0x1046fd40-ish, 13 bytes: the frame, in the 0-1 range.)
 	BaseChannel.AnimFrame = NewFrame;
+#if !U2_RETAIL
+	}
+	else
+	{
+		// NewFrame in 0-(TotalFrames-1) range, where the interfalc (TotalFrames-2)  up to (TotalFrames-1) cycles the pose from the last frame to the first..
+		FLOAT NumFrames = AnimGetFrameCount( GetAnimNamed( BaseChannel.AnimSequence ) );		
+		BaseChannel.AnimFrame = (NumFrames >= 1.0f) ? NewFrame/(NumFrames-1.0f) : NewFrame ;		 
+	}
+
+	unguard;
+#endif
 }
 	
 UBOOL UVertMeshInstance::UpdateAnimation(FLOAT DeltaSeconds) 
@@ -117,9 +147,15 @@ UBOOL UVertMeshInstance::UpdateAnimation(FLOAT DeltaSeconds)
 						DeltaSeconds = DeltaSeconds * (BaseChannel.AnimFrame - AnimGetNotifyTime( Seq, BestNotifyIdx)  ) / (BaseChannel.AnimFrame - OldAnimFrame);
 						BaseChannel.AnimFrame = AnimGetNotifyTime( Seq, BestNotifyIdx);
 						// (Retail: a notify is the name of a function of the actor. Stock UVertMeshInstance::UpdateAnimation.)
+#if U2_RETAIL
 						UFunction* Function = OurActor->FindFunction( AnimGetNotifyFunction( Seq, BestNotifyIdx ) );
 						if( Function )
 							OurActor->ProcessEvent( Function, NULL );
+#else
+						UAnimNotify* AnimNotify = AnimGetNotifyObject(Seq, BestNotifyIdx);
+						if( AnimNotify )
+							AnimNotify->Notify( this, OurActor );
+#endif
 						continue;
 					}
 				}
@@ -421,12 +457,24 @@ const TCHAR* UVertMeshInstance::AnimGetNotifyText(HMeshAnim InAnim, INT InNotify
 	return *(((FMeshAnimSeq*)InAnim)->Notifys(InNotifyIndex).Function); // FName to string
 }
 // Get the function associated with a given notify.
+#if U2_RETAIL
 FName UVertMeshInstance::AnimGetNotifyFunction(HMeshAnim InAnim, INT InNotifyIndex)
+#else
+UAnimNotify* UVertMeshInstance::AnimGetNotifyObject(HMeshAnim InAnim, INT InNotifyIndex)
+#endif
 {
+#if U2_RETAIL
 	return ((FMeshAnimSeq*)InAnim)->Notifys(InNotifyIndex).Function;
+#else
+	return ((FMeshAnimSeq*)InAnim)->Notifys(InNotifyIndex).NotifyObject;
+#endif
 }
 
+#if U2_RETAIL
 UBOOL UVertMeshInstance::AnimForcePose( FName SeqName, FLOAT AnimFrame, INT Channel)
+#else
+UBOOL UVertMeshInstance::AnimForcePose( FName SeqName, FLOAT AnimFrame, FLOAT Delta, INT Channel)
+#endif
 {
 	if( Channel != 0 )
 	{
@@ -1094,7 +1142,11 @@ FMatrix UVertMeshInstance::MeshToWorld()
 };
 
 //	Render
+#if U2_RETAIL
 void UVertMeshInstance::Render(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDynamicLight*>* Lights,FRenderInterface* RI)	// (retail: no projectors argument)
+#else
+void UVertMeshInstance::Render(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDynamicLight*>* Lights,TList<FProjectorRenderInfo*>* Projectors,FRenderInterface* RI)
+#endif
 {
 	guard(UVertMesh::Render);
 
@@ -1233,7 +1285,11 @@ void UVertMeshInstance::Render(FDynamicActor* Owner,FLevelSceneNode* SceneNode,T
 	}
 	else
 	{
+#if U2_RETAIL
 		INT LightsLimit = 8;	// (retail: the stock loop stops at 8 lights)
+#else
+		INT LightsLimit = Actor->MaxLights; 
+#endif
 		INT	NumHardwareLights = 0;
 		// Set lights.
 		RI->EnableLighting(1,0,1,NULL,SceneNode->Viewport->Actor->RendMap == REN_LightingOnly,Owner->BoundingSphere);
@@ -1282,7 +1338,11 @@ void UVertMeshInstance::Render(FDynamicActor* Owner,FLevelSceneNode* SceneNode,T
 		// Draw if the section has any visible triangles at this LOD level.		
 		if( DynSectionFaces(SectionIndex) && VertMesh->LODChunks[LodIdx].Sections(SectionIndex).TotalFaces ) //#DEBUG 
 		{									
+#if U2_RETAIL
 				UMaterial*	Material = ((UVertMeshInstance*)VertMesh->MeshGetInstance(Actor))->GetMaterial( VertMesh->MeshMaterials(Section.MaterialIndex).MaterialIndex, Actor );
+#else
+				UMaterial*	Material = VertMesh->MeshGetInstance(Actor)->GetMaterial( VertMesh->MeshMaterials(Section.MaterialIndex).MaterialIndex, Actor );
+#endif
 				if( SceneNode->Viewport->IsWire() || bForceWireframe ) // Wireframe.
 				{
 					DECLARE_STATIC_UOBJECT(

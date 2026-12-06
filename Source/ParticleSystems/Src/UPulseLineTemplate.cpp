@@ -44,7 +44,11 @@ INT UPulseLineTemplate::Render( FDynamicActor* Owner, FLevelSceneNode* Frame, TL
 	FVector  Dir          = Diff.SafeNormal();
 	INT      NumBeams     = appRandRange( (INT)Parent->NumBeams.A, (INT)Parent->NumBeams.B );
 
+#if U2_RETAIL
 	FColor BeamColor = Parent->BeamColor;
+#else
+	FColor BeamColor = Parent->GetBeamColor();
+#endif
 	NOTE(debugf( TEXT("Color  %d, %d, %d %d"), BeamColor.R, BeamColor.G, BeamColor.B, BeamColor.A ););
 	
 	// Update render bounds.
@@ -95,7 +99,11 @@ INT UPulseLineTemplate::Render( FDynamicActor* Owner, FLevelSceneNode* Frame, TL
 	// the main beam renderer
 	FDefaultSpriteRenderer<> SPJ( Frame, Lights, RI, Owner, this, Parent->SpriteJointTexture, Sty2Style(Parent->SpriteJointStyle) );
 
+#if U2_RETAIL
 	FColor SpriteJointColor = Parent->SpriteJointColor;
+#else
+	FColor SpriteJointColor = Parent->GetSpriteColor();
+#endif
 
 	for( INT i=0; i<Joints.Num(); i++)
 	{

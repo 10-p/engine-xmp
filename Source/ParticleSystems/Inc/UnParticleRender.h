@@ -37,7 +37,9 @@ public:
 		UMaterial* Texture, BYTE DrawStyle, UBOOL InZTest = 1
 	)
 	:	Frame(InFrame), Lights(InLights), RI(InRI)
+#if U2_RETAIL
 	,	Stats(InFrame->Viewport->Actor->GetLevel()->Engine->Stats)
+#endif
 	,	Owner(InOwner), Template(InTemplate)
 	,	NumPointsDrawn(0), TotalPointsDrawn(0)
 	{
@@ -63,7 +65,11 @@ public:
 			FinalBlend->AlphaRef			= 0;
 			break;
 		case STYLE_Translucent:
+#if U2_RETAIL
 			FinalBlend->FrameBufferBlending = FB_Brighten;	// (so the retail game: 6)
+#else
+			FinalBlend->FrameBufferBlending = FB_ShadowBlend;
+#endif
 			FinalBlend->Material			= Material;
 			FinalBlend->TwoSided			= 1;
 			FinalBlend->ZWrite				= 0;
@@ -90,7 +96,11 @@ public:
 			FinalBlend->AlphaRef			= 0;
 			break;
 		case STYLE_Brighten:
+#if U2_RETAIL
 			FinalBlend->FrameBufferBlending = FB_Translucent;	// (so the retail game: 4)
+#else
+			FinalBlend->FrameBufferBlending = FB_Brighten;
+#endif
 			FinalBlend->Material			= Material;
 			FinalBlend->TwoSided			= 1;
 			FinalBlend->ZWrite				= 0;
@@ -100,6 +110,17 @@ public:
 			break;
 		case STYLE_Darken:
 			FinalBlend->FrameBufferBlending = FB_Darken;
+#if !U2_RETAIL
+			FinalBlend->Material			= Material;
+			FinalBlend->TwoSided			= 1;
+			FinalBlend->ZWrite				= 0;
+			FinalBlend->ZTest				= InZTest;
+			FinalBlend->AlphaTest			= 0;
+			FinalBlend->AlphaRef			= 0;
+			break;
+		case STYLE_TrueTranslucent:
+			FinalBlend->FrameBufferBlending = FB_Translucent;
+#endif
 			FinalBlend->Material			= Material;
 			FinalBlend->TwoSided			= 1;
 			FinalBlend->ZWrite				= 0;
@@ -166,7 +187,11 @@ protected:
 		)
 		{
 			NOTE(debugf(TEXT("Flushing: %d %d %d %d"),RequiredMinIB,GetIndexCount(),RequiredMinVB,GetVertexCount()));
+#if U2_RETAIL
 			ParticleStats(Stats).Flushes++;
+#else
+			GStats.DWORDStats(GEngineStats.STATS_Particle_Flushes)++;
+#endif
 			Render();
 			delete SpriteVertices;
 			delete SpriteIndices;
@@ -497,7 +522,9 @@ protected:
 	FLevelSceneNode* Frame;
 	TList<FDynamicLight*>* Lights;
 	FRenderInterface* RI;
+#if U2_RETAIL
 	class FStats* Stats;	// (the engine's: UEngine::Stats)
+#endif
 
 	FDynamicActor* Owner;
 	UParticleTemplate* Template;

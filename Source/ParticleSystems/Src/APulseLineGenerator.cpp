@@ -15,6 +15,7 @@ void APulseLineGenerator::Spawned()
 //------------------------------------------------------------------------------
 static FVector GetNodeLocation( AActor* MeshOwner, const TCHAR* NodeName )
 {
+#if U2_RETAIL
 	UMesh* Mesh = MeshOwner->Mesh;
 	if(!Mesh)	return FVector(0,0,0);
 	UMeshInstance* MInst = Mesh->MeshGetInstance(MeshOwner);
@@ -22,13 +23,25 @@ static FVector GetNodeLocation( AActor* MeshOwner, const TCHAR* NodeName )
 	HMeshNode Node = MInst->GetNodeNamed(NodeName,0);
 	if(!Node)	return FVector(0,0,0);
 	return MInst->NodeGetTranslation(Node,MESHNODEREL_World);
+#else
+	return FVector(0,0,0);
+#endif
 }
 
 //------------------------------------------------------------------------------
+#if U2_RETAIL
 void APulseLineGenerator::Render( FDynamicActor* Owner, FLevelSceneNode* Frame, TList<FDynamicLight*>* Lights, FRenderInterface* RI )
+#else
+void APulseLineGenerator::InitTemplates()
+#endif
 {
+#if U2_RETAIL
 	guard(APulseLineGenerator::Render);
 	NOTE(debugf(TEXT("APulseLineGenerator::Render")));
+#else
+	guard(APulseLineGenerator::InitTemplates);
+	NOTE(debugf(TEXT("APulseLineGenerator::InitTemplates")));
+#endif
 
 	for( INT i=0; i<Connections.Num(); i++ )
 	{
@@ -54,6 +67,18 @@ void APulseLineGenerator::Render( FDynamicActor* Owner, FLevelSceneNode* Frame, 
 		for( INT i=0; i<Connections.Num(); i++ )
 			AddTemplate( CastChecked<UParticleTemplate>(StaticConstructObject( TemplateClass, this )) );
 	}
+#if !U2_RETAIL
+	unguard;
+}
+
+//------------------------------------------------------------------------------
+void APulseLineGenerator::Render( FDynamicActor* Owner, FLevelSceneNode* Frame, TList<FDynamicLight*>* Lights, FRenderInterface* RI )
+{
+	guard(APulseLineGenerator::Render);
+	NOTE(debugf(TEXT("APulseLineGenerator::Render")));
+
+	InitTemplates();
+#endif
 
 	Super::Render(Owner,Frame,Lights,RI);
 
@@ -75,6 +100,27 @@ AParticleGenerator* APulseLineGenerator::Duplicate( ULevel* Level )
 
 	unguard;
 }
+#if !U2_RETAIL
+void APulseLineGenerator::execUpdateRenderBoundingBox( FFrame& Stack, RESULT_DECL )
+{
+	guard(APulseLineGenerator::execUpdateRenderBoundingBox);
+	NOTE(debugf(TEXT("APulseLineGenerator::execUpdateRenderBoundingBox")));
+
+	P_FINISH;
+	
+	InitTemplates();
+	for( INT i=0; i<Connections.Num(); i++ )
+	{
+		UParticleTemplate* Template = ParticleTemplates(i);
+		Template->Extents = FBox(0);
+		Template->Extents += Connections(i).Start;
+		Template->Extents += Connections(i).End;
+	}
+	ClearRenderData();
+
+	unguardexec;
+}
+#endif
 
 
 IMPLEMENT_CLASS(APulseLineGenerator);

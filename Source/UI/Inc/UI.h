@@ -109,6 +109,9 @@ enum AccessorMasks
 #define MAX_BIT_REALCOMPONENT				(MAX_BIT_COMPONENT+0)
 #define MAX_BIT_IMAGECOMPONENTBASE			(MAX_BIT_REALCOMPONENT+0)
 #define MAX_BIT_TEXTCOMPONENTBASE			(MAX_BIT_REALCOMPONENT+0)
+#if !U2_RETAIL
+	ACCESSOR_State						=BIT(MAX_BIT_CONTAINER+0),
+#endif
 
 	//MultiStateComponent
 #define MAX_BIT_MULTISTATECOMPONENT			(MAX_BIT_CONTAINER+1)
@@ -198,6 +201,9 @@ enum AccessorMasks
 	ACCESSOR_SelectorPostSelect			=BIT(MAX_BIT_CONTAINER+4),
 	ACCESSOR_SelectorLocked				=BIT(MAX_BIT_CONTAINER+5),
 	ACCESSOR_SelectorModify				=BIT(MAX_BIT_CONTAINER+6),	// note: this is shared by selectoritem, so if we add additional accessors to label this will start causing us problems.
+#if !U2_RETAIL
+	ACCESSOR_SelectorModifyIndex		=BIT(MAX_BIT_CONTAINER+7),	// (same applies)
+#endif
 #define MAX_BIT_SELECTOR					(MAX_BIT_CONTAINER+8)
 
 	//Slider

@@ -1,5 +1,7 @@
 #include "ParticleSystems.h"
+#if U2_RETAIL
 #include "ParticleLegendMesh.h"
+#endif
 
 // Fix ARL: Most of this really needs to be factored out to a separate class with ParticleSalamander.
 
@@ -20,6 +22,7 @@ void AParticleRadiator::ParticleTick( FLOAT DeltaSeconds, FVector& Location, FRo
 	// Get the appropriate actor to use the mesh from.
 	//
 
+#if U2_RETAIL
 	AActor* Owner = MeshOwner ? MeshOwner : this;
 
 	//
@@ -82,8 +85,31 @@ void AParticleRadiator::ParticleTick( FLOAT DeltaSeconds, FVector& Location, FRo
 	if(!ModelTris) RADIATOR_ERROR("ModelTris don't exist");
 
 	FCoords MeshCoords = GMath.UnitCoords * (Owner->Location + Owner->PrePivot) * Owner->Rotation * FScale(Owner->DrawScale3D * Owner->DrawScale, 0.f, SHEER_None);
+#else
+	AActor* SklOwner = MeshOwner ? MeshOwner : this;
+	if(bStopIfHidden && SklOwner->bHidden)
+		return;
+
+	//
+	// Get mesh data.
+	//
+
+	USkeletalMesh* SklMesh = Cast<USkeletalMesh>(SklOwner->Mesh);
+	if(!SklMesh) RADIATOR_ERROR("Mesh not set");
+
+	USkeletalMeshInstance* SklMeshInstance = CastChecked<USkeletalMeshInstance>(SklMesh->MeshGetInstance(SklOwner));
+	if(!SklMeshInstance) RADIATOR_ERROR("MeshInstance not set");
+	FMatrix MeshToWorld = SklMeshInstance->MeshToWorld();
+
+	if(!SklMesh->LODModels.Num()) RADIATOR_ERROR("No LOD levels");
+	FStaticLODModel* Model = &SklMesh->LODModels( Min( LODLevel, SklMesh->LODModels.Num()-1 ) );
+	INT NumWedges = Model->SmoothStreamWedges;
+
+	clock(GStats.DWORDStats(GEngineStats.STATS_Particle_RadiatorTick));
+#endif
 
 	FMemMark Mark(GMem);
+#if U2_RETAIL
 	FVector* Points = New<FVector>(GMem,Entity->EntityGetPointCount());
 
 	GLM::SEntModelVertex* ModelVerts = Entity->EntityGetModel()->ModelGetVertices();
@@ -91,6 +117,12 @@ void AParticleRadiator::ParticleTick( FLOAT DeltaSeconds, FVector& Location, FRo
 	GLM::CEntVertexEval Eval;
 	Eval.mPoints.Init( GLM::ENTVEBF_Evaluate, (GLM::VVec3*)Points, NULL, 0, Entity->EntityGetPointCount() );
 	Entity->EntityVertexEval(Eval);
+#else
+	FVector* Verts=NULL;
+	INT NumFaces=0;
+
+	UBOOL bMeshInitialized=false;
+#endif
 
 	//
 	// Scale the volume based on the global ParticleDensity value from MinVolume to Volume.
@@ -135,6 +167,22 @@ void AParticleRadiator::ParticleTick( FLOAT DeltaSeconds, FVector& Location, FRo
 
 			// Get a new (initialized) Particle from the ParticleManager.
 			UParticle* Particle = Template->GetParticle();
+#if !U2_RETAIL
+			if( !bMeshInitialized )
+			{
+				bMeshInitialized=true;
+
+				// GetMeshVerts for skeletal meshes returns vertices in order of vertex buffer (i.e wedges; textured vertices.)
+				Verts = New<FVector>(GMem,NumWedges);
+				SklMeshInstance->GetMeshVerts( SklOwner, Verts, sizeof(FVector), NumWedges );
+
+				// Ensure lazy arrays are loaded.
+				Model->Wedges.Load();
+				Model->Faces.Load();
+
+				NumFaces = Model->Faces.Num();
+			}
+#endif
 
 			// Select triangle.
 			switch( TriSelectMethod )
@@ -144,6 +192,7 @@ void AParticleRadiator::ParticleTick( FLOAT DeltaSeconds, FVector& Location, FRo
 			case TS_Indexed:	iTri = TriIndices(iIndex++ % TriIndices.Num());		break;
 			case TS_RandIndex:	iTri = TriIndices(appRand() % TriIndices.Num());	break;
 			}
+#if U2_RETAIL
 			iTri = (DWORD)iTri % ModelTris->TrisGetTriangleCount();
 			GLM::SEntModelTrisTri* Tri = &ModelTris->TrisGetTriangles()[iTri];
 
@@ -155,6 +204,15 @@ void AParticleRadiator::ParticleTick( FLOAT DeltaSeconds, FVector& Location, FRo
 			A = GolemToUnreal(A).TransformPointBy(MeshCoords);
 			B = GolemToUnreal(B).TransformPointBy(MeshCoords);
 			C = GolemToUnreal(C).TransformPointBy(MeshCoords);
+#else
+			iTri = iTri % NumFaces;
+			FMeshFace& Face = Model->Faces(iTri);
+
+			// Get current tri vert locations.
+			FVector A = MeshToWorld.TransformFVector( Verts[ Face.iWedge[0] ] );
+			FVector B = MeshToWorld.TransformFVector( Verts[ Face.iWedge[1] ] );
+			FVector C = MeshToWorld.TransformFVector( Verts[ Face.iWedge[2] ] );
+#endif
 
 			// Calculate the spawn location.
 			FVector P;
@@ -178,7 +236,12 @@ void AParticleRadiator::ParticleTick( FLOAT DeltaSeconds, FVector& Location, FRo
 			}
 
 			// Calculate the tri's normal vector.
+#if U2_RETAIL
 			FVector Normal = ((B - A) ^ (C - B)).SafeNormal();
+#else
+			FVector Normal = ((A - B) ^ (C - A)) * 1000.f;
+			Normal = Normal / appSqrt( Normal.SizeSquared() + 0.0001f );
+#endif
 
 			// Set initial position and direction.
 			Template->SetParticleDirection( Particle, Normal );
@@ -198,9 +261,14 @@ void AParticleRadiator::ParticleTick( FLOAT DeltaSeconds, FVector& Location, FRo
 		}
 	}
 
+#if U2_RETAIL
 	Entity->EntitySetOriginCoords( OriginCoords );
+#endif
 
 	Mark.Pop();
+#if !U2_RETAIL
+	unclock(GStats.DWORDStats(GEngineStats.STATS_Particle_RadiatorTick));
+#endif
 
 	unguardf(( TEXT("(%s)"), GetFullName() ));
 }

@@ -22,6 +22,28 @@ void UForce::RemoveTemplate( UParticleTemplate* T, UBOOL bNoRemove )
 	NOTE(debugf(TEXT("(%s)UForce::RemoveTemplate( %s )"), GetFullName(), T ? T->GetFullName() : TEXT("None") ));
 	if( !bNoRemove ) AffectedTemplates.RemoveItem( T );
 	T->NotifyForceDetachment( this );
+#if !U2_RETAIL
+	unguard;
+}
+
+//------------------------------------------------------------------------------
+void UForce::AddExternalTemplate( UParticleTemplate* T )
+{
+	guard(UForce::AddExternalTemplate);
+	NOTE(debugf(TEXT("(%s)UForce::AddExternalTemplate( %s )"), GetFullName(), T ? T->GetFullName() : TEXT("None") ));
+	AddTemplate(T);
+	NotifyExternallyAttached(T);
+	unguard;
+}
+
+//------------------------------------------------------------------------------
+void UForce::RemoveExternalTemplate( UParticleTemplate* T, UBOOL bNoRemove )
+{
+	guard(UForce::RemoveExternalTemplate);
+	NOTE(debugf(TEXT("(%s)UForce::RemoveExternalTemplate( %s )"), GetFullName(), T ? T->GetFullName() : TEXT("None") ));
+	RemoveTemplate(T,bNoRemove);
+	NotifyExternallyDetached(T);
+#endif
 	//bIterateAll = (AffectedTemplates.Num() == 0);	// This causes badness when things are getting all cleaned up (Force becomes global before being deleted).
 	unguard;
 }
@@ -153,6 +175,34 @@ void UForce::execRemoveTemplate( FFrame& Stack, RESULT_DECL )
 	
 	unguard;
 }
+#if !U2_RETAIL
+void UForce::execAddExternalTemplate( FFrame& Stack, RESULT_DECL )
+{
+	guard(UForce::execAddExternalTemplate);
+	NOTE(debugf(TEXT("UForce::execAddExternalTemplate")));
+
+	P_GET_OBJECT(UParticleTemplate,T);
+	P_FINISH;
+
+	AddExternalTemplate( T );
+	
+	unguard;
+}
+
+//------------------------------------------------------------------------------
+void UForce::execRemoveExternalTemplate( FFrame& Stack, RESULT_DECL )
+{
+	guard(UForce::execRemoveExternalTemplate);
+	NOTE(debugf(TEXT("UForce::execRemoveExternalTemplate")));
+
+	P_GET_OBJECT(UParticleTemplate,T);
+	P_FINISH;
+
+	RemoveExternalTemplate( T );
+	
+	unguard;
+}
+#endif
 
 
 IMPLEMENT_CLASS(UForce);

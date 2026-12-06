@@ -18,6 +18,7 @@
 
 // (Both are native classes of the retail Engine.u: the stock DLL exports their PrivateStaticClass.
 // XMP's Engine had neither, so nothing registered them.)
+#if U2_RETAIL
 IMPLEMENT_CLASS(AStatLog);
 IMPLEMENT_CLASS(AStatLogFile);
 
@@ -380,6 +381,7 @@ void AStatLogFile::execFileLog( FFrame& Stack, RESULT_DECL )
 
 	unguardexec;
 }
+#endif
 
 /*-----------------------------------------------------------------------------
 	The end.

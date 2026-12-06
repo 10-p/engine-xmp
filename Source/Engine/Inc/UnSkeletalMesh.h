@@ -21,7 +21,11 @@
 class USkeletalMesh;
 class USkeletalMeshInstance;
 class UMeshAnimation;
+#if U2_RETAIL
 struct MotionChunk;	// (a struct in the stock DLL's names)
+#else
+class MotionChunk;
+#endif
 
 #if !U2_RETAIL	// (not in the stock Engine.dll, not even the name: build 829's skeletal mesh has no skin stream)
 //
@@ -661,9 +665,15 @@ struct MotionChunkDigestInfo
 };
 
 // Individual animation;  subgroup of bones with compressed animation.
+#if U2_RETAIL
 struct MotionChunk
+#else
+class MotionChunk
+#endif
 {
+#if U2_RETAIL
 public:
+#endif
 public:
 	FVector RootSpeed3D;  // Net 3d speed.
 	FLOAT   TrackTime;    // Total time (Same for each track.)
@@ -977,8 +987,13 @@ class ENGINE_API USkeletalMeshInstance : public ULodMeshInstance
 	// Golem meshes (UnLegendMesh.h) - so this class is legacy there. The layout is the stock constructor's
 	// (0x10343040) and Serialize's (0x10438520); members are named after XMP's where the type, the order and the
 	// initial value agree, RetailUnknown<offset> otherwise.
+#if U2_RETAIL
 	TArray<UMeshAnimation*>		AnimObjects;		// 0x74: the linked animations (SetSkelAnim); MeshAnimIndex indexes it
+#else
+	FSkinVertexStream     SkinStream; // All other buffers - index- and rigid-parts vertex buffers - don't change so can reside with the mesh.
+#endif
 	TArray<MeshAnimLinkup>		AnimLinkups;		// 0x80: their bone links, index for index (GetFrame)
+#if U2_RETAIL
 	INT							RetailUnknown8c;
 	INT							RootMotionMode;		// 0x90 (set by LockRootMotion, read by GetFrame)
 	FVector						RootLocation;		// 0x94
@@ -994,6 +1009,16 @@ class ENGINE_API USkeletalMeshInstance : public ULodMeshInstance
 	FCoords						NewRootTrafo;		// 0x18c
 	INT							CurrentLODVerts;	// 0x1bc: vertices of the LOD level SectionLODs hold (-1000 at first; Render)
 	TArray<FSkelSectionLOD>		SectionLODs;		// 0x1c0: per smooth section (Render)
+#else
+	TArray <FCoords>   SpaceBases; 
+	
+	// Temporary storage of intermediate FCoords.
+	FCoords            CachedMeshTrafo; // Transforms CachedFCoords into world space
+
+	// LOD	
+	INT CurrentLODLevel;     // Index into LODModels.
+	FLOAT LastLodFactor;     // last computed LOD factor ( using which, LOD model was chosen )
+#endif
 	TArray<MeshAnimChannel>		Blends;				// 0x1cc (items of 0x60 bytes)
 	TArray<MeshBoneScaler>		Scalers;			// 0x1d8 (0x3c)
 	TArray<MeshBoneDirector>	Directors;			// 0x1e4 (0x2c)
@@ -1012,8 +1037,16 @@ class ENGINE_API USkeletalMeshInstance : public ULodMeshInstance
 	FName						PrevSeq;			// 0x240
 	TArray<FVector>				DebugPivots;		// 0x244
 	TArray<INT>					DebugParents;		// 0x250
+#if U2_RETAIL
 	TArray<BYTE>				DebugInfluences;	// 0x25c: per point its number of influences (GetFrame, for Render)
+#else
+	TArray <FVisNormal> DebugInfluences;
+
+	// Editor/debugging rendering mode flags.
+	INT              ForcedLodModel;  // Force drawing of a specific lodmodel -1    if > 0.
+#endif
 	UBOOL						bForceRefpose;		// 0x268 (GetFrame)
+#if U2_RETAIL
 	INT							RetailUnknown26c;
 	TArray<FCoords>				SpaceBases;			// 0x270
 	TArray<FCoords>				CachedSpaceBases;	// 0x27c: SpaceBases as GetFrame finished them (bone queries, Render)
@@ -1026,23 +1059,116 @@ class ENGINE_API USkeletalMeshInstance : public ULodMeshInstance
 	INT							RetailUnknown2ec;	// (0 from the constructor: XMP's KSkelIsInitialised by its place)
 	INT							KLastTraceHit;		// 0x2f0 (-1 from the constructor; the index AActor::execKAddImpulse uses)
 	FCoords						RetailUnknown2f4;
+#else
+	UBOOL            bPrintBoneNames; // Force printing of bone names.
+	UBOOL            bDisplayNormals; // Force drawing of influences-count-colored normals.
+	
+	// Root motion control.
+	INT      RootMotionMode;   // >0 : Lock root motion, letting script handle it.
+	FVector  RootLocation;     // Last updated root position that we reported
+	FRotator RootRotation;     // ,, ,,
+	FVector  LastRootLocation;
+	FRotator LastRootRotation;
+	
+	FCoords  LockedLocalTrafo; // Orientation/size/position at last lock from which the root animation plays out.
+	INT      bRootTrafoStale;  // Set if LockedLocalTrafo needs refreshing.
+	INT      bRelockRoot;      // When animation wraps or changes - relock root so no jump-back occurs.
+
+	FCoords LockedRootTrafo; // Locked root bone memory	
+	FCoords PrevRootTrafo;   //
+	FCoords NewRootRaw;      // raw bone 0 fcoords at time of lock
+	FCoords NewRootTrafo;    //
+	
+
+#ifdef WITH_KARMA
+    /* 
+    This means the 'Reference' relative transform (with BBONE_RefPose flag) 
+    for this bone is nothing, and that ALL relative transforms come from a Director.
+    */
+    TArray <UBOOL>              NoRefPose;
+    
+    /* Physics for rag-doll. */
+    TArray <McdModelID>         KSkelModels;
+    TArray <MdtConstraintID>    KSkelJoints;
+    
+    UBOOL                       KSkelIsInitialised;
+    
+    //  BIG FAT HACK! - theres no easy way to tell from a Trace which Bone got hit,
+    //  so we just remember which bone hit last time a linetrace was run...
+    INT                         KLastTraceHit;
+
+	// This is the world-space AABB to use when the skel mesh is in rag-doll.
+	FBox						KSkelBox;
+
+	// Used for 'freeze-ing' ragdoll
+	UBOOL						KFrozen;
+
+	// Used for contacts that lift the skeleton up.
+	TArray <FKBoneLifter>		KBoneLifters;
+
+	// First and last bones in the array which have physics.
+	INT							KPhysRootIndex;
+	INT							KPhysLastIndex;
+
+	// Contains pairs of models that have no collision between them.
+	TMap<QWORD, UBOOL>			KSkelDisableTable; 
+
+	// How long this ragdoll has been physical for.
+	FLOAT						KRagdollAge;
+
+	// Time (KRagdollAge) at which we need to relax our limits again.
+	FLOAT						KRelaxLimitTime;
+	UBOOL						KLimitsAreReduced;
+
+	// Time that the next convulsion will start.
+	FLOAT						KNextConvulsionTime;
+#endif
+	
+	// Object interface.
+	void Serialize( FArchive& Ar );
+#endif
 
 	USkeletalMeshInstance()
 	{
 		CachedMesh = NULL;
+#if U2_RETAIL
 		RetailUnknown2ec = 0;
 		KLastTraceHit = -1;
+#else
+#ifdef WITH_KARMA
+        KSkelIsInitialised = 0;
+        KLastTraceHit = -1;
+#endif
+#endif
 	}
 
 	// The functions the stock Engine.dll has (its exports, with their parameters).
+#if U2_RETAIL
 	void Serialize( FArchive& Ar );
 	void Destroy();
 	void PostLoad();
+#else
+#ifdef WITH_KARMA
+	virtual void Destroy();
+#endif
+#endif
 	UBOOL UpdateAnimation( FLOAT DeltaSeconds );
 	UBOOL PlayAnim( INT Channel,FName SequenceName, FLOAT InRate, FLOAT InTweenTime, UBOOL InLooping );
+#if U2_RETAIL
 	UBOOL SetBlendParams( INT Channel, FLOAT BlendAlpha, FLOAT InTime, FLOAT OutTime, FName StartBoneName );
 	UBOOL SetSkelAnim( UMeshAnimation* NewAnimation );
+#else
+	UBOOL SetBlendParams(INT Channel, FLOAT BlendAlpha, FLOAT InTime, FLOAT OutTime, FName StartBoneName, UBOOL bGlobalPose );
+	UBOOL SetSkelAnim( UMeshAnimation* NewAnimation, USkeletalMesh* NewMesh ); // Link in a new animation object to the meshinstance.	
+#endif
 	void ClearSkelAnims();
+#if !U2_RETAIL
+	UBOOL BlendAnim(HMeshAnim InAnim, FLOAT InRate, FLOAT InTweenTime, UBOOL InLooping);
+
+	virtual void  ActualizeAnimLinkups();
+
+	void  SetMesh(UMesh* InMesh );
+#endif
 	INT GetAnimCount();
 	HMeshAnim GetAnimIndexed( INT InIndex );
 	HMeshAnim GetAnimNamed( FName InName );
@@ -1054,6 +1180,7 @@ class ENGINE_API USkeletalMeshInstance : public ULodMeshInstance
 	INT AnimGetNotifyCount( HMeshAnim InAnim );
 	FLOAT AnimGetNotifyTime( HMeshAnim InAnim, INT InNotifyIndex );
 	const TCHAR* AnimGetNotifyText( HMeshAnim InAnim, INT InNotifyIndex );
+#if U2_RETAIL
 	FName AnimGetNotifyFunction( HMeshAnim InAnim, INT InNotifyIndex );
 	UMeshAnimation* FindAnimObjectForSequence( FName SeqName );
 	UBOOL AnimForcePose( FName SeqName, FLOAT AnimFrame, INT Channel );
@@ -1068,10 +1195,62 @@ class ENGINE_API USkeletalMeshInstance : public ULodMeshInstance
 	FLOAT GetActiveAnimRate( INT Channel );
 	FLOAT GetActiveAnimFrame( INT Channel );
 	UMaterial* GetTexture( INT Count, AActor* Owner );
+#else
+	UAnimNotify* AnimGetNotifyObject(HMeshAnim InAnim, INT InNotifyIndex);
+	// change to void* => AnimGetNotifyObject() ? #debug
+
+	virtual UMeshAnimation* FindAnimObjectForSequence( FName SeqName );
+	virtual UBOOL AnimForcePose( FName SeqName, FLOAT AnimFrame, FLOAT Delta, INT Channel = 0 );
+	virtual void ForceBoneRefresh();
+
+	virtual UMeshAnimation* CurrentSkelAnim( INT channel );
+
+	UBOOL IsAnimTweening( INT Channel=0);	
+	UBOOL IsAnimLooping( INT Channel=0);
+	UBOOL IsAnimPastLastFrame( INT Channel=0);
+	UBOOL AnimStopLooping( INT Channel=0);
+
+	FName GetActiveAnimSequence(INT Channel=0);
+	FLOAT GetActiveAnimRate(INT Channel=0);
+	FLOAT GetActiveAnimFrame(INT Channel=0);
+	
+	// TODO -clean up texture retrieval logic - some sources obsolete?
+	UMaterial* GetMaterial( INT Count, AActor* Owner )
+	{
+		guardSlow(UMesh::GetMaterial);
+		if( Owner && Owner->GetSkin( Count ) )
+			return Owner->GetSkin( Count );
+		else if( Count!=0 && ((ULodMesh*)GetMesh())->Materials.Num() > Count )
+			return ((ULodMesh*)GetMesh())->Materials(Count);
+		else if( Owner && Owner->Skins.Num() )
+			return Owner->Skins(0);
+		else if( Count>=0 &&((ULodMesh*)GetMesh())->Materials.Num() > Count )
+			return ((ULodMesh*)GetMesh())->Materials(Count);
+		else if( Count >= ((ULodMesh*)GetMesh())->Materials.Num() && ((ULodMesh*)GetMesh())->Materials.Num()>0 )
+			return ((ULodMesh*)GetMesh())->Materials(0);
+		else
+			return NULL;
+		unguardSlow;
+	}
+#endif
 	void GetFrame( AActor* Owner, FLevelSceneNode* SceneNode, FVector* ResultVerts, INT Size, INT& LODRequest, DWORD TaskFlag );
 	void GetMeshVerts( AActor* Owner, FVector* ResultVerts, INT Size, INT& LODRequest );
+#if !U2_RETAIL
+	FLOAT GetAnimRateOnChannel(INT Channel);
+
+	// Get Verts & Normals or Bones & Normals for the current pose (interleaved.)
+	INT GetMeshVertsAndNormals( AActor* Owner, TArray<FVector>* Result );
+	INT GetMeshJointsAndNormals( AActor* Owner, TArray<FVector>* Result, INT BoneDepth=0 );
+#endif
 	FMatrix MeshToWorld();
+#if U2_RETAIL
 	void Render( FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDynamicLight*>* Lights,FRenderInterface* RI );
+#else
+	void Render(FDynamicActor* Owner,FLevelSceneNode* SceneNode,TList<FDynamicLight*>* Lights,TList<FProjectorRenderInfo*>* Projectors,FRenderInterface* RI);
+	
+	virtual void MeshSkinVertsCallback( void* Dest );
+	virtual INT ActiveVertStreamSize();
+#endif
 	void MeshBuildBounds();
 	void SetScale( FVector NewScale );
 	FBox GetRenderBoundingBox( const AActor* Owner );
@@ -1089,16 +1268,29 @@ class ENGINE_API USkeletalMeshInstance : public ULodMeshInstance
 	INT MatchRefBone( FName StartBoneName );
 	UBOOL ValidateAnimChannel( INT TestChannel );
 	INT GetAnimChannelCount();
+#if !U2_RETAIL
+	UBOOL   IsAnimating(INT Channel);
+	UBOOL	StopAnimating( UBOOL ClearAll = false );
+	UBOOL   FreezeAnimAt( FLOAT Time, INT Channel );
+#endif
 	UBOOL SetBoneScale( INT Slot, FLOAT BoneScale, FName BoneName );
 	UBOOL SetBoneLocation( FName BoneName, FVector BoneTrans, FLOAT Alpha );
 	UBOOL SetBoneRotation( FName BoneName, FRotator BoneTurn, INT Space, FLOAT Alpha );
+#if U2_RETAIL
 	UBOOL SetBoneDirection( FName BoneName, FRotator BoneTurn, FVector BoneTrans, FLOAT Alpha );
+#else
+	UBOOL   SetBoneDirection( FName BoneName, FRotator BoneTurn, FVector BoneTrans, FLOAT Alpha, INT Space );
+#endif
 	void SetAnimRate( INT Channel, FLOAT NewRate );
 	void ForceAnimRate( INT Channel, FLOAT NewRate );
 	FLOAT GetBlendAlpha( INT Channel );
 	void SetBlendAlpha( INT Channel, FLOAT NewAlpha );
 	FLOAT GetAnimFrame( INT Channel );
+#if U2_RETAIL
 	void SetAnimFrame( INT Channel, FLOAT NewFrame );
+#else
+	void SetAnimFrame(INT Channel, FLOAT NewFrame, INT UnitFlag=0 );
+#endif
 	void CopyAnimation( INT SrcChannel, INT DestChannel );
 	void UpdateBlendAlpha( INT Channel, FLOAT GoalAlpha, FLOAT StepSize );
 	FName GetAnimSequence( INT Channel );
@@ -1114,26 +1306,69 @@ class ENGINE_API USkeletalMeshInstance : public ULodMeshInstance
 class ENGINE_API USkeletalMesh : public ULodMesh
 {
 	DECLARE_CLASS(USkeletalMesh, ULodMesh, CLASS_SafeReplace, Engine)
+#if !U2_RETAIL
+	TLazyArray<FVector>			RawVerts;  
+	TLazyArray<FMeshNorm>       RawNormals;  
+	TLazyArray<FMeshWedge>		RawWedges;
+	TLazyArray<VTriangle>		RawFaces;
+	TLazyArray<FVertInfluence>  RawInfluences;
+	TLazyArray<_WORD>           RawCollapseWedges;
+	TLazyArray<_WORD>           RawFaceLevel;
+
+	// Skeletal specific data
+	TArray<FMeshBone>       RefSkeleton;   // Reference skeleton.
+	INT SkeletalDepth;  // The max hierarchy depth.
+
+	// Static LOD models
+	TArray<FStaticLODModel> LODModels;
+#endif
 
 	// The retail game's skeletal mesh: mesh version 1, 604 bytes (no raw lazy arrays, no LOD models, no collision
 	// boxes). The layout and the order in the file are the stock constructor's (0x10348c90) and Serialize's
 	// (0x104396e0).
 	TArray<FVector>			Points;				// 0x108
+#if U2_RETAIL
 	TArray<FVector>			NormalPoints;		// 0x114: the points moved along their normals (RenderPreProcess; the skinning)
 	TArray<FMeshBone>		RefSkeleton;		// 0x120
 	TArray<_WORD>			CollapseRemap;		// 0x12c (XMP reads it as legacy data of version 1)
 	INT						SkeletalDepth;		// 0x138
 	TArray<FLODMeshSection>	SmoothSections;		// 0x13c (legacy data in XMP)
 	TArray<FLODMeshSection>	StaticSections;		// 0x148
+#endif
 	TArray<VWeightIndex>	MultiBlends;		// 0x154
 	TArray<VBoneInfluence>	Weights;			// 0x160
 	UMeshAnimation*			DefaultAnim;		// 0x16c
+#if !U2_RETAIL
+	USkeletalMesh*  DefaultRefMesh; // Optional non-similar mesh for animation adjustment.
+#endif
 	FMeshLODChunk			LODChunks[4];		// 0x170
 	TArray<FCoords>			RefBasesInverse;	// 0x220
 	TArray<VertInfIndex>	InfluenceIndex;		// 0x22c
 	TArray<FName>			TagAliases;			// 0x238
 	TArray<FName>			TagNames;			// 0x244
 	TArray<FCoords>			TagCoords;			// 0x250
+#if !U2_RETAIL
+	TArray <FSkelBoneSphere>	BoneCollisionSpheres;
+	TArray <FSkelBoneBox>		BoneCollisionBoxes;
+
+	// Set of UModels that correspond to the BoneCollisionBoxes array.
+	// These have ULodMesh::DrawScale baked in.
+	TArray <UModel*>			BoneCollisionBoxModels; 
+
+	// Karma version of collision data (taken from reference pose). 
+	// Used for PHYS_Karma with skeletal meshes (not PHYS_KarmaRagDoll!)
+	// This has the ULodMesh::DrawScale baked in.
+	UKMeshProps*				KPhysicsProps;	
+
+#ifdef __PSX2_EE__
+	void* PS2Data;
+#endif
+
+	// Object interface.
+	void Serialize( FArchive& Ar );
+	virtual void PostLoad();
+	virtual void Destroy();
+#endif
 
 	USkeletalMesh()
 	{
@@ -1141,16 +1376,53 @@ class ENGINE_API USkeletalMesh : public ULodMesh
 	}
 
 	// The functions the stock Engine.dll has.
+#if U2_RETAIL
 	void Serialize( FArchive& Ar );
 	UClass* MeshGetInstanceClass();
+#else
+	UClass* MeshGetInstanceClass() { return USkeletalMeshInstance::StaticClass(); }
+
+	// Setup-only routines - not concerned with the instance.
+	void ReconstructRawMesh();
+	void GenerateLodModel( INT LodLevel, FLOAT ReductionFactor, FLOAT DistanceFactor, INT MaxInfluences, UBOOL bSlowTaskAllowed );	 
+	// Use the raw NewModel data as a lod level for this mesh.	
+	void InsertLodModel( INT LodLevel, USkeletalMesh* RawMesh, FLOAT DistanceFactor, UBOOL bSlowTaskAllowed );
+
+	// Convert -existing- smooth skin to rigid parts + smooth parts.	
+	void ExtractRigidParts( INT LODModelIndex, INT PartMinVerts, INT MaxParts, UBOOL bDuplicateVerts );
+#endif
 	void CalculateNormals( TArray<FVector>& Normals, UBOOL Displace );
+#if U2_RETAIL
 	void NormalizeInfluences();
+#else
+	void NormalizeInfluences( INT LodLevel );
+#endif
 	INT RenderPreProcess();
 	FBox GetRenderBoundingBox( const AActor* Owner );
 	FSphere GetRenderBoundingSphere( const AActor* Owner );
 	UBOOL SetAttachAlias( FName TagName, FName BoneName, FCoords& AdjustCoords );
+#if !U2_RETAIL
+	UBOOL SetAttachmentLocation(AActor *Actor, AActor *AttachedActor);
+#endif
 	void FlipFaces();
+#if U2_RETAIL
 	UBOOL LineCheck( FCheckResult &Result,AActor* Owner,FVector End,FVector Start,FVector Extent,DWORD ExtraNodeFlags, DWORD TraceFlags );
+#else
+	UBOOL ConformSkeletonTo( USkeletalMesh* SrcMesh );
+    
+	// Reports memory footprint in bytes, for digested data.
+	virtual INT MemFootprint(UBOOL RenderDataOnly=0);	
+	INT LODFootprint( INT LODIndex, UBOOL RenderDataOnly );
+
+	INT		MatchRefBone( FName StartBoneName);
+	
+	FSkelBoneSphere* FindBoneCollisionSphere(FName BoneName);
+
+	virtual UBOOL LineCheck(FCheckResult &Result,AActor* Owner,FVector End,FVector Start,FVector Extent,DWORD ExtraNodeFlags, DWORD TraceFlags);
+	virtual FBox GetCollisionBoundingBox( const AActor* Owner ) const;
+	virtual UBOOL UseCylinderCollision( const AActor* Owner );	
+	virtual UBOOL PointCheck(FCheckResult&	Result, AActor*	Owner, FVector Location, FVector Extent, DWORD ExtraNodeFlags);
+#endif
 };
 
 

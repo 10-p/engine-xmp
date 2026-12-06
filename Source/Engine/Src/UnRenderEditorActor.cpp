@@ -227,6 +227,7 @@ void AActor::RenderEditorSelected(FLevelSceneNode* SceneNode,FRenderInterface* R
 	unguard;
 }
 
+#if U2_RETAIL
 #if defined(WITH_KARMA) && !U2_RETAIL	// (the retail one, stock 0x104030f0, is in KConstraint.cpp)
 // (Retail, stock 0x104030f0: lines to the two constrained actors; the retail constraint names no bones.)
 void AKConstraint::RenderEditorSelected(FLevelSceneNode* SceneNode,FRenderInterface* RI, FDynamicActor* FDA)
@@ -248,6 +249,66 @@ void AKConstraint::RenderEditorSelected(FLevelSceneNode* SceneNode,FRenderInterf
 	Super::RenderEditorSelected(SceneNode,RI,FDA);
 	unguard;
 }
+#endif
+#else
+#ifdef WITH_KARMA
+void AKConstraint::RenderEditorSelected(FLevelSceneNode* SceneNode,FRenderInterface* RI, FDynamicActor* FDA)
+{
+	guard(AKConstraint::RenderEditorSelected);
+
+	if( SceneNode->Viewport->Actor->ShowFlags&SHOW_EventLines )
+	{
+		UEngine* Engine = SceneNode->Viewport->GetOuterUClient()->Engine;
+		FLineBatcher LineBatcher(RI);
+		if(KConstraintActor1)
+		{
+			FVector endLocation = KConstraintActor1->Location;			
+
+			// If we are connected to a named bone, draw the line to inidcate this.
+			if(	KConstraintBone1 != NAME_None &&
+				KConstraintActor1->MeshInstance && 
+				KConstraintActor1->MeshInstance->IsA(USkeletalMeshInstance::StaticClass()) )
+			{
+				USkeletalMeshInstance* inst = Cast<USkeletalMeshInstance>(KConstraintActor1->MeshInstance);
+				INT boneIx = inst->MatchRefBone(KConstraintBone1);
+				
+				if(boneIx != INDEX_NONE)
+				{
+					FCoords boneCoords = inst->GetBoneCoords(boneIx);
+					endLocation = boneCoords.Origin;
+				}
+			}
+
+			LineBatcher.DrawLine( Location, endLocation, Engine->C_ConstraintLine );
+		}
+
+		if(KConstraintActor2)
+		{
+			FVector endLocation = KConstraintActor2->Location;			
+
+			// If we are connected to a named bone, draw the line to inidcate this.
+			if(	KConstraintBone2 != NAME_None &&
+				KConstraintActor2->MeshInstance && 
+				KConstraintActor2->MeshInstance->IsA(USkeletalMeshInstance::StaticClass()) )
+			{
+				USkeletalMeshInstance* inst = Cast<USkeletalMeshInstance>(KConstraintActor2->MeshInstance);
+				INT boneIx = inst->MatchRefBone(KConstraintBone2);
+
+				if(boneIx != INDEX_NONE)
+				{
+					FCoords boneCoords = inst->GetBoneCoords(boneIx);
+					endLocation = boneCoords.Origin;
+				}
+			}
+
+			LineBatcher.DrawLine( Location, endLocation, Engine->C_ConstraintLine );
+		}
+	}
+
+	Super::RenderEditorSelected(SceneNode,RI,FDA);
+	unguard;
+}
+#endif
 #endif
 
 void AActor::RenderEditorInfo(FLevelSceneNode* SceneNode,FRenderInterface* RI, FDynamicActor* FDA)
@@ -278,7 +339,11 @@ void AActor::RenderEditorInfo(FLevelSceneNode* SceneNode,FRenderInterface* RI, F
 	if( SceneNode->Viewport->Actor->ShowFlags&SHOW_ActorInfo && DrawType==DT_Sprite )
 	{
 		// Information
+#if U2_RETAIL
 		FCanvasUtil	CanvasUtil(SceneNode->Viewport,SceneNode->Viewport->RI);
+#else
+		FCanvasUtil	CanvasUtil(&SceneNode->Viewport->RenderTarget,SceneNode->Viewport->RI);
+#endif
 		FPlane P = SceneNode->Project(
 			Location
 			+ FVector( 
@@ -305,7 +370,11 @@ void AActor::RenderEditorInfo(FLevelSceneNode* SceneNode,FRenderInterface* RI, F
 	{
 		// Icon View
 		static UTexture* SActor = Cast<UTexture>(UObject::StaticFindObject( UTexture::StaticClass(), ANY_PACKAGE, TEXT("Engine.S_Actor") ));
+#if U2_RETAIL
 		FCanvasUtil	CanvasUtil(SceneNode->Viewport,SceneNode->Viewport->RI);
+#else
+		FCanvasUtil	CanvasUtil(&SceneNode->Viewport->RenderTarget,SceneNode->Viewport->RI);
+#endif
 		FPlane P = SceneNode->Project(Location);
 		FVector C = CanvasUtil.ScreenToCanvas.TransformFVector(P);
 

@@ -14,7 +14,11 @@
 
 =============================================================================*/
 
+#if U2_RETAIL
 #define LODMESH_VERSION 1	/* (the retail game's: stock ULodMesh::Serialize stamps 1) */
+#else
+#define LODMESH_VERSION 4
+#endif
 
 // Forward declarations.
 class ULodMesh;
@@ -523,12 +527,16 @@ class ENGINE_API ULodMeshInstance : public UMeshInstance
 
 	// UMesh interface.
 	FMeshAnimSeq* GetAnimSeq( FName SeqName ){return NULL;};
+#if U2_RETAIL
 	UMaterial* GetTexture( INT Count, AActor* Owner );	// (retail: UMeshInstance::GetTexture; stock exports ULodMeshInstance's)
 	// The sequence's names Legend added (stock 0x103bc630 on): a handle is a FMeshAnimSeq.
 	FName AnimGetBaseName(HMeshAnim InAnim);
 	FName AnimGetSlotName(HMeshAnim InAnim);
 	FName AnimGetVersionName(HMeshAnim InAnim);
 	FName AnimGetExtInfoName(HMeshAnim InAnim, DWORD InIndex);
+#else
+	UMaterial* GetMaterial( INT Count, AActor* Owner ){return NULL;}; 
+#endif
 
 };
 
@@ -594,6 +602,9 @@ class ENGINE_API ULodMesh : public UMesh
 	void Serialize( FArchive& Ar );	
 	ULodMesh(){};	
 	UClass* MeshGetInstanceClass() { return ULodMeshInstance::StaticClass(); }
+#if !U2_RETAIL
+	virtual INT MemFootprint(UBOOL RenderDataOnly=0){ return 0; }	
+#endif
 	
 	// Estimates memory footprint in bytes, for digested data.
 	// (XMP only: MemFootprint. The retail ULodMesh has no such function.)

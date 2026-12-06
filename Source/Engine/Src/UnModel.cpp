@@ -693,7 +693,11 @@ void UModel::Render(FDynamicActor* Owner,FLevelSceneNode* SceneNode,FRenderInter
 
 		// Draw the brush vertices.
 
+#if U2_RETAIL
 		FCanvasUtil	CanvasUtil(SceneNode->Viewport,RI);
+#else
+		FCanvasUtil	CanvasUtil(&SceneNode->Viewport->RenderTarget,RI);
+#endif
 
 		for(INT PolygonIndex = 0;PolygonIndex < Model->Polys->Element.Num();PolygonIndex++)
 		{
@@ -752,6 +756,16 @@ void UModel::Render(FDynamicActor* Owner,FLevelSceneNode* SceneNode,FRenderInter
 
 		POP_HIT(SceneNode->Viewport);
 	}
+#if !U2_RETAIL
+#ifdef WITH_KARMA
+	// If this is a blocking volume set up to kBlockKarma - draw the collision.
+	if(Actor->bBlockKarma && Actor->getKModel())
+	{
+		McdModelID model = Actor->getKModel();
+		KModelDraw(model, KGData->DebugDrawOpt, KLineDraw);
+	}
+#endif
+#endif
 
 
 	unguard;

@@ -342,7 +342,11 @@ public:
 				<< MinIndex
 				<< MaxIndex;
 		}
+#if U2_RETAIL
 		else if(Ar.LicenseeVer() < 13)	// (retail: Epic's package version 112 change is Legend's licensee version 13; stock operator<<, 0x10346270)
+#else
+		else if(Ar.Ver() < 112)
+#endif
 		{
 			FStaticMeshVertexStream		VertexStream;
 			FRawIndexBuffer				IndexBuffer,
@@ -358,6 +362,10 @@ public:
 				<< VertexStream
 				<< IndexBuffer
 				<< WireframeIndexBuffer;
+#if !U2_RETAIL
+			if(Ar.Ver() >= 111)
+				Ar	<< UVStreams;
+#endif
 		}
 		else
 		{
@@ -407,15 +415,23 @@ struct ENGINE_API FStaticMeshCollisionTriangle
 {
 public:
 
+#if U2_RETAIL
 	FPlane		Plane;
 	FPlane		SidePlanes[3];
 	INT			VertexIndices[3];
+#else
+	_WORD		VertexIndices[3];
+#endif
 	INT			MaterialIndex;
+#if !U2_RETAIL
+	INT			CollisionTag;
+#endif
 
 	// Serializer.
 
 	ENGINE_API friend FArchive& operator<<(FArchive& Ar,FStaticMeshCollisionTriangle& T)
 	{
+#if U2_RETAIL
 		return Ar	<< T.Plane
 					<< T.SidePlanes[0]
 					<< T.SidePlanes[1]
@@ -423,6 +439,11 @@ public:
 					<< AR_INDEX(T.VertexIndices[0])
 					<< AR_INDEX(T.VertexIndices[1])
 					<< AR_INDEX(T.VertexIndices[2])
+#else
+		return Ar	<< T.VertexIndices[0]
+					<< T.VertexIndices[1]
+					<< T.VertexIndices[2]
+#endif
 					<< AR_INDEX(T.MaterialIndex);
 	}
 };
@@ -433,19 +454,34 @@ public:
 
 struct ENGINE_API FStaticMeshCollisionNode
 {
+#if U2_RETAIL
 	INT		TriangleIndex,
+#else
+	_WORD	TriangleIndex,
+#endif
 			CoplanarIndex,
 			ChildIndices[2];
+#if U2_RETAIL
 	FBox	BoundingBox;
+#else
+	CBox	BoundingBox;
+#endif
 
 	// Serializer.
 
 	ENGINE_API friend FArchive& operator<<(FArchive& Ar,FStaticMeshCollisionNode& N)
 	{
+#if U2_RETAIL
 		return Ar	<< AR_INDEX(N.TriangleIndex)
 					<< AR_INDEX(N.CoplanarIndex)
 					<< AR_INDEX(N.ChildIndices[0])
 					<< AR_INDEX(N.ChildIndices[1])
+#else
+		return Ar	<< N.TriangleIndex
+					<< N.CoplanarIndex
+					<< N.ChildIndices[0]
+					<< N.ChildIndices[1]
+#endif
 					<< N.BoundingBox;
 	}
 };
@@ -499,8 +535,14 @@ public:
 											AlphaStream;
 	TArray<FStaticMeshUVStream>				UVStreams;
 
+#if U2_RETAIL
 #if DS_SHADER && !U2_RETAIL	// (the retail mesh has no tangents: 368 bytes, see the stock constructor and Serialize)
 	FStaticMeshTangentBinormalStream		TBStream;
+#endif
+#else
+#if DS_SHADER
+	FStaticMeshTangentBinormalStream		TBStream;
+#endif
 #endif
 
 	FRawIndexBuffer							IndexBuffer,
@@ -524,9 +566,14 @@ public:
 
 	UBOOL									UseSimpleLineCollision,
 											UseSimpleBoxCollision,
+#if U2_RETAIL
 											UseVertexColor;
 #if !U2_RETAIL
 	UBOOL									UseSimpleKarmaCollision;
+#endif
+#else
+											UseVertexColor,
+											UseSimpleKarmaCollision;
 #endif
 
 	// Source data.

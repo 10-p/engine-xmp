@@ -1,36 +1,57 @@
 #!/bin/sh
-# Makes a run tree for the XMP content of the source drop: <work>/run/<name>/System with the inis, the
-# shipped script packages and the built programs, and the content folders linked from the drop.
-#   mkrun-xmp.sh <name> native|windows|msvcabi|prebuilt|swap [Dll ...]
-# native:   u2xmp-bin and ucc-bin from build-native (the ini names the SDL2 client and the OpenGL renderer)
-# windows:  U2XMP.exe and ucc.exe from build-windows, plus the drop's OpenAL DLL
-# msvcabi:  U2XMP.exe, UCC.exe and the fourteen DLLs from build-msvcabi (tools/msvcabi/build.py)
-# prebuilt: the drop's own Windows binaries, the reference to compare against
-# swap <Dll>...: the drop's binaries, with the named DLLs (Core Engine ...) taken from build-msvcabi
+# Makes a run tree of an XMP game folder: <work>/run/<name> with the game's content folders linked, the files of its
+# System folder linked and its inis copied (the game writes there only its inis, logs and pictures), and the
+# programs of one build beside them.
+#   mkrun-xmp.sh <name> native [<build dir>] [--link]
+#   mkrun-xmp.sh <name> msvcabi|prebuilt
+#   mkrun-xmp.sh <name> swap <Dll>...
+# The game folder is $U2_XMP_GAME, by default the XMP source drop's own game (<work>/source-drops/U2XMP_all/depot,
+# build 3239); the Community Edition (build 7710) is <work>/xmp_community_edition_2_0_rc2/extracted/Game.
+# native:   u2xmp-bin, ucc-bin and libopenal.so.1 of a native build (default <repo>/build-native), copied (--link
+#           links them); U2XMP.ini names the SDL2 client and the OpenGL renderer, with the renderer's options as the
+#           shipped ini sets D3DDrv's (the driver's own defaults are antialiasing, 16x anisotropy and cubic lightmap
+#           filtering), and StartupFullscreen=False: the game opens its window
+# msvcabi:  U2XMP.exe, UCC.exe and the fourteen DLLs of the stock-layout build (<repo>/build-msvcabi), with the
+#           libraries the game folder has that have no source (OpenAL, expat, the force feedback runtime)
+# prebuilt: the game folder's own Windows binaries, the reference to compare against
+# swap <Dll>...: the game folder's binaries, with the named DLLs (Core Engine ...) of the stock-layout build
 set -eu
+[ $# -ge 2 ] || { sed -n 2,17p "$0"; exit 2; }
 name=$1; kind=$2; shift 2
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 work=$(cd "$repo/.." && pwd)
-drop=${U2_XMP_SOURCES:-$work/source-drops/U2XMP_all/depot}
+game=$(cd "${U2_XMP_GAME:-$work/source-drops/U2XMP_all/depot}" && pwd)
 tree=$work/run/$name
 mkdir -p "$tree/System"
-for d in Maps Textures Animations StaticMeshes Sounds Music Particles Fonts UIScripts Help; do
-  ln -sfn "$drop/$d" "$tree/$d"
+# Every content folder of the game (whatever its case: the engine finds files case-insensitively).
+for d in "$game"/*/; do
+  d=$(basename "$d")
+  case $d in System|Src|Source|Cache|Save|Saves|Logs) continue ;; esac
+  ln -sfn "$game/$d" "$tree/$d"
 done
+rm -f "$tree"/System/*.log "$tree"/System/Shot*.bmp "$tree"/System/Shot*.png "$tree"/System/Running.ini
 cd "$tree/System"
 if [ "$kind" = prebuilt ] || [ "$kind" = swap ]; then
-  cp -r "$drop/System/." .
+  cp -rs --remove-destination "$game/System/." .
 else
-  cp "$drop"/System/*.u "$drop"/System/*.int "$drop"/System/*.ini "$drop"/System/Packages.md5 .
+  for f in "$game"/System/*.u "$game"/System/*.int "$game"/System/*.md5 "$game"/System/*.raw "$game"/System/EditorRes; do
+    [ -e "$f" ] && ln -sfn "$f" .
+  done
 fi
-rm -f My*.ini Running.ini
+# The inis copied fresh (the game rewrites them), without a player's own.
+find "$game/System/" -maxdepth 1 -iname '*.ini' ! -iname 'My*.ini' ! -iname 'Running.ini' -exec cp --remove-destination {} . \;
+chmod u+w ./*.ini
 case $kind in
   native)
-    # The portable client's drivers in place of the Win32 ones.
-    sed -i -e 's/^ViewportManager=WinDrv.WindowsClient/ViewportManager=SDL2Drv.SDL2Client/' \
-           -e 's/^RenderDevice=D3DDrv.D3DRenderDevice/RenderDevice=OpenGLDrv.OpenGLRenderDevice/' U2XMP.ini
-    # The renderer's options as the shipped ini sets D3DDrv's, so a picture compares with the Windows build's
-    # (the driver's own defaults are antialiasing, 16x anisotropy and cubic lightmap filtering).
+    build=$repo/build-native; mode=copy
+    for a in "$@"; do
+      case $a in --link) mode=link ;; *) build=$(cd "$a" && pwd) ;; esac
+    done
+    [ -e "$build/u2xmp-bin" ] || { echo "no u2xmp-bin in $build" >&2; exit 2; }
+    # The portable client's drivers in place of the Win32 ones, and the game in its window.
+    sed -i -e 's/^ViewportManager=WinDrv\.WindowsClient/ViewportManager=SDL2Drv.SDL2Client/' \
+           -e 's/^\(Game\|Windowed\|\)RenderDevice=\(D3DDrv\.D3DRenderDevice\|PixoDrv\.PixoRenderDevice\)/\1RenderDevice=OpenGLDrv.OpenGLRenderDevice/' \
+           -e 's/^StartupFullscreen=True/StartupFullscreen=False/' U2XMP.ini
     cat >> U2XMP.ini <<'INI'
 
 [OpenGLDrv.OpenGLRenderDevice]
@@ -45,25 +66,27 @@ DetailTexMipBias=0.800000
 NumAASamples=0
 UseBicubicLightmaps=False
 INI
-    ln -sf "$repo/build-native/Source/UCC/ucc-bin" ucc-bin
-    ln -sf "$repo/build-native/Source/SDLLaunch/u2xmp-bin" u2xmp-bin
+    for f in u2xmp-bin ucc-bin libopenal.so libopenal.so.1; do
+      rm -f "$f"
+      [ -e "$build/$f" ] || continue
+      if [ "$mode" = link ]; then ln -s "$build/$f" "$f"; else cp -L "$build/$f" "$f"; fi
+    done
     # `ucc-bin make` reads <tree>/<Package>/Classes.
     for p in Core Engine Fire Editor UI ParticleSystems UnrealEd IpDrv UWeb Legend U2 Vehicles Weapons Deployables Pawns; do
       ln -sfn "$repo/Source/$p" "$tree/$p"
     done ;;
-  windows)
-    cp "$repo/build-windows/Source/Launch/U2XMP.exe" "$repo/build-windows/Source/UCC/ucc.exe" .
-    cp "$drop/System/DefOpenAL32.dll" . ;;
   prebuilt) ;;
   msvcabi)
-    # Every program and DLL from the Visual C++ ABI build; from the drop only the libraries that have no source
+    # Every program and DLL from the stock-layout build; from the game only the libraries that have no source
     # (OpenAL, expat, the force feedback runtime).
-    cp "$repo"/build-msvcabi/*.dll "$repo"/build-msvcabi/*.exe .
-    cp "$drop/System/DefOpenAL32.dll" "$drop/System/libexpat.dll" "$drop/System/IFC23.dll" . ;;
+    for f in "$repo"/build-msvcabi/*.dll "$repo"/build-msvcabi/*.exe; do cp "$f" .; done
+    for f in DefOpenAL32.dll libexpat.dll IFC23.dll MSVCR70.dll ogg.dll vorbis.dll vorbisfile.dll; do
+      [ -e "$game/System/$f" ] && cp "$game/System/$f" .
+    done ;;
   swap)
-    # The drop's binaries with the DLLs of the Visual C++ ABI build (tools/msvcabi/build.py) in their place.
+    # The game's binaries with the DLLs of the stock-layout build in their place.
     for dll in "$@"; do
-      cp "$repo/build-msvcabi/$dll.dll" "$dll.dll"
+      rm -f "$dll.dll"; cp "$repo/build-msvcabi/$dll.dll" "$dll.dll"
     done ;;
   *) echo "unknown kind: $kind" >&2; exit 2 ;;
 esac

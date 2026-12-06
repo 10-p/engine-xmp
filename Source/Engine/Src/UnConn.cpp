@@ -1295,12 +1295,17 @@ void UNetConnection::Tick()
 
 	// Handle timeouts.
 	FLOAT Timeout = Driver->InitialConnectTimeout;
+#if U2_RETAIL
 #if U2_RETAIL	// (stock 0x1047a180: the short timeout too while no player controller is attached)
 	if( State!=USOCK_Pending && Actor )
 #else
 	if( State!=USOCK_Pending )
 #endif
 		Timeout = Driver->ConnectionTimeout;
+#else
+	if ( (State!=USOCK_Pending) && Actor && (Actor->bPendingDestroy || Actor->bShortConnectTimeOut) )
+		Timeout = Actor->bPendingDestroy ? 2.f : Driver->ConnectionTimeout;
+#endif
 	if( Driver->Time - LastReceiveTime > Timeout )
 	{
 		// Timeout.

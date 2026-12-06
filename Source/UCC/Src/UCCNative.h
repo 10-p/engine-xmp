@@ -10,8 +10,10 @@
 
 #include <dlfcn.h>
 #include <cxxabi.h>
+#if U2_RETAIL
 #include "U2AI.h"		// (verifyclasses: the classes of every package with generated headers)
 #include "U2Dialog.h"
+#endif
 
 /*-----------------------------------------------------------------------------
 	The client named by the inis.
@@ -212,6 +214,7 @@ static INT VerifyPlaceholders()
 	return Bad;
 }
 
+#if U2_RETAIL
 // The retail class headers are written by the retail game's own exporter, which gives them no member lists for
 // VERIFY_CLASS_SIZES. So: every package of the game is loaded (those tools/msvcabi/retail-dump.sh dumps the retail
 // layout from, but the Editor's, whose C++ this program does not have); the lists of verify-lists.py are checked;
@@ -275,6 +278,7 @@ static UBOOL VerifyRetailClasses()
 	debugf( TEXT("VERIFY: %s"), GVerifyBad ? TEXT("C++ / script class layout MISMATCH") : TEXT("all native class layouts match") );
 	return GVerifyBad==0;
 }
+#endif
 /*-----------------------------------------------------------------------------
 	ucc nativedump, by name.
 -----------------------------------------------------------------------------*/

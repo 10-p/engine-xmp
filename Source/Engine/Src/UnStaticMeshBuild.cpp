@@ -12,7 +12,9 @@
 
 #include "EnginePrivate.h"
 
+#if U2_RETAIL
 #define STATICMESH_VERSION 12 // sjs - argh
+#endif
 //
 //	PointsEqual
 //	Stock 0x1043f610, compared (threshold 0.008).
@@ -56,7 +58,11 @@ inline UBOOL NormalsEqual(FVector& V1,FVector& V2)
 //	Stock 0x1043fc80, compared.
 //
 
+#if U2_RETAIL
 INT FindVertexIndex(UStaticMesh* StaticMesh,FVector Position,FVector Normal,FColor Color,FStaticMeshUV* UVs,INT NumUVs)
+#else
+INT FindVertexIndex(UStaticMesh* StaticMesh,FVector Position,FVector Normal,FColor Color,FStaticMeshUV* UVs,INT NumUVs,UBOOL UseTBs,FVector Tangent, FVector Binormal)
+#endif
 {
 	guard(FindVertexIndex);
 
@@ -130,6 +136,12 @@ INT FindVertexIndex(UStaticMesh* StaticMesh,FVector Position,FVector Normal,FCol
         // gam ---
 		verify(StaticMesh->ColorStream.Colors.AddItem(Color) == VertexBufferIndex);
 		verify(StaticMesh->AlphaStream.Colors.AddItem(FColor(255,255,255,Color.A)) == VertexBufferIndex);
+#if !U2_RETAIL
+		if(UseTBs)
+		{
+			verify(StaticMesh->TBStream.TBs.AddItem(FStaticMeshTangentBinormal(Tangent, Binormal)) == VertexBufferIndex)
+		}
+#endif
 
 		for(INT UVIndex = 0;UVIndex < NumUVs;UVIndex++)
 			verify(StaticMesh->UVStreams(UVIndex).UVs.AddItem(UVs[UVIndex]) == VertexBufferIndex);
@@ -219,7 +231,11 @@ ESplitType ClassifyTriangleVertices(FPlane Plane,FVector* Vertices)
 //	Stock 0x1043f800, compared.
 //
 
+#if U2_RETAIL
 INT BuildCollisionBsp(UStaticMesh* StaticMesh,INT* TriangleIndices,INT NumTriangles,BYTE* TriangleClassifications)
+#else
+INT BuildCollisionBsp(UStaticMesh* StaticMesh,INT* TriangleIndices,INT NumTriangles,BYTE* TriangleClassifications, TArray<FBox> &BoundingBoxes )
+#endif
 {
 	guard(BuildCollisionBsp);
 
@@ -275,6 +291,9 @@ INT BuildCollisionBsp(UStaticMesh* StaticMesh,INT* TriangleIndices,INT NumTriang
 		FStaticMeshCollisionTriangle*	Triangle = &StaticMesh->CollisionTriangles(BestSplitterIndex);
 		INT								NodeIndex = StaticMesh->CollisionNodes.Num();
 		FStaticMeshCollisionNode*		Node = new(StaticMesh->CollisionNodes) FStaticMeshCollisionNode;
+#if !U2_RETAIL
+		new(BoundingBoxes) FBox(0);
+#endif
 
 		Node->TriangleIndex = BestSplitterIndex;
 
@@ -318,9 +337,15 @@ INT BuildCollisionBsp(UStaticMesh* StaticMesh,INT* TriangleIndices,INT NumTriang
 		// so it caches the pointer to CollisionNodes(NodeIndex).
 		// Yay!
 
+#if U2_RETAIL
 		INT	BackChildIndex = BuildCollisionBsp(StaticMesh,BackTriangleIndices,NumBack,TriangleClassifications),
 			FrontChildIndex = BuildCollisionBsp(StaticMesh,FrontTriangleIndices,NumFront,TriangleClassifications),
 			CoplanarChildIndex = BuildCollisionBsp(StaticMesh,CoplanarTriangleIndices,NumCoplanar,TriangleClassifications);
+#else
+		INT	BackChildIndex = BuildCollisionBsp(StaticMesh,BackTriangleIndices,NumBack,TriangleClassifications, BoundingBoxes),
+			FrontChildIndex = BuildCollisionBsp(StaticMesh,FrontTriangleIndices,NumFront,TriangleClassifications, BoundingBoxes),
+			CoplanarChildIndex = BuildCollisionBsp(StaticMesh,CoplanarTriangleIndices,NumCoplanar,TriangleClassifications, BoundingBoxes);
+#endif
 
 		StaticMesh->CollisionNodes(NodeIndex).CoplanarIndex = CoplanarChildIndex;
 		StaticMesh->CollisionNodes(NodeIndex).ChildIndices[0] = BackChildIndex;
@@ -328,21 +353,39 @@ INT BuildCollisionBsp(UStaticMesh* StaticMesh,INT* TriangleIndices,INT NumTriang
 
 		// Calculate the node's bounding box.
 
+#if U2_RETAIL
 		FBox	BoundingBox(0);
+#else
+		FBox& BoundingBox = BoundingBoxes(NodeIndex);
+#endif
 
 		if(CoplanarChildIndex != INDEX_NONE)
+#if U2_RETAIL
 			BoundingBox += StaticMesh->CollisionNodes(CoplanarChildIndex).BoundingBox;
+#else
+			BoundingBox += BoundingBoxes(CoplanarChildIndex);
+#endif
 
 		if(BackChildIndex != INDEX_NONE)
+#if U2_RETAIL
 			BoundingBox += StaticMesh->CollisionNodes(BackChildIndex).BoundingBox;
+#else
+			BoundingBox += BoundingBoxes(BackChildIndex);
+#endif
 
 		if(FrontChildIndex != INDEX_NONE)
+#if U2_RETAIL
 			BoundingBox += StaticMesh->CollisionNodes(FrontChildIndex).BoundingBox;
+#else
+			BoundingBox += BoundingBoxes(FrontChildIndex);
+#endif
 
 		for(INT VertexIndex = 0;VertexIndex < 3;VertexIndex++)
 			BoundingBox += VertexStream[Triangle->VertexIndices[VertexIndex]].Position;
 
+#if U2_RETAIL
 		StaticMesh->CollisionNodes(NodeIndex).BoundingBox = BoundingBox;
+#endif
 
 		MemMark.Pop();
 
@@ -390,6 +433,28 @@ void UStaticMesh::Build()
 	ColorStream.Colors.Empty();
 	AlphaStream.Colors.Empty();
 	UVStreams.Empty();
+#if !U2_RETAIL
+	TBStream.TBs.Empty();
+
+	// Determine if the mesh needs TB-streams
+	UBOOL NeedTBStream = false;
+
+	// For every material in the static mesh
+	for(INT MaterialIndex = 0;MaterialIndex < Materials.Num();MaterialIndex++)
+	{
+		// if its a hardware shader
+		UHardwareShader* HSMaterial = Cast<UHardwareShader>(Materials(MaterialIndex).Material);
+		if(HSMaterial)
+		{
+			// If it needs tangents or bi-normals
+			if(HSMaterial->StreamMapping.FindItemIndex(FVF_Tangent) != INDEX_NONE || HSMaterial->StreamMapping.FindItemIndex(FVF_Binormal) != INDEX_NONE)
+			{
+				NeedTBStream = true;
+				break;
+			}
+		}
+	}
+#endif
 
 	IndexBuffer.Indices.Empty();
 	WireframeIndexBuffer.Indices.Empty();
@@ -434,8 +499,6 @@ void UStaticMesh::Build()
 		FStaticMeshTriangle*	Triangle = &RawTriangles(TriangleIndex);
 
 #if !U2_RETAIL	// (stock 0x1043ffe0 has no clamp)
-		if( Triangle->NumUVs > 6 ) // sjs - clamp the upper uv limit (meshvert+color+6uvstreams==typical 8 streams available)
-			Triangle->NumUVs = 6;
 #endif
 
 		while(UVStreams.Num() < Triangle->NumUVs)
@@ -446,7 +509,11 @@ void UStaticMesh::Build()
 	}
 
 	// Process each triangle.
+#if U2_RETAIL
     int numDegenerates = 0; // sjs
+#else
+    INT	NumDegenerates = 0; 
+#endif
 	for(INT TriangleIndex = 0;TriangleIndex < RawTriangles.Num();TriangleIndex++)
 	{
 		FStaticMeshTriangle*	Triangle = &RawTriangles(TriangleIndex);
@@ -459,7 +526,11 @@ void UStaticMesh::Build()
 		    ||	PointsEqual(Triangle->Vertices[0],Triangle->Vertices[2])
 		    ||	PointsEqual(Triangle->Vertices[1],Triangle->Vertices[2]) )
 		{
+#if U2_RETAIL
             numDegenerates++;
+#else
+            NumDegenerates++;
+#endif
 			continue;
 		}
         // --- sjs
@@ -497,6 +568,37 @@ void UStaticMesh::Build()
 
 		for(INT VertexIndex = 0;VertexIndex < 3;VertexIndex++)
 			Normals[VertexIndex].Normalize();
+#if !U2_RETAIL
+		FVector TriangleTangents[3];
+		FVector TriangleBinormals[3];
+
+		// Calculate Tangent and Binomrals if needed
+		if(NeedTBStream)
+		{
+			for(INT VertexIndex = 0;VertexIndex < 3;VertexIndex++)
+			{
+				FStaticMeshTriangle* Triangle = &RawTriangles(TriangleIndex);
+				
+				
+				// algorithm for easily calculating tangent + binormal taken from here: http://www.microsoft.com/corpevents/gdc2001/slides/Per_Pixel_Lighting.ppt
+				FVector Vec1 = Triangle->Vertices[2] - Triangle->Vertices[1];
+				FVector Vec2 = Triangle->Vertices[0] - Triangle->Vertices[1];
+				FVector normal = Normals[VertexIndex];
+				FLOAT DeltaU1 = Triangle->UVs[2][0].U - Triangle->UVs[1][0].U;
+				FLOAT DeltaU2 = Triangle->UVs[0][0].U - Triangle->UVs[1][0].U;
+				FVector DirectionV = DeltaU2 * Vec1 - DeltaU1 * Vec2;
+				FVector DirectionU = DirectionV ^ normal;
+				DirectionV = DirectionU ^ normal;
+
+				TriangleTangents[VertexIndex] =	DirectionU;
+				TriangleTangents[VertexIndex].Normalize();
+
+				TriangleBinormals[VertexIndex] = DirectionV; 
+				TriangleBinormals[VertexIndex].Normalize();
+
+			}
+		}
+#endif
 
 		// Index the triangle's vertices.
 
@@ -509,7 +611,14 @@ void UStaticMesh::Build()
 											Normals[VertexIndex],
 											Triangle->Colors[VertexIndex],
 											Triangle->UVs[VertexIndex],
+#if U2_RETAIL
 											Triangle->NumUVs
+#else
+											Triangle->NumUVs,
+											NeedTBStream,
+											TriangleTangents[VertexIndex],
+											TriangleBinormals[VertexIndex]
+#endif
 											);
 
 		// Reject degenerate triangles.
@@ -535,7 +644,7 @@ void UStaticMesh::Build()
 		}
 		else
 #else
-		if(Material->EnableCollision)
+		if(Material->EnableCollision && TriangleNormals(TriangleIndex).Size() > 0.0f)
 #endif
 		{
 		    
@@ -546,6 +655,7 @@ void UStaticMesh::Build()
 			for(INT VertexIndex = 0;VertexIndex < 3;VertexIndex++)
 				CollisionTriangle->VertexIndices[VertexIndex] = VertexIndices[VertexIndex];
 
+#if U2_RETAIL
 			CollisionTriangle->Plane = FPlane(Triangle->Vertices[0],TriangleNormals(TriangleIndex));
 
 			for(INT SideIndex = 0;SideIndex < 3;SideIndex++)
@@ -553,6 +663,7 @@ void UStaticMesh::Build()
 												Triangle->Vertices[SideIndex],
 												(CollisionTriangle->Plane ^ (Triangle->Vertices[(SideIndex + 1) % 3] - Triangle->Vertices[SideIndex])).SafeNormal()
 												);
+#endif
 
 			CollisionTriangle->MaterialIndex = Triangle->MaterialIndex;
 		}
@@ -561,12 +672,21 @@ void UStaticMesh::Build()
 #if U2_RETAIL
 	debugf(TEXT("%d Degenerate Triangles removed"),numDegenerates);
 #else
-    debugf(TEXT("%s StaticMesh had %i degenerates"), GetName(), numDegenerates ); // sjs test
+	if(NumDegenerates)
+    	debugf(TEXT("%s StaticMesh had %i degenerates"), GetName(), NumDegenerates );
 #endif
 
 	VertexStream.Revision++;
 	ColorStream.Revision++;
 	AlphaStream.Revision++;
+#if !U2_RETAIL
+	TBStream.Revision++;
+
+	// Empty out the bogus TBStream if we don't need it.
+	// the "FindVertexIndex" way of building the streams makes this strange hack needed.
+	if(!NeedTBStream)
+		TBStream.TBs.Empty();
+#endif
 
 	for(INT UVIndex = 0;UVIndex < UVStreams.Num();UVIndex++)
 		UVStreams(UVIndex).Revision++;
@@ -664,6 +784,16 @@ void UStaticMesh::Build()
 	for(INT TriangleIndex = 0;TriangleIndex < CollisionTriangles.Num();TriangleIndex++)
 	{
 		FStaticMeshCollisionTriangle*	Triangle = &CollisionTriangles(TriangleIndex);
+#if !U2_RETAIL
+		FStaticMeshVertex* Base = &VertexStream.Vertices(0);
+		FVector Verts[3] = 
+		{ 
+			(Base + Triangle->VertexIndices[0])->Position, 
+			(Base + Triangle->VertexIndices[1])->Position,
+			(Base + Triangle->VertexIndices[2])->Position
+		};
+		FPlane TrianglePlane = FPlane( Verts[0], ((Verts[1]-Verts[2]) ^ (Verts[0]-Verts[2])).SafeNormal() );
+#endif
 
 		GWarn->StatusUpdatef(TriangleIndex,CollisionTriangles.Num(),TEXT("(%s) Classifying triangles..."),GetPathName());
 
@@ -677,7 +807,11 @@ void UStaticMesh::Build()
 			for(INT VertexIndex = 0;VertexIndex < 3;VertexIndex++)
 				Vertices[VertexIndex] = VertexStream.Vertices(OtherTriangle->VertexIndices[VertexIndex]).Position;
 
+#if U2_RETAIL
 			*ClassificationPtr++ = ClassifyTriangleVertices(Triangle->Plane,Vertices);
+#else
+			*ClassificationPtr++ = ClassifyTriangleVertices(TrianglePlane,Vertices);
+#endif
 		}
 	}
 
@@ -690,7 +824,33 @@ void UStaticMesh::Build()
 	for(INT TriangleIndex = 0;TriangleIndex < CollisionTriangles.Num();TriangleIndex++)
 		TriangleIndices(TriangleIndex) = TriangleIndex;
 
+#if U2_RETAIL
 	BuildCollisionBsp(this,&TriangleIndices(0),TriangleIndices.Num(),&TriangleClassifications(0));
+#else
+	TArray<FBox> BoundingBoxes;
+	BuildCollisionBsp(this,&TriangleIndices(0),TriangleIndices.Num(),&TriangleClassifications(0),BoundingBoxes);
+
+	// Determine max scale for compression.
+
+    FVector MaxScale;
+	MaxScale.X = Max(Abs(BoundingBox.Min.X), Abs(BoundingBox.Max.X));
+	MaxScale.Y = Max(Abs(BoundingBox.Min.Y), Abs(BoundingBox.Max.Y));
+	MaxScale.Z = Max(Abs(BoundingBox.Min.Z), Abs(BoundingBox.Max.Z));
+
+	CompressionScale.X = MaxScale.X / 32766.5f;
+	CompressionScale.Y = MaxScale.Y / 32766.5f;
+	CompressionScale.Z = MaxScale.Z / 32766.5f;
+
+	FVector InvCompressionScale;
+	InvCompressionScale.X = 32766.5f / MaxScale.X;
+	InvCompressionScale.Y = 32766.5f / MaxScale.Y;
+	InvCompressionScale.Z = 32766.5f / MaxScale.Z;
+
+	// Compress node bounding boxes.
+
+	for( INT i=0; i<BoundingBoxes.Num(); i++ )
+		CollisionNodes(i).BoundingBox.Compress( BoundingBoxes(i), InvCompressionScale );
+#endif
 
 	debugf(TEXT("BuildCollisionBsp: %u nodes/%f seconds"),CollisionNodes.Num(),appSeconds() - StartSeconds);
 

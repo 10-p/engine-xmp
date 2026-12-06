@@ -116,6 +116,27 @@ section of their area as they go; the newest entry of a section goes last.
   skeletal LOD, `GStats`) is not built natively. XMP: no (its Editor is its own).
 - S3: `Editor/Inc/UnPrefab.h`: `UPrefab` registers in Editor (the stock's `Editor.Prefab`), not Engine (the static link
   takes the package from `DECLARE_CLASS`). XMP: yes.
+- XMP: the native build compiles XMP again (`U2_GAME=xmp`, the default of the `xmp` branch; `retail` builds the
+  single-player game from the same tree). `U2_RETAIL` is left undefined, so every `#if U2_RETAIL` takes its `#else`;
+  the file lists are the projects' own (`build.py --list --xmp`: no `retail_exclude`/`retail_src`, the new
+  `xmp_exclude` takes out the retail files the retail work added to a project, ParticleSystems' breaking glass and
+  particle sprayer); the packages are Core, Engine, Fire, IpDrv, UWeb, Legend, ParticleSystems, UI, U2, Feast and the
+  client (no Golem, U2AI, U2Dialog or U2Music); `u2xmp-bin` and `ucc-bin`, which links XMP's whole Editor but
+  `TTFontImport.cpp` (GDI), with the system's i386 expat. The retail work had changed shared code without a guard in
+  178 files since the last XMP build (`b17b500`): XMP's class headers, interfaces and code turned retail (UMeshInstance's
+  interface in retail order, `RF_PerObjectLocalized` given away, `UProperty::SerializeItem` without `MaxReadBytes`, the
+  Karma farfield emptied, ULevel::PostLoad without the loop that sets each actor's `XLevel`, ...).
+  `tools/dev/xmp-restore.py` puts `b17b500`'s code back as the `#else` of each region whose XMP view differs (comments
+  and white space aside) and checks two things before a file is written: its XMP view is `b17b500`'s code, its retail
+  view is unchanged line for line (so the retail build compiles what it compiled). Core keeps the shared fixes made
+  since (64-bit pointer words and placeholders, the web's garbage collector worklist and throw echo, the Visual C++
+  `qsort` and random range, `appStrcpy` by `memmove`, the `\` path separators); `UnRenderResource.h` gives XMP
+  `INDEXDATA` as `void` (its index buffers take any memory), SDL2Drv's `TypeKey` (the game pad's Escape) goes through
+  XMP's `UEngine::Key` with the character, UCC's retail verifier is retail only. The retail lines of the wrapped files
+  move, so a byte comparison of retail objects across the `xmp` branch sees other `__LINE__`s. Checked: the retail
+  native build still compiles and links from the tree; `ucc-bin verifyclasses` on the 3239 packages: all native
+  class layouts match; `u2xmp-bin XMP-Garden` runs 310 fixed ticks to the deploy screen on the GPU and ends on random
+  number 32348, twice. XMP: this is XMP.
 
 ## IpDrv (the retail set)
 
@@ -2233,3 +2254,8 @@ glue injected on `Module.UE` (the frontend's `docs/02`, `docs/05`, `docs/10`). R
   (an experiment, not kept) gives the stock's 314 with every state. Stock-ABI build: `exports.py` as before (Core,
   Fire, Legend, U2, U2AI, U2Dialog none missing; Engine 10, ParticleSystems 34, UI 58, the known lists),
   `--vtables` Engine.h 280 and Core.h 52 as the DLLs, `--layout` Engine.h 237 laid out as the game.
+- XMP: `U2_DISPLAY=egl` (`tools/test/private-display.sh`, `xrun.sh`): no X display, the native program draws on the
+  GPU through EGL's device platform (`SDL_VIDEODRIVER=offscreen`; NVIDIA's 32-bit `libEGL_nvidia`). On a machine
+  whose KWin has no output (no monitor), a rootful Xwayland presents about one frame a second and a test run crawls
+  (the game waits in `SDL_GL_SwapWindow`); offscreen, XMP-Garden's 310 fixed ticks take five seconds. Wine still needs
+  an X display. XMP: yes.

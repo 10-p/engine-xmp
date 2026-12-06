@@ -2229,8 +2229,13 @@ void appExit()
 // TCHAR to ANSICHAR.
 // As the retail Core.dll has it (decompiled): no caller's buffer; the text goes to one of the shared static
 // strings, and a character above 255 becomes 127.
+#if U2_RETAIL
 CORE_API const ANSICHAR* appToAnsi( const TCHAR* Str )
+#else
+CORE_API const ANSICHAR* appToAnsi( const TCHAR* Str, ANSICHAR* ACh )
+#endif
 {
+#if U2_RETAIL
 	guard(appToAnsi);
 	if( !Str )
 		return NULL;
@@ -2241,6 +2246,24 @@ CORE_API const ANSICHAR* appToAnsi( const TCHAR* Str )
 	ACh[Count] = 0;
 	return ACh;
 	unguard;
+#else
+#if UNICODE
+	guard(appToAnsi);
+	if( !Str )
+		return NULL;
+	ANSICHAR* InCh = ACh;
+	if( !ACh )
+		ACh = appAnsiStaticString1024();
+	INT Count;
+	for( Count=0; (InCh || Count<1024-1) && Str[Count]; Count++ )
+		ACh[Count] = ToAnsi( Str[Count] );
+	ACh[Count] = 0;
+	return ACh;
+	unguard;
+#else
+	return Str;
+#endif
+#endif
 }
 
 // TCHAR to UNICHAR.
@@ -2264,8 +2287,13 @@ CORE_API const UNICHAR* appToUnicode( const TCHAR* Str )
 
 // ANSICHAR to TCHAR.
 // As the retail Core.dll has it (decompiled).
+#if U2_RETAIL
 CORE_API const TCHAR* appFromAnsi( const ANSICHAR* ACh )
+#else
+CORE_API const TCHAR* appFromAnsi( const ANSICHAR* ACh, TCHAR* Ch )
+#endif
 {
+#if U2_RETAIL
 	guard(appFromAnsi);
 	if( !ACh )
 		return NULL;
@@ -2276,6 +2304,24 @@ CORE_API const TCHAR* appFromAnsi( const ANSICHAR* ACh )
 	Ch[Count] = 0;
 	return Ch;
 	unguard;
+#else
+#if UNICODE
+	guard(appFromAnsi);
+	if( !ACh )
+		return NULL;
+	TCHAR* InCh = Ch;
+	if( !Ch )
+		Ch = appStaticString1024();
+	INT Count;
+	for( Count=0; (InCh || Count<1024-1) && ACh[Count]; Count++ )
+		Ch[Count] = FromAnsi( ACh[Count] );
+	Ch[Count] = 0;
+	return Ch;
+	unguard;
+#else
+	return ACh;
+#endif
+#endif
 }
 
 // UNICHAR to TCHAR.

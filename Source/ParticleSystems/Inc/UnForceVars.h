@@ -229,6 +229,20 @@ public:
 		Ar << Friction;
 	}
 };
+#if !U2_RETAIL
+class PARTICLESYSTEMS_API UParticleSalamanderForceVars : public UForceVars
+{
+public:
+	FLOAT Volume;			// Number of particles emitted per second.
+	FLOAT ParticleTimer;	// Used internally to collect "emission residue" <-- fancy term for rounding errors between ticks.
+    DECLARE_FORCEVARS_CLASS(UParticleSalamanderForceVars,UForceVars)
+	virtual void Serialize( FArchive& Ar )
+	{
+		Super::Serialize(Ar);
+		Ar << Volume << ParticleTimer;
+	}
+};
+#endif
 
 
 

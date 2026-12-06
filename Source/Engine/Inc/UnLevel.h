@@ -252,7 +252,7 @@ public:
 	virtual INT GetIndexSize() { return sizeof(_WORD); }	// (retail: a function of this class alone, slot 5 of its stock table, after GetBaseIndex)
 #else
 	XMP_VIRTUAL INT GetIndexSize() { return sizeof(_WORD); }
-	virtual void GetContents(INDEXDATA* Dest);
+	virtual void GetContents(void* Dest);
 #endif
 };
 
@@ -444,10 +444,17 @@ class ENGINE_API ULevel : public ULevelBase
 	// with its signatures (tools/re/slots.py). What XMP has differently is noted; XMP's own follow as plain functions.
 	virtual void Modify( UBOOL DoTransArrays=0 );
 	virtual void SetActorCollision( UBOOL bCollision, UBOOL bFastClear = 0 );
+#if !U2_RETAIL
+	virtual void ShowControllers(); //NEW (mdf)
+#endif
 	virtual void Tick( ELevelTick TickType, FLOAT DeltaSeconds );
 	virtual void TickNetClient( FLOAT DeltaSeconds );
 	virtual void TickNetServer( FLOAT DeltaSeconds );
+#if U2_RETAIL
 	virtual INT ServerTickClient( UNetConnection* Conn, FLOAT DeltaSeconds );		// (XMP: ServerTickClients, all at once)
+#else
+	virtual INT ServerTickClients( FLOAT DeltaSeconds );
+#endif
 	virtual void ReconcileActors();
 	virtual void RememberActors();
 	virtual UBOOL Exec( const TCHAR* Cmd, FOutputDevice& Ar=*GLog );
@@ -458,11 +465,20 @@ class ENGINE_API ULevel : public ULevelBase
 	virtual UBOOL MoveActor( AActor *Actor, FVector Delta, FRotator NewRotation, FCheckResult &Hit, UBOOL Test=0, UBOOL IgnorePawns=0, UBOOL bIgnoreBases=0, UBOOL bNoFail=0 );
 	virtual UBOOL FarMoveActor( AActor* Actor, FVector DestLocation, UBOOL Test=0, UBOOL bNoCheck=0, UBOOL bAttachedMove=0 );
 	virtual void ValidateRefs(); //NEW (mdf) tbd: object refs validation
+#if U2_RETAIL
 	virtual void CheckPathSizes();													// (retail only)
 	virtual UBOOL DestroyActor( AActor* Actor, UBOOL bNetForce=0, UBOOL bNotInActorList=0 );	// (XMP: two parameters)
 	virtual UBOOL DestroyStaticActor( AActor* Actor, UBOOL bNetForce=0 );			// (retail only)
+#else
+	UBOOL EditorDestroyActor( AActor* Actor );
+	virtual UBOOL DestroyActor( AActor* Actor, UBOOL bNetForce=0 );
+#endif
 	virtual void CleanupDestroyed( UBOOL bForce );
+#if U2_RETAIL
 	virtual AActor* SpawnActor( UClass* Class, FName InName=NAME_None, FVector Location=FVector(0,0,0), FRotator Rotation=FRotator(0,0,0), AActor* Template=NULL, UBOOL bNoCollisionFail=0, UBOOL bRemoteOwned=0, AActor* Owner=NULL, APawn* Instigator=NULL, AActor* DefaultsModifier=NULL, UBOOL bNotInActorList=0 );	// (XMP: nine parameters)
+#else
+	virtual AActor* SpawnActor( UClass* Class, FName InName=NAME_None, FVector Location=FVector(0,0,0), FRotator Rotation=FRotator(0,0,0), AActor* Template=NULL, UBOOL bNoCollisionFail=0, UBOOL bRemoteOwned=0, AActor* Owner=NULL, APawn* Instigator=NULL );
+#endif
 	virtual ABrush*	SpawnBrush();
 	virtual void SpawnViewActor( UViewport* Viewport );
 	virtual APlayerController* SpawnPlayActor( UPlayer* Viewport, ENetRole RemoteRole, const FURL& URL, FString& Error );
@@ -472,18 +488,35 @@ class ENGINE_API ULevel : public ULevelBase
 	virtual UBOOL SinglePointCheck( FCheckResult& Hit, FVector Location, FVector Extent, DWORD ExtraNodeFlags, ALevelInfo* Level, UBOOL bActors );
 	virtual UBOOL EncroachingWorldGeometry( FCheckResult& Hit, FVector Location, FVector Extent, DWORD ExtraNodeFlags, ALevelInfo* Level);
 	virtual UBOOL SingleLineCheck( FCheckResult& Hit, AActor* SourceActor, const FVector& End, const FVector& Start, DWORD TraceFlags, FVector Extent=FVector(0,0,0) );
+#if U2_RETAIL
 	virtual FCheckResult* MultiPointCheck( FMemStack& Mem, FVector Location, FVector Extent, DWORD ExtraNodeFlags, ALevelInfo* Level, UBOOL bActors );	// (XMP: two more parameters)
+#else
+	virtual FCheckResult* MultiPointCheck( FMemStack& Mem, FVector Location, FVector Extent, DWORD ExtraNodeFlags, ALevelInfo* Level, UBOOL bActors, UBOOL bOnlyWorldGeometry=0, UBOOL bSingleResult=0 );
+#endif
 	virtual FCheckResult* MultiLineCheck( FMemStack& Mem, FVector End, FVector Start, FVector Size, ALevelInfo* LevelInfo, DWORD TraceFlags, AActor* SourceActor );
+#if U2_RETAIL
 	virtual FString GetStats( INT RetailUnknown, FLOAT RetailUnknownTime );			// (retail only)
 	virtual void ClearStats();														// (retail only)
 	virtual const struct FBspSurf* GetCoPlanarSurface( const FCheckResult& Hit );	// (retail only)
 	virtual void DetailChange( UBOOL NewDetail );									// (XMP: three detail modes)
+#else
+	virtual void DetailChange( EDetailMode NewDetailMode );
+#endif
 	virtual INT TickDemoRecord( FLOAT DeltaSeconds );
 	virtual INT TickDemoPlayback( FLOAT DeltaSeconds );
 	virtual void UpdateTime( ALevelInfo* Info );
 	virtual UBOOL IsPaused();
+#if U2_RETAIL
 	virtual void ShowControllers(); //NEW (mdf)
 	virtual void WelcomePlayer( UNetConnection* Connection, TCHAR* Optional=TEXT("") );
+#else
+	#if UNICODE
+	virtual void WelcomePlayer( UNetConnection* Connection, TCHAR* Optional=TEXT("") );
+	#else
+	virtual void WelcomePlayer( UNetConnection* Connection, char* Optional = "" );
+	#endif
+	virtual void BuildRenderData();
+#endif
 
 	// Sound
 	virtual UBOOL IsAudibleAt( FVector SoundLocation, FVector ListenerLocation, AActor* SoundActor = NULL, ESoundOcclusion SoundOcclusion = OCCLUSION_Default );
@@ -542,7 +575,11 @@ class ENGINE_API ULevel : public ULevelBase
 	void KForceConFrameUpdate();	// (retail only: stock 0x10353d10, in KConstraint.cpp)
 	class ULevelDesc* GetLevelDesc();	// (retail only: stock 0x103198f0)
 #endif
+#if U2_RETAIL
 	UBOOL EditorDestroyActor( AActor* Actor );	// (retail)
+#else
+	UBOOL ToFloor( AActor* InActor, UBOOL InAlign, AActor* InIgnoreActor );
+#endif
 };
 
 /*-----------------------------------------------------------------------------

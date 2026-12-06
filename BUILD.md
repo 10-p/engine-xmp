@@ -84,6 +84,7 @@ and a package is found by its `GLoaded<Package>` symbol.
 | `UE_FPMATH_SSE` | OFF | 32-bit x86: `-msse2 -mfpmath=sse` (`native-sse`). |
 | `UE_BUNDLED_OPENAL` | ON | Linux: build OpenAL Soft (EAX on) and put `libopenal.so` and `libopenal.so.1` beside the programs; OFF loads the system's. |
 | `UE_ANDROID_ARM64_NOSIMD` | OFF | Android arm64-v8a, for the emulator only: `-march=armv8-a+nosimd` for every module (Gradle's `-Parm64NoSimd`, "Android"). |
+| `U2_GAME` | `xmp` | the game: `xmp` (Unreal II XMP: XMP's code, the `#else` branches of `U2_RETAIL`, and the projects' own file lists, `build.py --list --xmp`; the programs are `u2xmp-bin` and `ucc-bin`, which links XMP's whole Editor) or `retail` (the single-player game, `U2_RETAIL`: `unreal2-bin`). |
 | `U2_KARMA_TRACE` | OFF | `unreal2-bin` logs every call the engine and Golem make into Karma (`-KARMATRACE=<file>`; `Source/KarmaTrace`, every reference to a traced function linked through `-Wl,--wrap`), and `karma-replay` is built: `tools/test/karma-trace`. The wine build's `Unreal2.exe` has the switch always (it detours the stock DLLs' Karma). |
 | `U2_DEPS_DIR` | `<repo>/../deps` | local checkouts of the fetched libraries (below). |
 | `KARMA_DECOMP_GIT_REPOSITORY`, `KARMA_DECOMP_GIT_TAG` | `10-p/metoolkit-karma-decomp`, a pinned commit | the recovered Karma (a branch name follows that branch). |
@@ -184,6 +185,22 @@ AXIS <name> <value>` drives an SDL virtual pad (SDL's button and axis names; axe
 
 ### Run trees
 
+XMP (`U2_GAME=xmp`):
+
+```bash
+tools/dev/mkrun-xmp.sh xmp3239-native native      # <repo>/../run/xmp3239-native, from the game folder $U2_XMP_GAME
+cd ../run/xmp3239-native/System && ./u2xmp-bin XMP-Garden -windowed
+./ucc-bin verifyclasses
+```
+
+`mkrun-xmp.sh <name> native [<build dir>] [--link]` links the game folder's content folders and `System` files (the
+source drop's game, build 3239, unless `$U2_XMP_GAME` names another, such as the Community Edition's `Game`), copies
+its inis with the native devices and the windowed start, and copies the build's programs and `libopenal.so.1` beside
+them; `msvcabi`, `prebuilt` and `swap <Dll>...` make trees of the stock-layout build, of the game's own binaries, and of
+the game's binaries with some of ours (its header).
+
+The retail game (`U2_GAME=retail`):
+
 ```bash
 tools/dev/mkrun-u2.sh build-native native         # <repo>/../run/native: content and System linked, inis copied, programs beside it
 cd ../run/native/System && ./unreal2-bin TutA -windowed
@@ -237,6 +254,10 @@ Engine.dll in place of DirectMusic. Always give `--out` a folder of your own.
 | `tools/test/pkg-diff.py <a> <b>` | two packages (save games) compared table by table |
 | `ucc-bin verifyclasses` | the C++ layouts of the native classes against the game's script packages |
 | `tools/dev/sync-android-ini.py --check` | `Engine/Config/android/` is the native set with its Android differences |
+
+`U2_DISPLAY=egl` runs a native program with no X display at all, drawing on the GPU through EGL's device platform
+(SDL's offscreen driver): for a machine whose desktop has no output to pace frames by, where a rootful Xwayland
+presents about one frame a second (`tools/test/private-display.sh`; not for wine).
 
 `tools/test/xrun.sh <System> <seconds> <program> [args]` runs anything on a private Xvfb display (a `.exe` under
 wine, `WINEPREFIX` default `<repo>/../.cache/wine`).

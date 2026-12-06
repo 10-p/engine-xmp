@@ -25,7 +25,11 @@
 		// inlined for speed on PS2
 		return (TraceFlags & /*TRACE_Movers*/ 0x002 );
 	}
+#if U2_RETAIL
 	virtual ADDMYMARKER_RESULT AddMyMarker(AActor *S);
+#else
+	virtual INT AddMyMarker(AActor *S);
+#endif
 	XMP_VIRTUAL void ClearMarker();
 	XMP_VIRTUAL UBOOL IsAMover() {return true;}
 

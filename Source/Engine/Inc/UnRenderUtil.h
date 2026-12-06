@@ -317,7 +317,11 @@ public:
 
 	// FIndexBuffer interface.
 	virtual INT GetSize();
+#if U2_RETAIL
 	virtual void GetContents(INDEXDATA* Data);
+#else
+	virtual void GetContents(void* Data);
+#endif
 #if !U2_RETAIL	// (retail: 16 bit indices, no such function)
 	XMP_VIRTUAL INT GetIndexSize();
 #endif
@@ -347,7 +351,11 @@ public:
 
 	// FIndexBuffer interface.
 	virtual INT GetSize();
+#if U2_RETAIL
 	virtual void GetContents(INDEXDATA* Data);
+#else
+	virtual void GetContents(void* Data);
+#endif
 	XMP_VIRTUAL INT GetIndexSize();
 };
 

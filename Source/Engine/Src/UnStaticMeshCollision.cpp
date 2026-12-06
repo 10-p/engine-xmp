@@ -12,6 +12,11 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
+#if !U2_RETAIL
+#define OLD_COLLISION_CODE 0
+
+#define INDEX_NONE_COLLISION 65535
+#endif
 
 //
 //	FCachedCollisionData
@@ -396,6 +401,9 @@ public:
 			CacheItem->Unlock();
 			GCache.Flush(CacheId);
 			Data = NULL;
+#if !U2_RETAIL
+			STAT(GStats.DWORDStats(GEngineStats.STATS_StaticMesh_CollisionCacheFlushes)++);
+#endif
 
 		}
 
@@ -403,12 +411,22 @@ public:
 		{
 			Data = (FCachedCollisionData*) GCache.Create(CacheId,CacheItem,FCachedCollisionData::CalculateSize(StaticMesh));
 			new((EInternal*) Data) FCachedCollisionData(Owner,StaticMesh);
+#if !U2_RETAIL
+			STAT(GStats.DWORDStats(GEngineStats.STATS_StaticMesh_CollisionCacheMisses)++);
+#endif
 		}
 		else if(!Owner->bStatic)
 		{
 			// Don't cache matrices for dynamic actors.
 			Data->CalculateMatrices();
+#if !U2_RETAIL
+			STAT(GStats.DWORDStats(GEngineStats.STATS_StaticMesh_CollisionCacheHits)++);
+#endif
 		}
+#if !U2_RETAIL
+		else
+			STAT(GStats.DWORDStats(GEngineStats.STATS_StaticMesh_CollisionCacheHits)++);
+#endif
 
 		// (Stock 0x104419d0: the tag is raised on every check. The UT2003 text had a statistics line after an
 		// "else" here; with it removed, the "else" took this line, so new cache data and moving actors never
@@ -430,18 +448,31 @@ public:
 
 	// Check (stock 0x104440d0, compared: same)
 
+#if U2_RETAIL
 	UBOOL Check(INT NodeIndex)
+#else
+	UBOOL Check(_WORD NodeIndex)
+#endif
 	{
 		UBOOL	Hit = 0;
 
+#if U2_RETAIL
 		while(NodeIndex != INDEX_NONE)
+#else
+		while(NodeIndex != INDEX_NONE_COLLISION)
+#endif
 		{
 			FStaticMeshCollisionNode*		Node = &StaticMesh->CollisionNodes(NodeIndex);
 			FStaticMeshCollisionTriangle*	Triangle = &StaticMesh->CollisionTriangles(Node->TriangleIndex);
 
 			// Cull the node by bounding box.
 
+#if U2_RETAIL
 			FBox	BoundingBox = Node->BoundingBox;
+#else
+			FBox BoundingBox;
+			Node->BoundingBox.Expand( BoundingBox, StaticMesh->CompressionScale );
+#endif
 
 			BoundingBox.Min -= LocalExtent;
 			BoundingBox.Max += LocalExtent;
@@ -449,8 +480,29 @@ public:
 			if(!FPointBoxIntersection(LocalPoint,BoundingBox))
 				break;
 
+#if U2_RETAIL
 			FLOAT	Dist = Triangle->Plane.PlaneDot(LocalPoint),
 					PushOut = FBoxPushOut(Triangle->Plane,LocalExtent);
+#else
+#if OLD_COLLISION_CODE
+			FLOAT	Dist = Triangle->Plane.PlaneDot(LocalPoint),
+					PushOut = FBoxPushOut(Triangle->Plane,LocalExtent);
+#else
+			FStaticMeshVertex* Base = &StaticMesh->VertexStream.Vertices(0);
+
+			FVector Verts[3] = 
+			{ 
+				(Base + Triangle->VertexIndices[0])->Position, 
+				(Base + Triangle->VertexIndices[1])->Position,
+				(Base + Triangle->VertexIndices[2])->Position
+			};
+
+			FVector Direction	= (Verts[1]-Verts[2]) ^ (Verts[0]-Verts[2]);
+			FLOAT	FaceW		= Direction | Verts[0],
+					Dist		= (Direction | LocalPoint) - FaceW,
+					PushOut		= FBoxPushOut(Direction, LocalExtent);
+#endif
+#endif
 
 			if(Dist <= -PushOut)
 				NodeIndex = Node->ChildIndices[0];
@@ -628,18 +680,31 @@ public:
 
 	// Check (stock 0x10444440, compared: same)
 
+#if U2_RETAIL
 	UBOOL Check(INT NodeIndex)
+#else
+	UBOOL Check(_WORD NodeIndex)
+#endif
 	{
 		UBOOL	Hit = 0;
 
+#if U2_RETAIL
 		while(NodeIndex != INDEX_NONE)
+#else
+		while(NodeIndex != INDEX_NONE_COLLISION)
+#endif
 		{
 			FStaticMeshCollisionNode*		Node = &StaticMesh->CollisionNodes(NodeIndex);
 			FStaticMeshCollisionTriangle*	Triangle = &StaticMesh->CollisionTriangles(Node->TriangleIndex);
 
 			// Cull the node by bounding box.
 
+#if U2_RETAIL
 			FBox	BoundingBox = Node->BoundingBox;
+#else
+			FBox BoundingBox;
+			Node->BoundingBox.Expand( BoundingBox, StaticMesh->CompressionScale );
+#endif
 
 			BoundingBox.Min -= LocalExtent;
 			BoundingBox.Max += LocalExtent;
@@ -660,9 +725,24 @@ public:
 					EndDist = appStoredFloat((((DOUBLE)P.Z * LocalEnd.Z + (DOUBLE)P.Y * LocalEnd.Y) + (DOUBLE)P.X * LocalEnd.X) - P.W),
 					PushOut = appStoredFloat(((DOUBLE)Abs(appStoredFloat((DOUBLE)LocalExtent.Z * P.Z)) + Abs(appStoredFloat((DOUBLE)LocalExtent.Y * P.Y))) + Abs(appStoredFloat((DOUBLE)LocalExtent.X * P.X)));
 #else
-			FLOAT	StartDist = Triangle->Plane.PlaneDot(LocalStart),
-					EndDist = Triangle->Plane.PlaneDot(LocalEnd),
-					PushOut = FBoxPushOut(Triangle->Plane,LocalExtent);
+#if OLD_COLLISION_CODE
+			FPlane& TrianglePlane = Triangle->Plane;
+#else
+			FStaticMeshVertex* Base = &StaticMesh->VertexStream.Vertices(0);
+			FVector Verts[3] = 
+			{ 
+				(Base + Triangle->VertexIndices[0])->Position, 
+				(Base + Triangle->VertexIndices[1])->Position,
+				(Base + Triangle->VertexIndices[2])->Position
+			};
+			FPlane TrianglePlane = FPlane( Verts[0], ((Verts[1]-Verts[2]) ^ (Verts[0]-Verts[2])).SafeNormal() );
+#endif
+
+			// Check the line against the node.
+
+			FLOAT	StartDist = TrianglePlane.PlaneDot(LocalStart),
+					EndDist = TrianglePlane.PlaneDot(LocalEnd),
+					PushOut = FBoxPushOut(TrianglePlane,LocalExtent);
 #endif
 
 			if(StartDist <= -PushOut && EndDist <= -PushOut)
@@ -681,7 +761,11 @@ public:
 
 					// Early out if the line hit one of the front child nodes.
 
+#if U2_RETAIL
 					EndDist = Triangle->Plane.PlaneDot(LocalStart + LocalDirection * Result->Time);
+#else
+					EndDist = TrianglePlane.PlaneDot(LocalStart + LocalDirection * Result->Time);
+#endif
 
 					if((FrontFirst && EndDist > PushOut) || (!FrontFirst && EndDist < -PushOut))
 						break;
@@ -717,7 +801,11 @@ public:
 
 				if(Hit)
 				{
+#if U2_RETAIL
 					EndDist = Triangle->Plane.PlaneDot(LocalStart + LocalDirection * Result->Time);
+#else
+					EndDist = TrianglePlane.PlaneDot(LocalStart + LocalDirection * Result->Time);
+#endif
 
 					Use[0] = StartDist <= PushOut || EndDist <= PushOut;
 					Use[1] = StartDist >= -PushOut || EndDist >= -PushOut;
@@ -781,6 +869,7 @@ public:
 
 	// Check (stock 0x10442500, compared: same)
 
+#if U2_RETAIL
 	UBOOL Check(INT NodeIndex)
 	{
 		while(NodeIndex != INDEX_NONE)
@@ -859,6 +948,150 @@ public:
 
 		return 0;
 	}
+#else
+#if OLD_COLLISION_CODE
+	UBOOL Check(INT NodeIndex)
+	{
+		while(NodeIndex != INDEX_NONE_COLLISION)
+		{
+			FStaticMeshCollisionNode*		Node = &StaticMesh->CollisionNodes(NodeIndex);
+			FStaticMeshCollisionTriangle*	Triangle = &StaticMesh->CollisionTriangles(Node->TriangleIndex);
+
+			// Cull the node by bounding box.
+
+			if(!FLineBoxIntersection(Node->BoundingBox,LocalStart,LocalEnd,LocalDirection,LocalOneOverDirection))
+				break;
+
+			// Check the line against the node's plane.
+
+			FLOAT	StartDist = Triangle->Plane.PlaneDot(LocalStart),
+					EndDist = Triangle->Plane.PlaneDot(LocalEnd);
+
+			if(StartDist > -0.001f && EndDist > -0.001f)
+				NodeIndex = Node->ChildIndices[1];
+			else if(StartDist < 0.001f && EndDist < 0.001f)
+				NodeIndex = Node->ChildIndices[0];
+			else
+			{
+				UBOOL	FrontFirst = StartDist > -0.001f;
+
+				// Recurse with the front children and coplanars.
+
+				if(Check(Node->ChildIndices[FrontFirst]) || Check(Node->CoplanarIndex))
+					return 1;
+
+				// Calculate the line's point of intersection with the node's plane.
+
+				FLOAT	Time = -StartDist / (EndDist - StartDist);
+				FVector	Intersection = LocalStart + LocalDirection * Time;
+
+				// Check if the point of intersection is inside the triangle's edges.
+
+				if(	Triangle->SidePlanes[0].PlaneDot(Intersection) < 0.0f &&
+					Triangle->SidePlanes[1].PlaneDot(Intersection) < 0.0f &&
+					Triangle->SidePlanes[2].PlaneDot(Intersection) < 0.0f)
+				{
+					Result->Normal = Owner->LocalToWorld().TransformNormal(Triangle->Plane);
+					Result->Time = Time;
+					Result->Item = Node->TriangleIndex;
+					Result->Material = StaticMesh->GetSkin(Owner,Triangle->MaterialIndex);
+
+					return 1;
+				}
+
+				// Recurse with the back children.
+
+				NodeIndex = Node->ChildIndices[1 - FrontFirst];
+			}
+		};
+
+		return 0;
+	}
+#else
+	UBOOL Check(_WORD NodeIndex)
+	{
+		while(NodeIndex != INDEX_NONE_COLLISION)
+		{
+			FStaticMeshCollisionNode*		Node = &StaticMesh->CollisionNodes(NodeIndex);
+			FStaticMeshCollisionTriangle*	Triangle = &StaticMesh->CollisionTriangles(Node->TriangleIndex);
+			FBox							NodeBoundingBox;
+			
+			Node->BoundingBox.Expand( NodeBoundingBox, StaticMesh->CompressionScale );
+
+			// Cull the node by bounding box.
+
+			if(!FLineBoxIntersection(NodeBoundingBox,LocalStart,LocalEnd,LocalDirection,LocalOneOverDirection))
+				break;
+
+			// Calculate triangle planes on the fly.
+
+			FStaticMeshVertex* Base = &StaticMesh->VertexStream.Vertices(0);
+
+			FVector Verts[3] = 
+			{ 
+				(Base + Triangle->VertexIndices[0])->Position, 
+				(Base + Triangle->VertexIndices[1])->Position,
+				(Base + Triangle->VertexIndices[2])->Position
+			};
+
+			FVector	Direction		= (Verts[1]-Verts[2]) ^ (Verts[0]-Verts[2]);
+			FPlane	TrianglePlane	= FPlane( Verts[0], Direction.SafeNormal() );
+
+			FLOAT	StartDist		= TrianglePlane.PlaneDot(LocalStart),
+					EndDist			= TrianglePlane.PlaneDot(LocalEnd);
+
+			if(StartDist > -0.001f && EndDist > -0.001f)
+				NodeIndex = Node->ChildIndices[1];
+			else if(StartDist < 0.001f && EndDist < 0.001f)
+				NodeIndex = Node->ChildIndices[0];
+			else
+			{
+				UBOOL	FrontFirst = StartDist > -0.001f;
+
+
+				// Recurse with the front children and coplanars.
+				
+				if(Check(Node->ChildIndices[FrontFirst]) || Check(Node->CoplanarIndex))
+					return 1;
+
+				// Calculate the line's point of intersection with the node's plane.
+				
+				FLOAT	Time = -StartDist / (EndDist - StartDist);
+				FVector	Intersection = LocalStart + LocalDirection * Time;
+
+				UBOOL Collision = 1;
+
+				// Check if the point of intersection is inside the triangle's edges.
+				
+				for( INT SideIndex = 0; SideIndex < 3 && Collision; SideIndex++ )
+				{
+					FVector SideDirection	= Direction ^ (Verts[(SideIndex + 1) % 3] - Verts[SideIndex]);
+					FLOAT	SideW			= SideDirection | Verts[SideIndex];
+
+					if( ((SideDirection | Intersection) - SideW)  >= 0.f )
+						Collision = 0;
+				}
+				
+				if( Collision )
+				{
+					Result->Normal = Owner->LocalToWorld().TransformNormal(Direction.SafeNormal());
+					Result->Time = Time;
+					Result->Item = Node->TriangleIndex;
+					Result->Material = StaticMesh->GetSkin(Owner,Triangle->MaterialIndex);
+
+					return 1;
+				}
+
+				// Recurse with the back children.
+
+				NodeIndex = Node->ChildIndices[1 - FrontFirst];
+			}
+		};
+
+		return 0;
+	}
+#endif
+#endif
 };
 
 #if !U2_RETAIL	// (not in the retail engine)
@@ -866,7 +1099,7 @@ UBOOL UStaticMesh::UseCylinderCollision( const AActor* Owner )
 {
 	guardSlow(UStaticMesh::UseCylinderCollision);
 
-	return Owner->bNoStaticMeshCollide;
+	return Owner->bUseCylinderCollision;
 	unguardSlow;
 }
 #endif
@@ -881,7 +1114,11 @@ FBox UStaticMesh::GetCollisionBoundingBox(const AActor* Owner) const
 {
 	FBox Result;
 
+#if U2_RETAIL
 	if( Owner->bNoStaticMeshCollide )
+#else
+	if(Owner->bUseCylinderCollision)
+#endif
 		Result = UPrimitive::GetCollisionBoundingBox(Owner);
 	else
 	{
@@ -890,6 +1127,25 @@ FBox UStaticMesh::GetCollisionBoundingBox(const AActor* Owner) const
 		if(CollisionModel)
 			Result += CollisionModel->GetCollisionBoundingBox(Owner);
 	}
+#if !U2_RETAIL
+#ifdef WITH_KARMA
+	// If this actor is bBlockKarma, when ensure its collision bounding box also includes 
+	// the Karma primitive bounding box. This also keep the bounding box up to date.
+	if(Owner->bBlockKarma)
+	{
+		McdModelID model = Owner->getKModel();
+		if(model)
+		{
+			MeVector3 min, max;
+			FVector umin, umax;
+			McdModelGetAABB(model, min, max);
+			KME2UPosition(&umin, min);
+			KME2UPosition(&umax, max);
+			Result += FBox(umin, umax);
+		}
+	}
+#endif
+#endif
 
 
 	return Result;
@@ -905,11 +1161,19 @@ UBOOL UStaticMesh::LineCheck(FCheckResult& Result,AActor* Owner,FVector End,FVec
 	guard(UStaticMesh::LineCheck);
 
 	// (Retail: counted in the engine's statistics object, at 0x114.)
+#if U2_RETAIL
 	clock(RETAIL_STAT(GRetailStats,0x114));
+#else
+	clock(GStats.DWORDStats(GEngineStats.STATS_StaticMesh_CollisionCycles));
+#endif
 	UBOOL	Hit = 0,
 	ZeroExtent = (Extent == FVector(0,0,0));
 
+#if U2_RETAIL
 	if(Owner->bNoStaticMeshCollide)
+#else
+	if(Owner->bUseCylinderCollision)
+#endif
 		Hit = !UPrimitive::LineCheck(Result,Owner,End,Start,Extent,ExtraNodeFlags,TraceFlags);
 	else if(CollisionModel && ((UseSimpleBoxCollision && !ZeroExtent) || (UseSimpleLineCollision && ZeroExtent)) && !(TraceFlags & TRACE_ShadowCast))
 		Hit = !CollisionModel->LineCheck(Result,Owner,End,Start,Extent,ExtraNodeFlags,TraceFlags);
@@ -944,7 +1208,11 @@ UBOOL UStaticMesh::LineCheck(FCheckResult& Result,AActor* Owner,FVector End,FVec
 		}
 	}
 
+#if U2_RETAIL
 	unclock(RETAIL_STAT(GRetailStats,0x114));
+#else
+	unclock(GStats.DWORDStats(GEngineStats.STATS_StaticMesh_CollisionCycles));
+#endif
 	return !Hit;
 
 	unguard;
@@ -962,7 +1230,11 @@ UBOOL UStaticMesh::PointCheck(FCheckResult& Result,AActor* Owner,FVector Locatio
 	INT		StartCycles = appCycles();
 	UBOOL	Hit = 0;
 
+#if U2_RETAIL
 	if(Owner->bNoStaticMeshCollide)
+#else
+	if(Owner->bUseCylinderCollision)
+#endif
 		Hit = !UPrimitive::PointCheck(Result,Owner,Location,Extent,ExtraNodeFlags);
 	else if(CollisionModel && UseSimpleBoxCollision)
 		Hit = !CollisionModel->PointCheck(Result,Owner,Location,Extent,ExtraNodeFlags);
@@ -978,12 +1250,152 @@ UBOOL UStaticMesh::PointCheck(FCheckResult& Result,AActor* Owner,FVector Locatio
 		}
 	}
 
+#if U2_RETAIL
 	RETAIL_STAT(GRetailStats,0x114) += (appCycles() - StartCycles);
+#else
+	GStats.DWORDStats(GEngineStats.STATS_StaticMesh_CollisionCycles) += (appCycles() - StartCycles);
+#endif
 
 	return !Hit;
 
 	unguard;
 }
+#if !U2_RETAIL
+void UStaticMesh::TriangleSphereQuery(AActor* Owner, FSphere& sphere, TArray<FStaticMeshCollisionTriangle*> &triangles)
+{
+	guard(UStaticMesh::TriangleSphereQuery);
+
+	// If there are no collision nodes in this static mesh, dont do anything.
+	if(CollisionNodes.Num() == 0)
+		return;
+
+	FMatrix w2l = Owner->WorldToLocal();
+
+	// Find bounding box we are querying triangles against in local space.
+	FVector radiusVec = FVector(sphere.W, sphere.W, sphere.W);
+	FBox WorldBox = FBox(sphere - radiusVec, sphere + radiusVec);
+	FBox LocalBox = WorldBox.TransformBy(w2l);
+
+	FVector LocalCenter, LocalExtent;
+	LocalBox.GetCenterAndExtents(LocalCenter, LocalExtent);
+
+	TArray<_WORD> NodeStack;
+	CollisionTag++;
+	NodeStack.AddItem(0);
+
+	while(NodeStack.Num() != 0)
+	{
+		// Pop last node index off stack.
+		_WORD nodeIx = NodeStack(NodeStack.Num() - 1);
+		NodeStack.Remove(NodeStack.Num() - 1);
+
+		check(nodeIx >= 0 && nodeIx < CollisionNodes.Num());
+		FStaticMeshCollisionNode* node = &(CollisionNodes(nodeIx));
+
+		check(node->TriangleIndex >= 0 && node->TriangleIndex < CollisionTriangles.Num());
+		FStaticMeshCollisionTriangle* tri = &(CollisionTriangles(node->TriangleIndex));
+
+		FBox NodeBoundingBox;
+		node->BoundingBox.Expand( NodeBoundingBox, CompressionScale );
+
+		// First see if query-box and node bounding box overlap.
+		if( !LocalBox.Intersect(NodeBoundingBox) )
+			continue;
+
+#if OLD_COLLISION_CODE
+		// Look at distance between query-box and node plane, and follow appropriate side.
+		FLOAT Dist = tri->Plane.PlaneDot(LocalCenter);
+		FLOAT PushOut = FBoxPushOut(tri->Plane, LocalExtent);
+#else
+		// Look at distance between query-box and node plane, and follow appropriate side.
+		FStaticMeshVertex* Base = &VertexStream.Vertices(0);
+
+		FVector Verts[3] = 
+		{ 
+			(Base + tri->VertexIndices[0])->Position, 
+			(Base + tri->VertexIndices[1])->Position,
+			(Base + tri->VertexIndices[2])->Position
+		};
+
+		FVector Direction	= (Verts[1]-Verts[2]) ^ (Verts[0]-Verts[2]);
+		FLOAT	FaceW		= Direction | Verts[0],
+				Dist		= (Direction | LocalCenter) - FaceW,
+				PushOut		= FBoxPushOut(Direction, LocalExtent);
+#endif
+
+		if(Dist <= -PushOut)
+		{
+			if(node->ChildIndices[0] != INDEX_NONE_COLLISION) 
+				NodeStack.AddItem(node->ChildIndices[0]); // BACK
+		}
+		else if(Dist >= PushOut)
+		{
+			if(node->ChildIndices[1] != INDEX_NONE_COLLISION) 
+				NodeStack.AddItem(node->ChildIndices[1]); // FRONT
+		}
+		else
+		{
+			// Co-planar! Add to list (if not already added).
+			_WORD cpNodeIx = nodeIx;
+			while(cpNodeIx != INDEX_NONE_COLLISION)
+			{
+				FStaticMeshCollisionNode* cpNode = &(CollisionNodes(cpNodeIx));
+				FStaticMeshCollisionTriangle* cpTri = &(CollisionTriangles(cpNode->TriangleIndex));
+
+				if(	cpTri->CollisionTag != CollisionTag )
+				{
+					// Whatever happens, dont check this tri again.
+					cpTri->CollisionTag = CollisionTag;
+
+					UBOOL collideTri = 1;
+					// Check box against side planes of triangle.
+					// Note - might still not overlap triangle (we'd need to bevel corners as well), 
+					// but should remove a lot of unwanted triangles.
+#if OLD_COLLISION_CODE
+					for(INT i=0; i<3 && collideTri; i++)
+					{
+						FLOAT TriPlaneDist = cpTri->SidePlanes[i].PlaneDot(LocalCenter);
+						FLOAT TriPlanePushOut = FBoxPushOut(cpTri->SidePlanes[i], LocalExtent);
+						if(TriPlaneDist > TriPlanePushOut)
+							collideTri = 0;
+					}
+#else	
+					FVector cpVerts[3] = 
+					{ 
+						(Base + cpTri->VertexIndices[0])->Position, 
+						(Base + cpTri->VertexIndices[1])->Position,
+						(Base + cpTri->VertexIndices[2])->Position
+					};
+
+					for( INT i=0; i<3 && collideTri; i++ )
+					{
+						FVector SideDirection	= Direction ^ (cpVerts[(i + 1) % 3] - cpVerts[i]);
+						FLOAT	SideW			= SideDirection | cpVerts[i];
+
+						if( ((SideDirection | LocalCenter) - SideW)  > FBoxPushOut(SideDirection, LocalExtent) )
+							collideTri = 0;
+					}
+#endif
+					// Add triangle.
+					if(collideTri)
+						triangles.AddItem(cpTri);
+				}
+
+				cpNodeIx = cpNode->CoplanarIndex;
+			}
+
+			// Then continue to traverse both ways.
+			if(node->ChildIndices[0] != INDEX_NONE_COLLISION) 
+				NodeStack.AddItem(node->ChildIndices[0]); // BACK
+
+			if(node->ChildIndices[1] != INDEX_NONE_COLLISION) 
+				NodeStack.AddItem(node->ChildIndices[1]); // FRONT
+		}
+	};
+
+	unguard;
+}
+#endif
 
 
 ///////////////////////////// TRIANGLE QUERIES /////////////////////////////

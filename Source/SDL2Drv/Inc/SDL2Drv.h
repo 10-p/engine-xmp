@@ -147,12 +147,12 @@ class USDL2Viewport : public UViewport
 
     UBOOL CauseInputEvent( INT iKey, EInputAction Action, FLOAT Delta=0.0 );
     void TryRenderDevice( const TCHAR* ClassName, INT NewX, INT NewY, UBOOL Fullscreen );
+    void TypeKey( INT Char );
 #if U2_RETAIL
-    // The retail WinDrv's key and mouse remapping (Legend's), and its typed characters.
+    // The retail WinDrv's key and mouse remapping (Legend's).
     void MaybeRemapFunctionKey( EInputKey& Key );
     UBOOL RemappedMouseEvent( EInputKey Key, EInputAction Action, FLOAT Delta );
     void CauseMaybeRemappedMouseEvent( EInputKey Key, EInputAction Action, FLOAT Delta );
-    void TypeKey( INT Char );
 #else
     TCHAR* GetLocalizedKeyName( EInputKey Key );
 #endif

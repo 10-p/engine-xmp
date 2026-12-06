@@ -204,6 +204,7 @@ UComponent* ImportComponent( FString Name, UObject* Outer, FString* Overrides, U
 		return GetGConsole()->LoadComponent(Filename,ComponentName,Overrides);
 
 	// Find section for Component in current file.
+#if U2_RETAIL
 #if 1 //NEW MJL: nested ini files
 	if( Name == TEXT("") )
 	{
@@ -227,6 +228,26 @@ UComponent* ImportComponent( FString Name, UObject* Outer, FString* Overrides, U
 	FString Temp = GetGFilename() + UI_FILE_EXTENSION;	// (a bare file name: the retail config cache looks for it in the [Core.System] Paths)
 	SectionData Section = GConfig->GetSectionPrivate(*Name,0,1,*Temp,bReload);
 	if(!Section){ debugf(NAME_Warning, TEXT("Section not found: %s"), *Name ); return NULL; }
+#endif
+#else
+	if( Name == TEXT("") )
+	{
+		appErrorf(NAME_Warning, TEXT("Must specify a class/component name") );
+		return NULL;
+	}
+	ImportIndentLevel++;
+	SectionData Section = NULL;
+	FString Temp = FString::Printf( TEXT("%s") PATH_SEPARATOR TEXT("%s") UI_FILE_EXTENSION, *GetGUIPath(), *GetGFilename() );
+	SectionData OrigSection = GConfig->GetSectionPrivate(*Name,0,1,*Temp,bReload);
+	if( OrigSection )
+	{
+		Section = new RealSectionData(*OrigSection);
+	}
+	else
+	{
+		Section = new RealSectionData();
+		Section->Add( TEXT("Class"), *Name );
+	}
 #endif
 
 	NOTE(debugf(TEXT("%sName: %s"),GetIndentString(), *Name));
@@ -451,6 +472,9 @@ UComponent* ImportComponent( FString Name, UObject* Outer, FString* Overrides, U
 	BEGIN_PARSE
 
 		PARSE(Localize)		GetGLocalize()=NEXT_TOKEN_BOOL;
+#if !U2_RETAIL
+		PARSE(Localized)	GetGLocalize()=NEXT_TOKEN_BOOL;
+#endif
 
 	END_PARSE
 
@@ -646,6 +670,9 @@ void UTileContainer::Import( SectionData Section )
 		PARSE(TopJustify)		bReverseJustify = !(NEXT_TOKEN_BOOL);
 
 		PARSE(ReverseOrder)		bReverseOrder = NEXT_TOKEN_BOOL;
+#if !U2_RETAIL
+		PARSE(ShortCircuit)		bShortCircuit = NEXT_TOKEN_BOOL;
+#endif
 
 
 		PARSE(FixedSpacing)		FixedSpacing = NEXT_TOKEN_FLOAT;
@@ -794,6 +821,9 @@ void UMultiStateComponent::Import( SectionData Section )
 		PARSE(TweenAlpha)		bTweenAlpha			= NEXT_TOKEN_BOOL;
 		PARSE(TweenLinear)		bTweenLinear		= NEXT_TOKEN_BOOL;
 		PARSE(TweenReverseEase)	bTweenReverseEase	= NEXT_TOKEN_BOOL;
+#if !U2_RETAIL
+		PARSE(StateAccess)		AddAccessor( NEXT_TOKEN_ACTIONEVENT(State) );
+#endif
 
 	END_PARSE
 
@@ -809,7 +839,11 @@ void UImage::Import( SectionData Section )
 	
 	BEGIN_PARSE
 	
+#if U2_RETAIL
 		PARSE(Texture)		SetTexture( *ParseText );		// (retail: a texture file, imported when it is not loaded yet)
+#else
+		PARSE(Texture)		Material = NEXT_TOKEN_MATERIAL;
+#endif
 		PARSE(Material)		Material = NEXT_TOKEN_MATERIAL;
 	
 	END_PARSE
@@ -1274,6 +1308,9 @@ void USelector::Import( SectionData Section )
 		PARSE(CurrentText)	AddAccessor( NEXT_TOKEN_ACTIONEVENT(SelectorText) );
 		PARSE(Locked)		AddAccessor( NEXT_TOKEN_ACTIONEVENT(SelectorLocked) );
 		PARSE(CurrentAccess)AddAccessor( NEXT_TOKEN_ACTIONEVENT(SelectorCurrent) );
+#if !U2_RETAIL
+		PARSE(CurrentModify)AddAccessor( NEXT_TOKEN_ACTIONEVENT(SelectorModifyIndex) );
+#endif
 
 	END_PARSE
 
@@ -1512,6 +1549,7 @@ void UTextField::Import( SectionData Section )
 }
 
 //------------------------------------------------------------------------------
+#if U2_RETAIL
 void UPlayerID::Import( SectionData Section )
 {
 	guard(UPlayerID::Import);
@@ -1528,6 +1566,7 @@ void UPlayerID::Import( SectionData Section )
 
 	unguard;
 }
+#endif
 
 void UImageWipe::Import( SectionData Section )
 {
@@ -1666,12 +1705,23 @@ void UKeyEvent::Import( SectionData Section )
 	Super::Import( Section );
 
 	// (Retail: "KeyPress=<key>,<event>" lines; XMP's are "Key=<key>,<action>,<event>".)
+#if U2_RETAIL
 	PARSE_LIST_BEGIN(KeyPress)
+#else
+	PARSE_LIST_BEGIN(Key)
+#endif
 
 		DECLARE_NEXT_TOKEN_ENUM(EInputKey,Key);
+#if !U2_RETAIL
+		DECLARE_NEXT_TOKEN_ENUM(EInputAction,Action);
+#endif
 		DECLARE_NEXT_TOKEN_ACTIONEVENT(None,Event);
 
+#if U2_RETAIL
 		AddEvent(Key,Event);
+#else
+		AddEvent(Key,Action,Event);
+#endif
 
 	PARSE_LIST_END
 

@@ -109,7 +109,9 @@ void AParticleSalamander::ParticleTick( FLOAT DeltaSeconds, FVector& Location, F
 
 			// Hack to limit particle's from going past a specified object (should be moved elsewhere).
 			if( Template->LifeSpanLimitor )
+#if U2_RETAIL
 			{
+#endif
 #if U2_RETAIL
 				const FLOAT Distance = PSRound( (Template->LifeSpanLimitor->Location - Particle->Location).Size() );
 				const FLOAT Speed = PSRound( Particle->Velocity.Size() );
@@ -117,7 +119,9 @@ void AParticleSalamander::ParticleTick( FLOAT DeltaSeconds, FVector& Location, F
 #else
 				Particle->LifeSpan = (Template->LifeSpanLimitor->Location - Particle->Location).Size() / Particle->Velocity.Size();
 #endif
+#if U2_RETAIL
 			}
+#endif
 
 			// Evenly distribute new particles.
 #if U2_RETAIL

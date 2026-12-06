@@ -272,9 +272,21 @@ static inline ActionEvent* GetActionEvent( DWORD Type, FString* ParseText )
 	{
 		AEvent = new PlayerPawnEvent(Type,NEXT_TOKEN);
 	}
+#if U2_RETAIL
 	else if( SCaps==TEXT("OWNER") )
+#else
+	else if( SCaps==TEXT("WEAPON") )
+#endif
 	{
+#if U2_RETAIL
 		AEvent = new OwnerEvent(Type,GetGComponent(),NEXT_TOKEN);
+#else
+		AEvent = new WeaponEvent(Type,NEXT_TOKEN);
+	}
+	else if( SCaps==TEXT("PLAYERID") )
+	{
+		AEvent = new PlayerIDEvent(Type,NEXT_TOKEN,GetGComponent());
+#endif
 	}
 	else if( SCaps.InStr(TEXT("KEYFRAME"))==0 )
 	{
@@ -291,6 +303,7 @@ static inline ActionEvent* GetActionEvent( DWORD Type, FString* ParseText )
 		}
 		AEvent = Keyframe;
 	}
+#if U2_RETAIL
 	else if( SCaps.InStr(TEXT("CUTSCENETIMEDEVENT"))==0 )
 	{
 		// CutsceneTimedEvent|Sound|Text[|MinDuration][|Action;its;tokens]...: the parts are split at '|',
@@ -315,6 +328,7 @@ static inline ActionEvent* GetActionEvent( DWORD Type, FString* ParseText )
 		GetGTokenSeparator() = TEXT(",");
 		AEvent = Cutscene;
 	}
+#endif
 	else if( SCaps.InStr(TEXT("EXP"))==0 )
 	{
 		AEvent = new ExpressionEvent(Type,S.Mid(3),GetGComponent());
@@ -325,9 +339,23 @@ static inline ActionEvent* GetActionEvent( DWORD Type, FString* ParseText )
 		DECLARE_NEXT_TOKEN_BOOL_OPTX(Default,true);
 		AEvent = new GameFlagEvent(Type,FlagName,Default);
 	}
+#if !U2_RETAIL
+	else if( SCaps==TEXT("GRIFLAG") )
+	{
+		FString FlagName=NEXT_TOKEN;
+		DECLARE_NEXT_TOKEN_BOOL_OPTX(Default,true);
+		AEvent = new GRIFlagEvent(Type,FlagName,Default);
+	}
+#endif
 	else if( SCaps==TEXT("PLAYERCOMMAND") )
 	{
 		AEvent = new PlayerCommandEvent(Type,*ParseText);
+#if !U2_RETAIL
+	}
+	else if( SCaps==TEXT("TRIGGER") )
+	{
+		AEvent = new TriggerEvent(Type,FName(**ParseText));
+#endif
 	}
 	else if( SCaps==TEXT("NULL") || SCaps==TEXT("NONE") )
 	{

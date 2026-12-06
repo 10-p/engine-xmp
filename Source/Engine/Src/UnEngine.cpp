@@ -128,25 +128,50 @@ void UEngine::Init()
 	#undef NAMES_ONLY
 
 	// (The retail game's Init: stock 0x10384010.)
+#if U2_RETAIL
 	debugf( TEXT("Verifying ALevelInfo class size") );	// (stock: GLog->Logf, the plain log name)
 	check(sizeof(ALevelInfo)==ALevelInfo::StaticClass()->GetPropertiesSize());
+#endif
 
 	// Subsystems.
 	FURL::StaticInit();
 	GEngineMem.Init( 65536 );
+#if U2_RETAIL
 	GCache.Init( 1024 * 1024 * CacheSizeMegs, 16384 );
+#else
+	GCache.Init( 1024 * 1024 * CacheSizeMegs, 4096 );
+	GEngineStats.Init();
+
+	// Initialize random number generator.
+	// A test run (-TESTRUN, UnLaunchTest.h) starts from a fixed seed too: the first map is loaded and its actors
+	// begin play (timers with random periods) before the launcher's loop takes over.
+	if( GIsBenchmarking || ParseParam(appCmdLine(),TEXT("TESTRUN")) )
+		appRandInit( 0 );
+	else
+		appRandInit( appCycles() );
+
+	if(!GStatGraph)
+		GStatGraph = new FStatGraph();
+
+	if(!GTempLineBatcher)
+		GTempLineBatcher = new FTempLineBatcher();
+#endif
 
 	// Objects.
 	Cylinder = new UPrimitive;
 
 	// The engine's statistics (stock: also into the module's own pointer, 0x1063cce8).
+#if U2_RETAIL
 	Stats = GRetailStats = new FStats;
+#endif
 
 	// Add to root.
 	AddToRoot();
 
 	// Golem.
+#if U2_RETAIL
 	ULegendMesh::StaticInit();
+#endif
 
 	// Create GGlobalTempObjects
 	GGlobalTempObjects = new UGlobalTempObjects;
@@ -353,15 +378,22 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		// (The retail game's STAT commands: stock UEngine::Exec, 0x10384d10. The stock code keeps the net flag at 0x64
 		// and the animation flag at 0x68, which the retail Engine.uc names the other way round: bShowAnimStats is the
 		// net statistics' flag here and bShowNetStats the animation statistics'.)
+#if U2_RETAIL
 		UBOOL& bNetFlag  = bShowAnimStats;
 		UBOOL& bAnimFlag = bShowNetStats;
+#endif
 		if( ParseCommand(&Cmd,TEXT("ANIM")) )
 		{
+#if U2_RETAIL
 			bAnimFlag = !bAnimFlag;
+#else
+			StatFlags = StatFlags ^ STAT_ShowAnimStats;
+#endif
 			return 1;
 		}
 		else if( ParseCommand(&Cmd,TEXT("DEFAULT")) || ParseCommand(&Cmd,TEXT("RESET")))
 		{
+#if U2_RETAIL
 			bAnimFlag			= 0;
 			bShowRenderStats	= 0;
 			bShowQuickStats		= 0;
@@ -369,25 +401,146 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 			bShowMatineeStats	= 0;
 			bShowGameStats		= 0;
 			bAccumulateStats	= 0;
+#else
+			StatFlags = 0;
+			GStats.bShowAssetMemStats = 0;
+			GStats.bShowMemStats = 0;
+#endif
 			return 1;
 		}
 		else if(ParseCommand(&Cmd,TEXT("FPS")))
 		{
+#if U2_RETAIL
 			bShowFrameRate = !bShowFrameRate;
+#else
+			StatFlags = StatFlags ^ STAT_ShowFPS;
 			return 1;
 		}
-		else if(ParseCommand(&Cmd,TEXT("QUICK")))
+		else if(ParseCommand(&Cmd,TEXT("FPSEX")))
 		{
-			bShowQuickStats = !bShowQuickStats;
+			StatFlags = StatFlags ^ STAT_ShowFPSEx;
+			return 1;
+		}
+		else if(ParseCommand(&Cmd,TEXT("RENDER")))
+		{
+			StatFlags = StatFlags ^ STAT_ShowRenderStats;
+			return 1;
+		}
+		else if(ParseCommand(&Cmd,TEXT("HARDWARE")))
+		{
+			StatFlags = StatFlags ^ STAT_ShowHardwareStats;
+			return 1;
+		}
+		else if(ParseCommand(&Cmd,TEXT("GAME")))
+		{
+			StatFlags = StatFlags ^ STAT_ShowGameStats;
+			return 1;
+		}
+		else if(ParseCommand(&Cmd,TEXT("HISTOGRAPH")))
+		{
+			StatFlags = StatFlags ^ STAT_ShowHistograph;
+			return 1;
+		}
+		else if(ParseCommand(&Cmd,TEXT("XBOXMEM")))
+		{
+			StatFlags = StatFlags ^ STAT_ShowXboxMemStats;
+			return 1;
+		}
+		else if(ParseCommand(&Cmd,TEXT("MATINEE")))
+		{
+			StatFlags = StatFlags ^ STAT_ShowMatineeStats;
 			return 1;
 		}
 		else if(ParseCommand(&Cmd,TEXT("AUDIO")))
 		{
+			StatFlags = StatFlags ^ STAT_ShowAudioStats;
+			return 1;
+		}
+		else if(ParseCommand(&Cmd,TEXT("NET")))
+		{
+			StatFlags = StatFlags ^ STAT_ShowNetStats;
+			return 1;
+		}
+		else if(ParseCommand(&Cmd,TEXT("ALL")))
+		{
+			StatFlags = StatFlags & ( STAT_ShowFPS | 
+									  STAT_ShowRenderStats | 
+									  STAT_ShowHardwareStats | 
+									  STAT_ShowMatineeStats |
+									  STAT_ShowGameStats |
+									  STAT_ShowAudioStats |
+									  STAT_ShowNetStats );
+			GStats.bShowAssetMemStats = 1;
+			GStats.bShowMemStats = 1;
+			return 1;
+		}
+		else if(ParseCommand(&Cmd,TEXT("NONE")))
+		{
+			StatFlags = 0;
+			GStats.bShowAssetMemStats = 0;
+			GStats.bShowMemStats = 0;
+			return 1;
+		}
+		else if(ParseCommand(&Cmd,TEXT("MEM")))
+		{
+			GStats.bShowMemStats = !GStats.bShowMemStats;
+			return 1;
+		}
+		else if(ParseCommand(&Cmd,TEXT("ASSET")))
+		{
+			GStats.bShowAssetMemStats = !GStats.bShowAssetMemStats;
+			return 1;
+		}
+		else if( ParseCommand( &Cmd, TEXT("SETASSET") ) )
+		{
+			UObject*  CheckObject   = NULL;
+			UClass*   CheckType     = NULL;
+			ParseObject<UClass>  ( Cmd, TEXT("CLASS="  ),
+				CheckType,     ANY_PACKAGE );
+			ParseObject          ( Cmd, TEXT("NAME="   ),
+				CheckType, CheckObject, ANY_PACKAGE );
+
+			if (!CheckObject && GIsEditor)
+			{
+				for (TObjectIterator<AActor> It; It; ++It)
+				{
+					if( *It && It->bSelected )
+					{
+						CheckObject = *It;
+						break;
+					}
+				}
+			}
+
+
+			if (CheckObject)
+			{
+				GStats.CheckObject = CheckObject;
+			}
+#endif
+			return 1;
+		}
+		else if(ParseCommand(&Cmd,TEXT("QUICK")))
+		{
+#if U2_RETAIL
+			bShowQuickStats = !bShowQuickStats;
+#else
+			StatFlags = StatFlags ^ STAT_ShowQuick;
+#endif
+			return 1;
+		}
+		else if(ParseCommand(&Cmd,TEXT("AUDIO")))
+		{
+#if U2_RETAIL
 			bShowAudioStats = !bShowAudioStats;
+#else
+			StatFlags = StatFlags ^ STAT_ShowAudioStats;
+#endif
 			return 1;
 		}
 		else if(ParseCommand(&Cmd,TEXT("LOCK")))
 		{
+#if U2_RETAIL
 			bStatLock = !bStatLock;
 			return 1;
 		}
@@ -455,15 +608,27 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 			bShowHardwareStats	= 0;
 			bShowMatineeStats	= 0;
 			bShowGameStats		= 0;
+#else
+			StatFlags = StatFlags ^ STAT_Lock;
+#endif
 			return 1;
 		}
 		else if(ParseCommand(&Cmd,TEXT("CLEAR")))
 		{
+#if U2_RETAIL
 			if( !bStatLock )
 				Stats->ClearStats();
 			Stats->ResetFrameTimeWindow();
+#else
+			if( !(StatFlags & STAT_Lock ) )
+				GStats.ClearStats();
+			GStats.ResetFrameTimeWindow();
+#endif
 			return 1;
 		}
+#if !U2_RETAIL
+		else
+#endif
 		return 0;
 	}
 	else if( ParseCommand(&Cmd,TEXT("CRACKURL")) )
@@ -498,7 +663,11 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 //
 // Key handler.
 //
+#if U2_RETAIL
 UBOOL UEngine::Key( UViewport* Viewport, EInputKey Key )
+#else
+UBOOL UEngine::Key( UViewport* Viewport, EInputKey Key, TCHAR Unicode )
+#endif
 {
 	guard(UEngine::Key);
 
@@ -601,6 +770,9 @@ INT UServerCommandlet::Main( const TCHAR* Parms )
 	INT TickCount = 0;
 	while( GIsRunning && !GIsRequestingExit )
 	{
+#if !U2_RETAIL
+		GStats.Clear();
+#endif
 		// Update the world.
 		guard(UpdateWorld);
 		DOUBLE NewTime = appSeconds();
@@ -631,6 +803,540 @@ INT UServerCommandlet::Main( const TCHAR* Parms )
 }
 
 IMPLEMENT_CLASS(UServerCommandlet)
+#if !U2_RETAIL
+void UMasterMD5Commandlet::StaticConstructor()
+{
+	guard(UMasterMD5Commandlet::StaticConstructor);
+
+	LogToStdout     = 1;
+	IsClient        = 1;
+	IsEditor        = 1;
+	IsServer        = 1;
+	LazyLoad        = 1;
+	ShowErrorCount  = 1;
+
+	unguard;
+}
+
+// Process a directory for requested files
+
+INT UMasterMD5Commandlet::ProcessDirectory(FString Directory, const TCHAR* Parms)
+{
+	guard(UMasterMD5Commandlet::ProcessDirectory);
+
+	FString Wildcard;		
+	FString SearchPath;
+	if( !ParseToken(Parms,Wildcard,0) )
+		appErrorf(TEXT("Source file(s) not specified"));
+	do
+	{
+		INT	NewRevision=0;
+
+		if ( appStrlen(Parms)>0 )
+		{
+			Parms++; // Skip the space
+			NewRevision = appAtoi(Parms);
+		}
+
+		SearchPath.Empty();
+		SearchPath = FString::Printf(TEXT("%s%s"),*Directory,*Wildcard);
+
+		TArray<FString> FilesFound = GFileManager->FindFiles( *SearchPath, 1, 0 );
+		for (INT i=0; i<FilesFound.Num(); i++)
+		{
+			FString Pkg = FString::Printf(TEXT("%s%s"),*Directory,*FilesFound(i));
+
+			FString MD5Str;
+			FString GUID;
+
+			if ( DoQuickMD5(*Pkg,MD5Str,GUID) )
+			{
+				INT Index=-1;
+				for (INT j=0;j<PackageValidation.Num();j++)
+				{
+					if ( !appStricmp(*GUID, *PackageValidation(j)->PackageID) )
+					{
+						Index = j;	// Reset the Index to 
+						break;
+					}
+				}
+
+				if (Index==-1)
+				{
+					debugf(TEXT("Adding New GUID %s for %s"),*GUID, *Pkg);
+					debugf(TEXT("   Allowed MD5 0 [%s]"),*MD5Str);
+
+					Index = PackageValidation.Num();
+					PackageValidation.AddItem(ConstructObject<UPackageCheckInfo>(UPackageCheckInfo::StaticClass(),OutputPackage,NAME_None,RF_Public));
+					PackageValidation(Index)->PackageID = GUID;
+					new(PackageValidation(Index)->AllowedIDs)FString(MD5Str);
+
+					PackageValidation(Index)->Native = true;
+					PackageValidation(Index)->RevisionLevel = NewRevision;
+				}
+				else	// GUID Already exists
+				{
+
+					bool bFound=false;
+					debugf(TEXT("GUID %s already exists.. "), *GUID);
+					
+					for (INT k=0;k<PackageValidation(Index)->AllowedIDs.Num();k++)
+					{
+						if ( !appStrcmp(*PackageValidation(Index)->AllowedIDs(k), *MD5Str ) ) 
+						{
+							bFound=true;
+							break;
+						}
+					}
+
+					if (!bFound)
+					{
+						debugf(TEXT("   Allowed MD5 %i [%s]"),PackageValidation(Index)->AllowedIDs.Num(),*MD5Str);
+						new(PackageValidation(Index)->AllowedIDs)FString(MD5Str);
+					}
+					else
+						debugf(TEXT("   MD5 %s is already allowed"),*MD5Str);
+				}
+			}
+		}
+	}
+	while( ParseToken(Parms,Wildcard,0) );
+
+	return 0;
+
+	unguard;
+}
+
+INT UMasterMD5Commandlet::AddPackagesToDatabase(UBOOL Fresh, const TCHAR* Parms)
+{
+	guard(UMasterMD5Comandlet::AddPackagesToDatabase);
+	PackageValidation.Empty();
+
+	if (!Fresh)
+		OutputPackage = LoadPackage( NULL, TEXT("Packages.md5"), 0 );
+	
+	if (!Fresh && OutputPackage)
+    {
+		GWarn->Logf( TEXT("Loading existing MD5 information..."));
+		
+		// Build the PackageValidation Array for quick lookup
+	    for( FObjectIterator It; It; ++It )
+	    {
+		    UPackageCheckInfo *Info = (UPackageCheckInfo *) *It;
+		    if(Info && Info->IsIn( OutputPackage ) )
+			    PackageValidation.AddItem(Info);
+	    }
+    }
+	else
+	{
+		GWarn->Logf( TEXT("Creating a new MD5 Database..."));
+		OutputPackage = CreatePackage(NULL,TEXT("Packages.md5"));
+
+		if (OutputPackage==NULL)
+		{
+			GWarn->Logf(TEXT("Failed!"));
+			GIsRequestingExit=1;
+			return 0;
+		}
+	}
+
+	TArray<FString> DirsFound = GFileManager->FindFiles( TEXT("..\\*.*"), 0, 1 );
+	for (INT i=0; i<DirsFound.Num(); i++)
+	{
+		FString ThisDir=FString::Printf(TEXT("..\\%s\\"),*DirsFound(i));
+		ProcessDirectory(ThisDir,Parms);
+	}
+	
+	DirsFound = GFileManager->FindFiles( TEXT("..\\MD5\\*.*"), 0, 1 );
+	for (INT i=0; i<DirsFound.Num(); i++)
+	{
+		FString ThisDir=FString::Printf(TEXT("..\\MD5\\%s\\"),*DirsFound(i));
+		ProcessDirectory(ThisDir,Parms);
+	}
+
+	GWarn->Logf( TEXT("=================================================="));
+	GWarn->Logf( TEXT(" No of Packages in Array: %i"),PackageValidation.Num());
+	GWarn->Logf( TEXT("=================================================="));
+
+	FString Text=TEXT("");
+	INT BestRevision = -1;
+	for (INT i=0; i< PackageValidation.Num(); i++)
+	{
+		UPackageCheckInfo* P = PackageValidation(i);
+	
+		Text += P->PackageID;
+		Text += FString::Printf(TEXT("MD5=%s\n\n"),*P->AllowedIDs(0));
+		
+		if (P->RevisionLevel > BestRevision)
+			BestRevision = P->RevisionLevel;
+
+		GWarn->Logf(TEXT("  Package GUID: %s Revision: %i Native %i"),*P->PackageID,P->RevisionLevel,P->Native);
+		for (INT j=0;j<P->AllowedIDs.Num();j++)
+			GWarn->Logf(TEXT("    MD5 #%i [%s]"),j,*P->AllowedIDs(j));
+	}
+
+	GWarn->Logf( TEXT("=================================================="));
+	GWarn->Logf( TEXT("This MD5 Database is at revision level %i"),BestRevision);
+
+	appSaveStringToFile(Text,TEXT("Packages.txt"), GFileManager);
+
+	SavePackage(OutputPackage,NULL,RF_Public,TEXT("Packages.md5"),GWarn,NULL);
+	GIsRequestingExit=1;
+	return 0;
+
+	unguard;
+}
+
+INT UMasterMD5Commandlet::ShowDatabase(const TCHAR* Parms)	
+{
+	guard(UMasterMD5Commandlet::ShowDatabase);
+
+	UBOOL bBareList=false;
+	Parms++;
+	if (!appStricmp(Parms,TEXT("-b")))
+			bBareList=true;
+
+	OutputPackage = LoadPackage( NULL, TEXT("Packages.md5"), 0 );
+	
+	if (OutputPackage)
+    {
+		if (!bBareList)
+		{
+			GWarn->Logf( TEXT("Loading existing MD5 information..."));
+			GWarn->Logf( TEXT(" "));
+		}
+
+		INT Count = 0;
+		INT MaxRevision=-1;
+
+	    for( FObjectIterator It; It; ++It )
+	    {
+		    UPackageCheckInfo *Info = (UPackageCheckInfo *) *It;
+		    if(Info && Info->IsIn( OutputPackage ) )
+			{
+				// Display information about this PackageCheckInfo
+
+				if (!bBareList)
+					GWarn->Logf(TEXT("GUID: %s [rl=%i]"),*Info->PackageID,Info->RevisionLevel);
+
+				for (INT i=0;i<Info->AllowedIDs.Num();i++)
+				{
+					if (!bBareList)
+						GWarn->Logf(TEXT("    id %i: %s"),i,*Info->AllowedIDs(i));
+					else
+						GWarn->Logf(TEXT("%s\t%s\t%i"),*Info->PackageID,*Info->AllowedIDs(i),Info->RevisionLevel);
+				}
+
+				Count++;
+
+
+				if (Info->RevisionLevel > MaxRevision)
+					MaxRevision = Info->RevisionLevel;
+
+			}
+	    }
+
+		if (!bBareList)
+		{
+			GWarn->Logf( TEXT("=================================================="));
+			GWarn->Logf( TEXT(" No of Packages in database: %i"),Count);
+			GWarn->Logf( TEXT(" Highest Revision Level    : %i"),MaxRevision);
+			GWarn->Logf( TEXT("=================================================="));
+		}
+
+    }
+	else
+		GWarn->Logf( TEXT("Master MD5 Database does not exist!"));
+
+	GIsRequestingExit=1;
+	return 0;
+
+	unguard;
+}
+
+INT UMasterMD5Commandlet::Revision(const TCHAR* Parms)		
+{
+	guard(UMasterMD5Commandlet::Revision);
+
+	Parms++; // Skip the space
+
+	INT	NewRevision = appAtoi(Parms);
+	debugf(TEXT("Revision::Parms [%s][%i]"),Parms,NewRevision);
+
+	if ( NewRevision>=0 )
+	{
+		OutputPackage = LoadPackage( NULL, TEXT("Packages.md5"), 0 );
+		if (OutputPackage)
+		{
+			GWarn->Logf( TEXT("Loading existing MD5 information..."));
+			GWarn->Logf( TEXT(" "));
+
+			for( FObjectIterator It; It; ++It )
+			{
+				UPackageCheckInfo *Info = (UPackageCheckInfo *) *It;
+				if(Info && Info->IsIn( OutputPackage ) )
+				{
+					Info->RevisionLevel = NewRevision;					
+					GWarn->Logf(TEXT("Setting [%s] to revision level %i"),*Info->PackageID,Info->RevisionLevel);
+				}
+			}
+			SavePackage(OutputPackage,NULL,RF_Public,TEXT("Packages.md5"),GWarn,NULL);
+			GWarn->Logf( TEXT("=================================================="));
+			GWarn->Logf( TEXT(" Database Updated"));
+			GWarn->Logf( TEXT("=================================================="));
+
+		}
+		else
+			GWarn->Logf( TEXT("Master MD5 Database does not exist!"));
+	}
+	else
+		GWarn->Logf(TEXT("Illegal revision number"));
+
+	GIsRequestingExit=1;
+	return 0;
+
+	unguard;
+}
+
+INT UMasterMD5Commandlet::FullMD5(const TCHAR* Parms)
+{
+
+	guard(UMasterMD5Commandlet::FullMD5);
+
+	Parms++;
+
+	GWarn->Logf( TEXT("Performing full MD5 on %s"),Parms);
+	GWarn->Logf( TEXT(" "));
+
+	
+	FArchive* MD5Ar = GFileManager->CreateFileReader( Parms );
+	int BytesToRead;
+	if( !MD5Ar )
+	{
+		GWarn->Logf( TEXT("  ERROR: Could not open %s for reading!"),Parms);
+		GWarn->Logf( TEXT(" "));
+		return -1;
+	}
+
+	BYTE* MD5Buffer = (BYTE*)appMalloc(65535, TEXT(""));
+
+	FMD5Context PMD5Context;
+	appMD5Init( &PMD5Context );
+
+	while ( MD5Ar->Tell() < MD5Ar->TotalSize() )
+	{
+		BytesToRead = MD5Ar->TotalSize() - MD5Ar->Tell();
+		if (BytesToRead>65535)
+			BytesToRead=65535;
+
+		MD5Ar->Serialize(MD5Buffer, BytesToRead);
+		appMD5Update( &PMD5Context, MD5Buffer, BytesToRead);
+	}
+	BYTE Digest[16];
+	appMD5Final( Digest, &PMD5Context );
+
+	// Convert to a string
+
+	FString MD5Str;
+	for (int i=0; i<16; i++)
+		MD5Str += FString::Printf(TEXT("%02x"), Digest[i]);	
+
+	GWarn->Logf( TEXT("  MD5 = [%s]"),*MD5Str);
+	GWarn->Logf( TEXT(" "));
+
+	// Free the buffer
+
+	appFree(MD5Buffer);
+
+	delete MD5Ar;
+
+	return 0;
+	unguard;
+}
+
+INT UMasterMD5Commandlet::QuickMD5(const TCHAR* Parms)
+{
+	guard(UMasterMD5Commandlet::QuickMD5);
+
+	Parms++;
+
+	GWarn->Logf( TEXT("Performing Quick MD5 on %s"),Parms);
+	GWarn->Logf( TEXT(" "));
+	
+	FString MD5Str;
+	FString Guid;
+	
+	if (!DoQuickMD5(Parms, MD5Str,Guid) ) // FString::Printf(TEXT("%s"),DoQuickMD5(Parms));
+		return 0;
+
+	GWarn->Logf( TEXT("  MD5 = [%s]"),*MD5Str);
+	GWarn->Logf( TEXT(" "));
+
+	return 0;
+	unguard;
+
+}
+
+//FString UMasterMD5Commandlet::DoQuickMD5(const TCHAR *Parms)
+INT UMasterMD5Commandlet::DoQuickMD5(const TCHAR *Parms, FString& MD5, FString& Guid)
+{
+	guard(UMasterMD5Commandlet::DoQuickMD5);
+
+	FArchive* MD5Ar = GFileManager->CreateFileReader( Parms );
+	if( !MD5Ar )
+	{
+		GWarn->Logf( TEXT("  ERROR: Could not open %s for reading!"),Parms);
+		GWarn->Logf( TEXT(" "));
+		return 0;
+	}
+
+	FPackageFileSummary Summary;
+	*MD5Ar << Summary; //Serialize(&Summary, sizeof(Summary));
+
+	if( Summary.NameCount > 0 )
+	{
+		MD5Ar->Seek( Summary.NameOffset );
+		for( INT i=0; i<Summary.NameCount; i++ )
+		{
+			// Read the name entry from the file.
+			FNameEntry NameEntry;
+			*MD5Ar << NameEntry; //Serialize(&NameEntry,sizeof(NameEntry));
+		}
+	}
+
+	INT SizeOfPart1 = MD5Ar->Tell();	// Store the end of NameTable for Part 1 of the QuickMD5
+	INT SizeOfPart2 = MD5Ar->TotalSize() - Summary.ImportOffset;
+	INT BufSize;
+
+	if (SizeOfPart2 >= SizeOfPart1)
+		BufSize = SizeOfPart2;
+	else
+		BufSize = SizeOfPart1;
+
+	BYTE* MD5Buffer = (BYTE*)appMalloc(BufSize, TEXT(""));
+
+	BYTE QuickMD5Digest[16];	
+	FMD5Context PMD5Context;
+
+	appMD5Init( &PMD5Context );
+
+	// MD5 Summary, Generations and Names
+
+	MD5Ar->Seek(0);
+	MD5Ar->Serialize(MD5Buffer,SizeOfPart1);	
+	appMD5Update( &PMD5Context, MD5Buffer, SizeOfPart1);
+
+	// MD5 Import and Exports
+
+	MD5Ar->Seek(Summary.ImportOffset);
+	MD5Ar->Serialize(MD5Buffer,SizeOfPart2);	
+	appMD5Update( &PMD5Context, MD5Buffer, SizeOfPart2);
+	appMD5Final( QuickMD5Digest, &PMD5Context );
+
+	// Free the buffer
+
+	appFree(MD5Buffer);
+
+	// Diplay the MD5
+
+	INT i;
+	MD5 = TEXT("");
+	for (i=0; i<16; i++)
+		MD5 += FString::Printf(TEXT("%02x"), QuickMD5Digest[i]);	
+
+	Guid = FString::Printf(TEXT("%s"),Summary.Guid.String());
+	return 1;
+	unguard;
+}
+
+INT UMasterMD5Commandlet::Jack(const TCHAR* Parms)
+{
+	guard(UMasterMD5Comandlet::Jack);
+
+
+	GWarn->Logf( TEXT("Dumping MD5 for Master Server"),Parms);
+	GWarn->Logf( TEXT(" "));
+
+	FString SearchPath;
+	if( !ParseToken(Parms,SearchPath,0) )
+		appErrorf(TEXT("Source file(s) not specified"));
+
+	FString Revision;
+	if (!ParseToken(Parms,Revision,0) )
+		appErrorf(TEXT("Revision not specified"));
+
+	Parms++;
+	GWarn->Logf( TEXT("Parms: %s %s %s"), *SearchPath, *Revision,Parms);
+
+	TArray<FString> DirsFound = GFileManager->FindFiles( *SearchPath , 1, 0 );
+
+	for (INT i=0; i<DirsFound.Num(); i++)
+	{
+
+		FString MD5Str;
+		FString GUID;
+
+		if ( DoQuickMD5(*DirsFound(i),MD5Str,GUID) )
+		{
+			FString FileName = DirsFound(i);
+			INT j = FileName.InStr( TEXT("\\"), 1 );
+			if( j != -1 )
+				FileName = FileName.Mid(j+1);
+			GWarn->Logf( TEXT("INSERT INTO packagemd5 (guid, md5, revision, description) VALUES ('%s','%s',%s,'%s %s');"),*GUID, *MD5Str,*Revision, Parms, *FileName );
+		}
+		else
+			GWarn->Logf( TEXT("  Error loaded %s"),*DirsFound(i));
+	}
+	
+	return 0;
+
+	unguard;
+}
+
+
+INT UMasterMD5Commandlet::Main( const TCHAR* Parms )
+{
+	guard(UMasterMD5Commandlet::Main);
+
+	GWarn->Logf( TEXT("=================================================="));
+	GWarn->Logf( TEXT(" MD5 Database Management"));
+	GWarn->Logf( TEXT("=================================================="));
+	GWarn->Logf( TEXT(" "));
+
+	FString Cmd;
+	ParseToken(Parms,Cmd,0);
+	
+	if ( !appStricmp(*Cmd, TEXT("-a")) )
+		AddPackagesToDatabase(false, Parms);	
+
+	else if ( !appStricmp(*Cmd,TEXT("-c")) )
+		AddPackagesToDatabase(true, Parms);	
+
+	else if ( !appStricmp(*Cmd, TEXT("-s")) )
+		ShowDatabase(Parms);
+
+	else if ( !appStricmp(*Cmd, TEXT("-r")) )
+		Revision(Parms);
+
+	else if ( !appStricmp(*Cmd, TEXT("-f")) )
+		FullMD5(Parms);
+
+	else if ( !appStricmp(*Cmd, TEXT("-q")) )
+		QuickMD5(Parms);
+
+	else if ( !appStricmp(*Cmd, TEXT("-j")) )
+		Jack(Parms);
+
+	else
+		GWarn->Logf( TEXT("Unknown Command [%s]"),Parms);
+	
+	return 0;
+
+	unguard;
+}
+
+IMPLEMENT_CLASS(UMasterMD5Commandlet);
+#endif
 
 
 

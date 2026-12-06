@@ -143,11 +143,17 @@ void UTerrainBrushPaint::Execute( UBOOL bAdditive )
 
 	if( !GTerrainTools.CurrentAlphaMap )
 	{
+#if !U2_RETAIL
+		GTerrainTools.FindActorsToAlign();
+#endif
 
 		if( bAdditive )
 			GTerrainTools.GetCurrentTerrainInfo()->MoveVertices( -GTerrainTools.GetAdjust ()* (GTerrainTools.GetStrength()/100.f) );
 		else
 			GTerrainTools.GetCurrentTerrainInfo()->MoveVertices( GTerrainTools.GetAdjust ()* (GTerrainTools.GetStrength()/100.f) );
+#if !U2_RETAIL
+		GTerrainTools.AdjustAlignedActors();
+#endif
 		
 	}
 	else
@@ -249,6 +255,9 @@ void UTerrainBrushSmooth::Execute( UBOOL bAdditive )
 
 	if( !GTerrainTools.CurrentLayer )
 	{
+#if !U2_RETAIL
+		GTerrainTools.FindActorsToAlign();
+#endif
 		ATerrainInfo* TI = GTerrainTools.GetCurrentTerrainInfo();
 
 		static TArray<FLOAT> SmoothedHeights;
@@ -281,6 +290,9 @@ void UTerrainBrushSmooth::Execute( UBOOL bAdditive )
 		SmoothedHeights.Empty();
 
 		TI->UpdateFromSelectedVertices();
+#if !U2_RETAIL
+		GTerrainTools.AdjustAlignedActors();
+#endif
 	}
 	else
 	{
@@ -357,6 +369,9 @@ void UTerrainBrushNoise::Execute( UBOOL bAdditive )
 
 	if( !GTerrainTools.CurrentLayer )
 	{
+#if !U2_RETAIL
+		GTerrainTools.FindActorsToAlign();
+#endif
 		ATerrainInfo* TI = GTerrainTools.GetCurrentTerrainInfo();
 
 		for( INT x = 0 ; x < TI->SelectedVertices.Num() ; x++ )
@@ -369,6 +384,9 @@ void UTerrainBrushNoise::Execute( UBOOL bAdditive )
 		}
 
 		TI->UpdateFromSelectedVertices();
+#if !U2_RETAIL
+		GTerrainTools.AdjustAlignedActors();
+#endif
 	}
 	else
 	{
@@ -427,12 +445,18 @@ void UTerrainBrushFlatten::Execute( UBOOL bAdditive )
 
 	if( !GTerrainTools.CurrentLayer )
 	{
+#if !U2_RETAIL
+		GTerrainTools.FindActorsToAlign();
+#endif
 		ATerrainInfo* TI = GTerrainTools.GetCurrentTerrainInfo();
 
 		for( INT x = 0 ; x < TI->SelectedVertices.Num() ; x++ )
 			TI->SetHeightmap( TI->SelectedVertices(x).X, TI->SelectedVertices(x).Y, GTerrainTools.RefHeight );
 
 		TI->UpdateFromSelectedVertices();
+#if !U2_RETAIL
+		GTerrainTools.AdjustAlignedActors();
+#endif
 	}
 
 	unguard;
@@ -466,7 +490,11 @@ void UTerrainBrushTexPan::MouseMove( FLOAT InMouseX, FLOAT InMouseY )
 		ATerrainInfo* TI = GTerrainTools.GetCurrentTerrainInfo();
 		TI->Layers[ GTerrainTools.CurrentLayer-1 ].UPan += InMouseX;
 		TI->Layers[ GTerrainTools.CurrentLayer-1 ].VPan += InMouseY;
+#if U2_RETAIL
 		TI->UpdateLayers();
+#else
+		TI->CalcLayerTexCoords();
+#endif
 		for( INT i = 0 ; i < UTexture::__Client->Viewports.Num() ; i++ )
 			if( UTexture::__Client->Viewports(i)->Current )
 			{
@@ -509,7 +537,11 @@ void UTerrainBrushTexRotate::MouseMove( FLOAT InMouseX, FLOAT InMouseY )
 			TI->Layers[ GTerrainTools.CurrentLayer-1 ].TextureRotation -=  65536;
 		if( TI->Layers[ GTerrainTools.CurrentLayer-1 ].TextureRotation < 0 )
 			TI->Layers[ GTerrainTools.CurrentLayer-1 ].TextureRotation +=  65536;
+#if U2_RETAIL
 		TI->UpdateLayers();
+#else
+		TI->CalcLayerTexCoords();
+#endif
 		for( INT i = 0 ; i < UTexture::__Client->Viewports.Num() ; i++ )
 			if( UTexture::__Client->Viewports(i)->Current )
 			{
@@ -549,7 +581,11 @@ void UTerrainBrushTexScale::MouseMove( FLOAT InMouseX, FLOAT InMouseY )
 		ATerrainInfo* TI = GTerrainTools.GetCurrentTerrainInfo();
 		TI->Layers[ GTerrainTools.CurrentLayer-1 ].UScale += InMouseX;
 		TI->Layers[ GTerrainTools.CurrentLayer-1 ].VScale += InMouseY;
+#if U2_RETAIL
 		TI->UpdateLayers();
+#else
+		TI->CalcLayerTexCoords();
+#endif
 		for( INT i = 0 ; i < UTexture::__Client->Viewports.Num() ; i++ )
 			if( UTexture::__Client->Viewports(i)->Current )
 			{
@@ -855,6 +891,84 @@ FString FTerrainTools::GetExecFromBrushName( FString& InBrushName )
 
 	unguard;
 }
+#if !U2_RETAIL
+void FTerrainTools::FindActorsToAlign()
+{
+	guard(FTerrainTools::FindActorsToAlign);
+
+	AttachedActorOffsets.Empty();
+
+	INT MinX=MAXINT, MinY=MAXINT, MaxX=0, MaxY=0;
+	for( INT v=0;v<CurrentTerrain->SelectedVertices.Num();v++ )
+	{
+		INT x = CurrentTerrain->SelectedVertices(v).X;
+		INT y = CurrentTerrain->SelectedVertices(v).Y;
+		if( x < MinX )
+			MinX = x;
+		if( x > MaxX )
+			MaxX = x;
+		if( y < MinY )
+			MinY = y;
+		if( y > MaxY )
+			MaxY = y;
+	}
+	MaxX++;
+	MaxY++;
+	MinX--;
+	MinY--;
+
+	for( INT i=0; i<CurrentTerrain->Level->XLevel->Actors.Num(); i++ )
+	{
+		AActor* Actor = Cast<AActor>(CurrentTerrain->Level->XLevel->Actors(i));
+
+		if( Actor && Actor->bAutoAlignToTerrain )
+		{
+			FVector LocalLocation = CurrentTerrain->WorldToHeightmap(Actor->Location);
+			if( LocalLocation.X >= MinX && LocalLocation.X <= MaxX &&
+				LocalLocation.Y >= MinY && LocalLocation.Y <= MaxY )
+			{
+				FVector Direction = FVector(0,0,-1);
+				FVector Origin = Actor->Location - Direction*HALF_WORLD_MAX;
+				FCheckResult Hit(1.0f);
+				if( CurrentTerrain->LineCheck( Hit, Origin + Direction*WORLD_MAX, Origin, FVector(0,0,0), 0, 1 )==0 )
+				{
+					INT newitem = AttachedActorOffsets.Add();
+					AttachedActorOffsets(newitem).Actor = Actor;
+					AttachedActorOffsets(newitem).Height = Actor->Location.Z - Hit.Location.Z;
+				}
+			}
+		}
+	}
+
+	unguard;
+}
+
+void FTerrainTools::AdjustAlignedActors()
+{
+	guard(FTerrainTools::AdjustAlignedActors);
+
+	for( INT i=0; i<AttachedActorOffsets.Num(); i++ )
+	{
+		AActor* Actor = AttachedActorOffsets(i).Actor;
+
+		FVector Direction = FVector(0,0,-1);
+		FVector Origin = Actor->Location - Direction*HALF_WORLD_MAX;
+		FCheckResult Hit(1.0f);
+		if( CurrentTerrain->LineCheck( Hit, Origin + Direction*WORLD_MAX, Origin, FVector(0,0,0), 0, 1 )==0 )
+		{
+			FVector NewLocation = Actor->Location;
+			NewLocation.Z = Hit.Location.Z + AttachedActorOffsets(i).Height;
+			
+			Actor->Location = NewLocation;
+			//Actor->Level->FarMoveActor( Actor, NewLocation );
+			Actor->PostEditChange();
+		}
+	}
+	AttachedActorOffsets.Empty();
+
+	unguard;
+}
+#endif
 
 /*------------------------------------------------------------------------------
 	The End.

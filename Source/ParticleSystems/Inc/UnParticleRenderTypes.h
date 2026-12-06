@@ -70,7 +70,11 @@ public:
 	// FIndexBuffer interface.
 	INT GetSize()		{ return TSize * sizeof(_WORD); }
 	INT GetIndexSize()	{ return sizeof(_WORD); }
+#if U2_RETAIL
 	void GetContents(INDEXDATA* Data)
+#else
+	void GetContents(void* Data)
+#endif
 						{ appErrorf(TEXT("Bad Andrew!!  Don't call this function.  Copying copious amounts of data is slooow.")); }
 	INT GetBaseIndex()	{ return BaseIndex; }
 };

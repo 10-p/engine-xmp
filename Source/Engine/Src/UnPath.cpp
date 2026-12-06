@@ -89,7 +89,11 @@ int ENGINE_API FPathBuilder::removePaths (ULevel *ownerLevel)
 			Level->DestroyActor( Nav ); 
 		}
 	}
+#if U2_RETAIL
 	Level->GetLevelInfo()->PathsRebuiltStamp = 0;
+#else
+	Level->GetLevelInfo()->bPathsRebuilt = 0;
+#endif
 	return removed;
 	unguard;
 }
@@ -128,8 +132,82 @@ void ENGINE_API FPathBuilder::undefinePaths (ULevel *ownerLevel)
 			Level->Actors(i)->ClearMarker();
 	}
 
+#if U2_RETAIL
 	Level->GetLevelInfo()->PathsRebuiltStamp = 0;
+#else
+	Level->GetLevelInfo()->bPathsRebuilt = 0;
+#endif
 	GWarn->EndSlowTask();
+#if !U2_RETAIL
+	unguard;
+}
+
+void FPathBuilder::ReviewPaths(ULevel *ownerLevel)
+{
+	guard(FPathBuilder::ReviewPaths);
+
+	debugf(TEXT("FPathBuilder reviewing paths"));
+    GWarn->MapCheck_Clear();
+	GWarn->BeginSlowTask( TEXT("Reviewing paths..."), 1 );
+
+	Level = ownerLevel;
+
+	if ( !Level || !Level->GetLevelInfo() || !Level->GetLevelInfo()->NavigationPointList )
+		GWarn->MapCheck_Add( MCTYPE_ERROR, this, TEXT("No navigation point list. Paths define needed."));
+	else
+	{
+		INT NumDone = 0;
+		INT NumPaths = 0;
+		INT NumStarts = 0;
+		for ( ANavigationPoint* N=Level->GetLevelInfo()->NavigationPointList; N!=NULL; N=N->nextNavigationPoint )
+		{
+			if ( Cast<APlayerStart>(N) )
+				NumStarts++;
+			NumPaths++;
+		}
+		if ( NumStarts < 16 )
+			GWarn->MapCheck_Add( MCTYPE_ERROR, Level->GetLevelInfo()->NavigationPointList, *FString::Printf(TEXT("Only %d PlayerStarts in this level"),NumStarts));
+
+		getScout();
+		SetPathCollision(1);
+		for ( ANavigationPoint* N=Level->GetLevelInfo()->NavigationPointList; N!=NULL; N=N->nextNavigationPoint )
+		{
+			GWarn->StatusUpdatef( NumDone, NumPaths, TEXT("Reviewing Paths") );
+			N->ReviewPath(Scout);
+			NumDone++;
+		}
+		SetPathCollision(0);
+		Level->DestroyActor(Scout->Controller);
+		Level->DestroyActor(Scout);
+
+		for (INT i=0; i<Level->Actors.Num(); i++)
+		{
+			GWarn->StatusUpdatef( i, Level->Actors.Num(), TEXT("Reviewing Movers") );
+			AMover *M = Cast<AMover>(Level->Actors(i)); 
+			if ( M && !M->bNoAIRelevance )
+			{
+				if ( !M->myMarker )
+					GWarn->MapCheck_Add( MCTYPE_ERROR, M, TEXT("No navigation point associated with this mover!"));
+				else
+				{
+					ALiftCenter *L = Cast<ALiftCenter>(M->myMarker);
+					if ( L )
+					{
+						if ( L->LiftTag != M->Tag )
+							GWarn->MapCheck_Add( MCTYPE_ERROR, L, TEXT("LiftTag does not match the lift this LiftCenter is based on"));
+						if ( L->Base != M )
+							GWarn->MapCheck_Add( MCTYPE_ERROR, L, TEXT("LiftCenter not based on its lift"));
+					}
+				}
+			}
+			APickup *P = Cast<APickup>(Level->Actors(i));
+			if ( P && !(P->GetClass()->ClassFlags & CLASS_Placeable) )
+				GWarn->MapCheck_Add( MCTYPE_WARNING, P, TEXT("This pickup should have a PickupBase"));
+		}
+	}
+	GWarn->EndSlowTask();
+    GWarn->MapCheck_ShowConditionally();
+#endif
 	unguard;
 }
 
@@ -187,6 +265,9 @@ void ENGINE_API FPathBuilder::definePaths (ULevel *ownerLevel)
 	Level = ownerLevel;
 	getScout();
 	Level->GetLevelInfo()->NavigationPointList = NULL;
+#if !U2_RETAIL
+	Level->GetLevelInfo()->bHasPathNodes = false;
+#endif
     GWarn->MapCheck_Clear();
 	GWarn->BeginSlowTask( TEXT("Defining Paths"), 1);
 
@@ -200,7 +281,11 @@ void ENGINE_API FPathBuilder::definePaths (ULevel *ownerLevel)
 
 		AActor *Actor = Level->Actors(i); 
 		if ( Actor )
+#if U2_RETAIL
 			Actor->AddMyMarker(Scout);
+#else
+			NumPaths += Actor->AddMyMarker(Scout);
+#endif
 	}
 
 	// stick navigation points on bases  (level or terrain)
@@ -262,7 +347,11 @@ void ENGINE_API FPathBuilder::definePaths (ULevel *ownerLevel)
 
 	Level->DestroyActor(Scout->Controller);
 	Level->DestroyActor(Scout);
+#if U2_RETAIL
 	Level->GetLevelInfo()->PathsRebuiltStamp = Level->GetLevelInfo()->RequiredPathsRebuiltStamp;
+#else
+	Level->GetLevelInfo()->bPathsRebuilt = 1;
+#endif
 
 	for (INT i=0; i<Level->Actors.Num(); i++)
 	{
@@ -373,13 +462,38 @@ void ENGINE_API FPathBuilder::defineChangedPaths (ULevel *ownerLevel)
 	GWarn->EndSlowTask();
 }
 
+#if U2_RETAIL
 void AWarpZoneInfo::AddMyMarker(AActor *S)
+#else
+INT ANavigationPoint::AddMyMarker(AActor *S)
+{
+	guard(ANavigationPoint::AddMyMarker);
+
+	return 1;
+	unguard;
+}
+
+INT APathNode::AddMyMarker(AActor *S)
+{
+	guard(APathNode::AddMyMarker);
+
+	Level->bHasPathNodes = true;
+	return 1;
+	unguard;
+}
+
+INT AWarpZoneInfo::AddMyMarker(AActor *S)
+#endif
 {
 	guard(AWarpZoneInfo::AddMyMarker);
 
 	AScout* Scout = Cast<AScout>(S);
 	if ( !Scout )
+#if U2_RETAIL
 		return;
+#else
+		return 0;
+#endif
 
 	if ( !Scout->findStart(Location) || (Scout->Region.Zone != Region.Zone) )
 	{
@@ -391,24 +505,105 @@ void AWarpZoneInfo::AddMyMarker(AActor *S)
 	UClass* pathClass = FindObjectChecked<UClass>( ANY_PACKAGE, TEXT("WarpZoneMarker") );
 	AWarpZoneMarker *newMarker = Cast<AWarpZoneMarker>(GetLevel()->SpawnActor(pathClass, NAME_None, Scout->Location));
 	newMarker->markedWarpZone = this;
+#if U2_RETAIL
 	return;
+#else
+	return 1;
+#endif
 	unguard;
 }
 
+#if U2_RETAIL
 void APickup::AddMyMarker(AActor *S)
+#else
+INT APickup::AddMyMarker(AActor *S)
+#endif
 {
 	guard(APickup::AddMyMarker);
 
 	AScout* Scout = Cast<AScout>(S);
 	if ( !Scout )
+#if U2_RETAIL
 		return;
+#else
+		return 0;
+#endif
 
 	if ( !Scout->findStart(Location) || (Abs(Scout->Location.Z - Location.Z) > Scout->CollisionHeight) )
 		GetLevel()->FarMoveActor(Scout, Location + FVector(0,0,HUMANRADIUS - CollisionHeight), 1, 1);
 	UClass *pathClass = FindObjectChecked<UClass>( ANY_PACKAGE, TEXT("InventorySpot") );
 	myMarker = Cast<AInventorySpot>(GetLevel()->SpawnActor(pathClass, NAME_None, Scout->Location));
 	myMarker->markedItem = this;
+#if U2_RETAIL
 	return;
+#else
+	return 1;
+	unguard;
+}
+
+void APickup::ClearMarker()
+{
+	guard(APickup::ClearMarker);
+
+	myMarker = NULL;
+	unguard;
+}
+
+INT AMover::AddMyMarker(AActor *S)
+{
+	guard(AMover::AddMyMarker);
+
+	if ( !bAutoDoor )
+		return 0;
+	AScout* Scout = Cast<AScout>(S);
+	if ( !Scout )
+		return 0;
+
+	if ( !Scout->findStart(Location) || (Abs(Scout->Location.Z - Location.Z) > Scout->CollisionHeight) )
+		GetLevel()->FarMoveActor(Scout, Location + FVector(0,0,HUMANRADIUS - CollisionHeight), 1, 1);
+	UClass *pathClass = FindObjectChecked<UClass>( ANY_PACKAGE, TEXT("AutoDoor") );
+	ADoor *DoorMarker = Cast<ADoor>(GetLevel()->SpawnActor(pathClass, NAME_None, Scout->Location));
+	myMarker = DoorMarker;
+	DoorMarker->MyDoor = this;
+	DoorMarker->DoorTag = Tag;
+	return 1;
+	unguard;
+}
+
+void AMover::ClearMarker()
+{
+	guard(AMover::ClearMarker);
+
+	myMarker = NULL;
+	unguard;
+}
+
+INT AAIScript::AddMyMarker(AActor *S)
+{
+	guard(AAIScript::AddMyMarker);
+
+	if ( !bNavigate )
+		return 0;
+
+	AScout* Scout = Cast<AScout>(S);
+	if ( !Scout )
+		return 0;
+
+	if ( !Scout->findStart(Location) || (Abs(Scout->Location.Z - Location.Z) > Scout->CollisionHeight) )
+		GetLevel()->FarMoveActor(Scout, Location + FVector(0,0,HUMANRADIUS - CollisionHeight), 1, 1);
+	UClass *pathClass = FindObjectChecked<UClass>( ANY_PACKAGE, TEXT("AIMarker") );
+	myMarker = Cast<AAIMarker>(GetLevel()->SpawnActor(pathClass, NAME_None, Scout->Location));
+	myMarker->markedScript = this;
+	return 1;
+	unguard;
+}
+
+void AAIScript::ClearMarker()
+{
+	guard(AAIScript::ClearMarker);
+
+	myMarker = NULL;
+#endif
 	unguard;
 }
 
@@ -428,19 +623,31 @@ FVector ALadderVolume::FindCenter()
 	return Center;
 }
 
+#if U2_RETAIL
 void ALadderVolume::AddMyMarker(AActor *S)
+#else
+INT ALadderVolume::AddMyMarker(AActor *S)
+#endif
 {
 	guard(ALadderVolume::AddMyMarker);
 	
 	if ( !bAutoPath || !Brush )
+#if U2_RETAIL
 		return;
+#else
+		return 0;
+#endif
 
 	FVector Center = FindCenter();
 	Center = LocalToWorld().TransformFVector(Center);
 
 	AScout* Scout = Cast<AScout>(S);
 	if ( !Scout )
+#if U2_RETAIL
 		return;
+#else
+		return 0 ;
+#endif
 
 	UClass *pathClass = FindObjectChecked<UClass>( ANY_PACKAGE, TEXT("AutoLadder") );
 
@@ -448,7 +655,11 @@ void ALadderVolume::AddMyMarker(AActor *S)
 	FCheckResult Hit(1.f);
 	GetLevel()->SingleLineCheck(Hit, this, Center - 10000.f * ClimbDir, Center, TRACE_World);
 	if ( Hit.Time == 1.f )
+#if U2_RETAIL
 		return;
+#else
+		return 0;
+#endif
 	FVector Position = Hit.Location + pathClass->GetDefaultActor()->CollisionHeight * ClimbDir;
 
 	// place Ladder at bottom of volume
@@ -457,7 +668,11 @@ void ALadderVolume::AddMyMarker(AActor *S)
 	// place Ladder at top of volume + 0.5 * CollisionHeight of Ladder
 	Position = FindTop(Center + 500.f * ClimbDir); 
 	GetLevel()->SpawnActor(pathClass, NAME_None, Position - 5.f * ClimbDir);
+#if U2_RETAIL
 	return;
+#else
+	return 2;
+#endif
 	unguard;
 }
 
@@ -626,7 +841,11 @@ int FPathBuilder::createPaths ()
 		GWarn->StatusUpdatef( i, Level->Actors.Num(), TEXT("Creating intermediate paths") );
 	
 		ANavigationPoint *node = (ANavigationPoint *)(Level->Actors(i)); 
+#if U2_RETAIL
 		if (node && !node->bDeleteMe && node->IsA(ANavigationPoint::StaticClass()) ) // && (!node->Base || !node->Base->IsA(ATerrainInfo::StaticClass())) )
+#else
+		if (node && !node->bDeleteMe && node->IsA(ANavigationPoint::StaticClass()) && !node->bNoAutoConnect ) // && (!node->Base || !node->Base->IsA(ATerrainInfo::StaticClass())) )
+#endif
 			for (INT j=0; j<Level->Actors.Num(); j++)
 			{
 				ANavigationPoint *node2 = (ANavigationPoint *)(Level->Actors(j)); 

@@ -25,9 +25,11 @@ public:
 	FLOAT GetStatsAvg() const;		// returns current average (no stats: a division by zero, as in the stock code)
 	FLOAT GetStatsMin() const;		// returns current min
 	FLOAT GetStatsMax() const; 		// returns current max
+#if U2_RETAIL
 	FLOAT GetStatsAvgSafe() const;	// returns current average or 0.0 if NumStats is 0
 	FLOAT GetStatsMinSafe() const;	// returns current min or 0.0 if NumStats is 0
 	FLOAT GetStatsMaxSafe() const;	// returns current max or 0.0 if NumStats is 0
+#endif
 	void  ClearStats();				// clear min, max, total, num
 };
 

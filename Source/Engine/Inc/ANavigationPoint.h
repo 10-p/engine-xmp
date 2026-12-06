@@ -24,7 +24,11 @@
 	UBOOL CanReach(ANavigationPoint *Dest, FLOAT Dist);
 	XMP_VIRTUAL void CheckSymmetry(ANavigationPoint* Other) {};
 	XMP_VIRTUAL void ClearForPathFinding();
+#if U2_RETAIL
 	virtual ADDMYMARKER_RESULT AddMyMarker(AActor *S);
+#else
+	virtual INT AddMyMarker(AActor *S);
+#endif
     XMP_VIRTUAL class AInventorySpot* GetAInventorySpot() { return NULL; } 
 
 

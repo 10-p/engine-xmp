@@ -15,7 +15,9 @@ Revision history:
 #include "UnPath.h"
 
 // The squared distance within which path nodes are anchors, and which the reach tests of the search allow.
+#if U2_RETAIL
 #define MAXANCHORDISTSQ 1440000.f
+#endif
 
 //
 // The first of the nodes (nearest first) that the pawn sees and can reach. (Stock 0x10415200.)
@@ -31,7 +33,11 @@ ANavigationPoint* FSortedPathList::findStartAnchor(APawn *Searcher)
 		Searcher->GetLevel()->SingleLineCheck( Hit, Searcher, Path[i]->Location, Searcher->Location, TRACE_World|TRACE_StopAtFirstHit );
 		if ( Hit.Actor )
 			Searcher->GetLevel()->SingleLineCheck( Hit, Searcher, Path[i]->Location + FVector(0.f,0.f, Path[i]->CollisionHeight), Searcher->Location + FVector(0.f,0.f, Searcher->CollisionHeight), TRACE_World|TRACE_StopAtFirstHit );
+#if U2_RETAIL
 		if ( !Hit.Actor && Searcher->actorReachable(Path[i], 1, 1, MAXANCHORDISTSQ) )
+#else
+		if ( !Hit.Actor && Searcher->actorReachable(Path[i], 1, 0) )
+#endif
 			return Path[i];
 	}
 	return NULL;
@@ -42,14 +48,24 @@ ANavigationPoint* FSortedPathList::findStartAnchor(APawn *Searcher)
 // The first of the nodes from which the end is seen and reached; bReachable tells that it is. With bAnyVisible,
 // failing that, the first node the pawn fits at that sees the end. (Stock 0x104153f0.)
 //
+#if U2_RETAIL
 ANavigationPoint* FSortedPathList::findEndAnchor(APawn *Searcher, AActor *GoalActor, FVector EndLocation, UBOOL bAnyVisible, UBOOL& bReachable ) 
+#else
+ANavigationPoint* FSortedPathList::findEndAnchor(APawn *Searcher, AActor *GoalActor, FVector EndLocation, UBOOL bAnyVisible, UBOOL bOnlyCheckVisible ) 
+#endif
 {
 	guard(FSortedPathList::findEndAnchor);
+#if !U2_RETAIL
+	if ( bOnlyCheckVisible && !bAnyVisible )
+		return NULL;
+#endif
 
 	ANavigationPoint* NearestVisible = NULL;
 	ULevel* MyLevel = Searcher->GetLevel();
 	FVector RealLoc = Searcher->Location;
+#if U2_RETAIL
 	bReachable = 0;
+#endif
 
 	// now see from which nodes EndLocation is visible and reachable
 	FCheckResult Hit(1.f);
@@ -66,16 +82,29 @@ ANavigationPoint* FSortedPathList::findEndAnchor(APawn *Searcher, AActor *GoalAc
 		if ( !Hit.Actor )
 		{
 			// (the pawn stands on the node: lifted by its own height, less the node's when the node has a base)
+#if U2_RETAIL
 			FLOAT Up = Searcher->CollisionHeight;
 			if ( Path[i]->Base )
 				Up -= Path[i]->CollisionHeight;
 			FVector AdjustedDest = Path[i]->Location + FVector(0.f,0.f,Up);
+#else
+			if ( bOnlyCheckVisible )
+				return Path[i];
+			FVector AdjustedDest = Path[i]->Location;
+			AdjustedDest.Z = AdjustedDest.Z + Searcher->CollisionHeight - Path[i]->CollisionHeight;
+#endif
 			if ( MyLevel->FarMoveActor(Searcher,AdjustedDest,1,1) )
 			{
+#if U2_RETAIL
 				if ( GoalActor ? Searcher->actorReachable(GoalActor,1,1,MAXANCHORDISTSQ) : Searcher->pointReachable(EndLocation,1,MAXANCHORDISTSQ) )
+#else
+				if ( GoalActor ? Searcher->actorReachable(GoalActor,1,0) : Searcher->pointReachable(EndLocation, 1) )
+#endif
 				{
 					MyLevel->FarMoveActor(Searcher, RealLoc, 1, 1);
+#if U2_RETAIL
 					bReachable = 1;
+#endif
 					return Path[i];
 				}
 				else if ( bAnyVisible && !NearestVisible )
@@ -95,22 +124,42 @@ ANavigationPoint* FSortedPathList::findEndAnchor(APawn *Searcher, AActor *GoalAc
 UBOOL APawn::ValidAnchor()
 {
 	guard(APawn::ValidAnchor);
+#if U2_RETAIL
 	if ( Anchor && !Anchor->bBlocked && ReachedDestination(Anchor->Location-Location,Anchor,0) )
+#else
+	if ( Anchor && !Anchor->bBlocked && ReachedDestination(Anchor->Location-Location,Anchor) )
+	{
+		LastValidAnchorTime = Level->TimeSeconds;
+		LastAnchor = Anchor;
+#endif
 		return true;
+#if !U2_RETAIL
+	}
+#endif
 	return false;
 	unguard;
 }
+#if !U2_RETAIL
+typedef FLOAT ( *NodeEvaluator ) (ANavigationPoint*, APawn*, FLOAT);
+#endif
 
 // (Stock 0x10414fd0.)
 static FLOAT FindEndPoint( ANavigationPoint* CurrentNode, APawn* seeker, FLOAT bestWeight )
 {
 	if ( CurrentNode->bEndPoint )
+#if !U2_RETAIL
+	{
+#endif
 		return 1.f;
+#if !U2_RETAIL
+	}
+#endif
 	else
 		return 0.f;
 }
 
 // (Stock 0x104150e0.)
+#if U2_RETAIL
 void APawn::clearPath( ANavigationPoint* Node )
 {
 	guard(APawn::clearPath);
@@ -162,20 +211,32 @@ end anchor reaches the goal itself.
 (Stock 0x10416090.)
 */
 FLOAT APawn::findPathToward(AActor *goal, FVector GoalLocation, NodeEvaluator NodeEval, UBOOL bClearPaths, UBOOL bUseSpecialCollisionPaths, FLOAT BestWeight, UBOOL& bCanReachGoal)
+#else
+FLOAT APawn::findPathToward(AActor *goal, FVector GoalLocation, NodeEvaluator NodeEval, FLOAT BestWeight, UBOOL bWeightDetours)
+#endif
 {
 	guard(APawn::findPathToward);
 
+#if U2_RETAIL
 	bCanReachGoal = 1;
+#endif
 	NextPathRadius = 0.f;
+#if U2_RETAIL
 	if ( !Level->NavigationPointList )
 	{
 		debugf( NAME_Warning, TEXT("APawn::findPathToward -- Level (%s) has no paths in it!?"), Level->GetFullName() );
+#else
+	if ( !Level->NavigationPointList || (FindAnchorFailedTime == Level->TimeSeconds) || !Controller )
+#endif
 		return 0.f;
+#if U2_RETAIL
 	}
+#endif
 
 	int bSpecifiedEnd = (NodeEval == NULL);
 
 	// a falling pawn is sought where it will land
+#if U2_RETAIL
 	if ( goal && (Physics != PHYS_Flying) && goal->IsA(APawn::StaticClass()) && (goal->Physics == PHYS_Falling) )
 	{
 		FVector GoalRealLocation = goal->Location;
@@ -186,40 +247,122 @@ FLOAT APawn::findPathToward(AActor *goal, FVector GoalLocation, NodeEvaluator No
 			GoalLocation = Location;
 		goal = NULL;
 	}
+#else
+	UBOOL bOnlyCheckVisible = false;
+#endif
 
 	FVector RealLocation = Location;
+#if U2_RETAIL
 	ANavigationPoint * EndAnchor = NULL;
+#else
+	ANavigationPoint * EndAnchor = Cast<ANavigationPoint>(goal);
+#endif
 	FLOAT EndDist=0, StartDist=0;
 
 	if ( goal )
+#if !U2_RETAIL
+		GoalLocation = goal->Location;
+
+	// find EndAnchor (destination path on navigation network)
+	if ( goal && !EndAnchor )
+#endif
 	{
+#if U2_RETAIL
 		GoalLocation = goal->Location;
 
 		// a walking pawn goes for the place under the goal where it stands
 		if ( Physics == PHYS_Walking )
+#else
+		if ( goal->IsAPawn() )
+#endif
 		{
+#if U2_RETAIL
 			FLOAT Up = CollisionHeight;
 			if ( goal->Base )
 				Up -= goal->CollisionHeight;
 			if ( GetLevel()->FarMoveActor( this, GoalLocation + FVector(0.f,0.f,Up), 1, 0 ) )
+#else
+			APawn* PawnGoal = Cast<APawn>(goal);
+			if ( PawnGoal->ValidAnchor() )
+#endif
 			{
+#if U2_RETAIL
 				if ( !goal->Base )
+#else
+				EndAnchor = PawnGoal->Anchor;
+				EndDist = (EndAnchor->Location - GoalLocation).Size();
+			}
+			else
+#endif
 				{
+#if U2_RETAIL
 					FCheckResult Hit(1.f);
 					GetLevel()->MoveActor( this, FVector(0.f,0.f,-1000.f), Rotation, Hit, 1, 1 );
+#else
+				AAIController *AI = Cast<AAIController>(PawnGoal->Controller);
+				if ( AI && (AI->GetStateFrame()->LatentAction == UCONST_LATENT_MOVETOWARD) )  
+					EndAnchor = Cast<ANavigationPoint>(AI->MoveTarget);
+#endif
 				}
+#if U2_RETAIL
 				GoalLocation = Location;
 				GetLevel()->FarMoveActor( this, RealLocation, 1, 1 );
+#else
+			if ( !EndAnchor && PawnGoal->LastAnchor && (Anchor != PawnGoal->LastAnchor) && (Level->TimeSeconds - PawnGoal->LastValidAnchorTime < 0.25f) 
+				&& PawnGoal->Controller && PawnGoal->Controller->LineOfSightTo(PawnGoal->LastAnchor) )
+			{
+				EndAnchor = PawnGoal->LastAnchor;
+				EndDist = (EndAnchor->Location - GoalLocation).Size();
+			}
+			
+			if ( !EndAnchor && (PawnGoal->Physics == PHYS_Falling) )
+			{
+				if ( PawnGoal->LastAnchor && (Anchor != PawnGoal->LastAnchor) && (Level->TimeSeconds - PawnGoal->LastValidAnchorTime < 1.f) 
+					 && PawnGoal->Controller && PawnGoal->Controller->LineOfSightTo(PawnGoal->LastAnchor) )
+				{
+					EndAnchor = PawnGoal->LastAnchor;
+					EndDist = (EndAnchor->Location - GoalLocation).Size();
+				}
+				else
+					bOnlyCheckVisible = true;
+			}
+			if ( !EndAnchor )
+			{
+				APlayerController *PC = Cast<APlayerController>(PawnGoal->Controller);
+				if ( PC && (PawnGoal->Location == PC->FailedPathStart) )
+					bOnlyCheckVisible = true;
+#endif
 			}
 		}
 
 		// find EndAnchor (destination path on navigation network)
+#if U2_RETAIL
 		if ( goal->IsA(ANavigationPoint::StaticClass()) )
 			EndAnchor = Cast<ANavigationPoint>(goal);
 		else if ( goal->IsA(APawn::StaticClass()) && ((APawn*)goal)->ValidAnchor() )
+#else
+		else
+#endif
 		{
+#if U2_RETAIL
 			EndAnchor = ((APawn*)goal)->Anchor;
+#else
+			ACarriedObject *Flag = Cast<ACarriedObject>(goal); 
+			if ( Flag )
+			{
+				if ( Flag->LastAnchor && (Level->TimeSeconds - Flag->LastValidAnchorTime < 0.25f) )
+				{
+					EndAnchor = Flag->LastAnchor;
+#endif
 			EndDist = (EndAnchor->Location - GoalLocation).Size();
+#if !U2_RETAIL
+				}
+				else if ( Flag->Physics == PHYS_Falling )
+					bOnlyCheckVisible = true;
+			}
+			else if ( goal->Physics == PHYS_Falling )
+				bOnlyCheckVisible = true;
+#endif
 		}
 	}
 
@@ -228,25 +371,55 @@ FLOAT APawn::findPathToward(AActor *goal, FVector GoalLocation, NodeEvaluator No
 
 	if ( !Anchor || (!EndAnchor && bSpecifiedEnd) )
 	{
+#if !U2_RETAIL
+		FCheckResult Hit(1.f);
+#endif
 		// find anchors (and clear the nodes on the way)
 		FSortedPathList StartPoints, DestPoints;
+#if !U2_RETAIL
+		int dist;
+#endif
 		for ( ANavigationPoint *Nav=Level->NavigationPointList; Nav; Nav=Nav->nextNavigationPoint )
 		{
+#if U2_RETAIL
 			if ( bClearPaths )
 				clearPath(Nav);
+#else
+			Nav->ClearForPathFinding();
+#endif
 			if ( !Nav->bBlocked )
 			{
+#if U2_RETAIL
 				if ( !Anchor && (Nav->PathOutCount > 0) )
+#else
+				if ( !Anchor )
+#endif
 				{
+#if U2_RETAIL
 					FLOAT DistSq = (Location - Nav->Location).SizeSquared();
 					if ( DistSq < MAXANCHORDISTSQ )
 						StartPoints.addPath(Nav, (INT)DistSq);
+#else
+					dist = appRound((Location - Nav->Location).SizeSquared());
+					if ( dist < MAXPATHDISTSQ ) 
+						StartPoints.addPath(Nav, dist);
+#endif
 				}
+#if U2_RETAIL
 				if ( !EndAnchor && bSpecifiedEnd && (Nav->PathInCount > 0) )
+#else
+				if ( !EndAnchor && bSpecifiedEnd )
+#endif
 				{
+#if U2_RETAIL
 					FLOAT DistSq = (GoalLocation - Nav->Location).SizeSquared();
 					if ( DistSq < MAXANCHORDISTSQ )
 						DestPoints.addPath(Nav, (INT)DistSq);
+#else
+					dist = appRound((GoalLocation - Nav->Location).SizeSquared());
+					if ( dist < MAXPATHDISTSQ )  
+						DestPoints.addPath(Nav, dist);
+#endif
 				}
 			}
 		}
@@ -254,77 +427,173 @@ FLOAT APawn::findPathToward(AActor *goal, FVector GoalLocation, NodeEvaluator No
 		if ( !Anchor )
 		{
 			if ( StartPoints.numPoints > 0 )
+#if !U2_RETAIL
+				Anchor = StartPoints.findStartAnchor(this);
+			if ( !Anchor )
+#endif
 			{
+#if U2_RETAIL
 				Anchor = StartPoints.findStartAnchor(this);
 				if ( !Anchor && ConstrainedReachability() )
+#else
+				FindAnchorFailedTime = Level->TimeSeconds;
+				return 0.f;
+			}
+			LastValidAnchorTime = Level->TimeSeconds;
+			LastAnchor = Anchor;
+			StartDist = (Anchor->Location - Location).Size();
+			if ( Abs(Anchor->Location.Z - Location.Z) < ::Max(CollisionHeight,Anchor->CollisionHeight) )
+#endif
 				{
 					// (Legend) once more without the limits on the pawn's jumps
+#if U2_RETAIL
 					ConstrainedReachabilityT Saved;
 					SaveReachabilityConstraints( Saved );
 					ClearReachabilityConstraints();
 					Anchor = StartPoints.findStartAnchor(this);
 					RestoreReachabilityConstraints( Saved );
+#else
+				FLOAT StartDist2D = (Anchor->Location - Location).Size2D();
+				if ( StartDist2D <= CollisionRadius + Anchor->CollisionRadius )
+				StartDist = 0.f;
+#endif
 				}
+#if U2_RETAIL
 			}
 			if ( !Anchor )
 				return 0.f;
 			StartDist = (Anchor->Location - Location).Size();
 			if ( StartDist <= Anchor->CollisionRadius + CollisionRadius )
 				StartDist = 0.f;
+#endif
 		}
 
 		if ( !EndAnchor && bSpecifiedEnd )
 		{
+#if U2_RETAIL
 			if ( DestPoints.numPoints <= 0 )
 				return 0.f;
 			UBOOL bAnyVisible = (goal && Controller->AcceptNearbyPath(goal)) ? 1 : 0;
 			EndAnchor = DestPoints.findEndAnchor( this, goal, GoalLocation, bAnyVisible, bCanReachGoal );
+#else
+			if ( DestPoints.numPoints > 0 )
+				EndAnchor = DestPoints.findEndAnchor(this, goal, GoalLocation, (goal && Controller->AcceptNearbyPath(goal)), bOnlyCheckVisible );
+#endif
 			if ( !EndAnchor )
 				return 0.f;
+#if !U2_RETAIL
+			if ( goal )
+			{
+				if ( goal->IsAPawn() )
+				{
+					APawn* PawnGoal = Cast<APawn>(goal);
+					PawnGoal->LastValidAnchorTime = Level->TimeSeconds;
+					PawnGoal->LastAnchor = EndAnchor;
+				}
+				else
+				{
+					ACarriedObject *Flag = Cast<ACarriedObject>(goal); 
+					if ( Flag )
+					{
+						Flag->LastValidAnchorTime = Level->TimeSeconds;
+						Flag->LastAnchor = EndAnchor;
+					}
+				}
+			}
+#endif
 			EndDist = (EndAnchor->Location - GoalLocation).Size();
 		}
 
 		if ( EndAnchor == Anchor )
 		{
 			// no way needed: go to the goal itself, or to the anchor first
+#if U2_RETAIL
 			UBOOL bGoToGoal = 0;
 			if ( ReachedDestination( Anchor->Location - Location, Anchor, 0 ) )
+#else
+			INT PassedAnchor = 0;
+
+			if ( ReachedDestination(Anchor->Location - Location, goal) )
+#endif
 			{
+#if U2_RETAIL
 				bGoToGoal = 1;
+#else
+				PassedAnchor = 1;
+#endif
 				if ( !goal )
 					return 0.f;
 			}
+#if U2_RETAIL
 			else if ( bCanReachGoal )
+#else
+			else
+#endif
 			{
 				// the anchor is not on the way when the goal lies on our side of it
+#if U2_RETAIL
 				FVector ToGoal = (GoalLocation - Anchor->Location).SafeNormal();
 				FVector ToUs = (Location - Anchor->Location).SafeNormal();
 				if ( (ToUs | ToGoal) > 0.9f )
 					bGoToGoal = 1;
+#else
+				FVector GoalAnchor = GoalLocation - Anchor->Location;
+				GoalAnchor = GoalAnchor.SafeNormal();
+				FVector ThisAnchor = Location - Anchor->Location;
+				ThisAnchor = ThisAnchor.SafeNormal();
+				if ( (ThisAnchor | GoalAnchor) > 0.9 )
+					PassedAnchor = 1;
+#endif
 			}
+#if U2_RETAIL
 			if ( bCanReachGoal && bGoToGoal )
+#else
+			if ( PassedAnchor )
+#endif
 				Controller->RouteCache[0] = goal;
 			else
 				Controller->RouteCache[0] = Anchor;
 			return (GoalLocation - Location).Size();
 		}
 	}
+#if U2_RETAIL
 	else if ( bClearPaths )
 		clearPaths();
 
 	clearPath(Anchor);
+#else
+	else
+	{
+		for ( ANavigationPoint *Nav=Level->NavigationPointList; Nav; Nav=Nav->nextNavigationPoint )
+			Nav->ClearForPathFinding();
+	}
+#endif
 	if ( EndAnchor )
 		EndAnchor->bEndPoint = 1;
 
 	GetLevel()->FarMoveActor(this, RealLocation, 1, 1);
+#if U2_RETAIL
 	Anchor->visitedWeight = (INT)StartDist;
+#else
+	Anchor->visitedWeight = appRound(StartDist);
+#endif
 	if ( bSpecifiedEnd )
 		NodeEval = &FindEndPoint;
+#if U2_RETAIL
 	ANavigationPoint* BestDest = breadthPathTo( NodeEval, Anchor, calcMoveFlags(), bUseSpecialCollisionPaths, &BestWeight );
 	if ( !BestDest )
 		return 0.f;
+#else
+	ANavigationPoint* BestDest = breadthPathTo(NodeEval,Anchor,calcMoveFlags(),&BestWeight, bWeightDetours);
+	if ( BestDest )
+	{
+#endif
 	Controller->SetRouteCache( BestDest, StartDist, EndDist );
 	return BestWeight;
+#if !U2_RETAIL
+	}
+	return 0.f;
+#endif
 	unguard;
 }
 
@@ -383,7 +652,11 @@ Return when NodeEval function returns 1
 It tries to set Destination to the location of the best waypoint, and returns true if successful
 (Stock 0x10415850. bUseSpecialCollisionPaths lets reach specs marked bSpecialCollision through.)
 */
+#if U2_RETAIL
 ANavigationPoint* APawn::breadthPathTo(NodeEvaluator NodeEval, ANavigationPoint *start, int moveFlags, UBOOL bUseSpecialCollisionPaths, FLOAT *Weight)
+#else
+ANavigationPoint* APawn::breadthPathTo(NodeEvaluator NodeEval, ANavigationPoint *start, int moveFlags, FLOAT *Weight, UBOOL bWeightDetours)
+#endif
 {
 	guard(APawn::breadthPathTo);
 
@@ -392,17 +665,33 @@ ANavigationPoint* APawn::breadthPathTo(NodeEvaluator NodeEval, ANavigationPoint 
 	ANavigationPoint* BinTree = currentnode;
 	ANavigationPoint* BestDest = NULL;
 
+#if U2_RETAIL
 	INT iRadius = (INT)CollisionRadius;
 	INT iHeight = (INT)CollisionHeight;
 	INT iMaxFallSpeed = (INT)MaxFallSpeed;
+#else
+	INT iRadius = appFloor(CollisionRadius);
+	INT iHeight = appFloor(CollisionHeight);
+	INT iMaxFallSpeed = appFloor(MaxFallSpeed);
+	FLOAT CrouchMultiplier = CROUCHCOSTMULTIPLIER * 1.f/WalkingPct;
+#endif
 	if ( bCanCrouch )
 	{
+#if U2_RETAIL
 		iHeight = (INT)CrouchHeight;
 		iRadius = (INT)CrouchRadius;
+#else
+		iHeight = appFloor(CrouchHeight);
+		iRadius = appFloor(CrouchRadius);
+#endif
 	}
 	int p = 0;
 	int n = 0;
 	int realSplit = 1;
+#if !U2_RETAIL
+	if ( Controller )
+		Controller->eventSetupSpecialPathAbilities();
+#endif
 
 	while ( currentnode )
 	{
@@ -413,23 +702,42 @@ ANavigationPoint* APawn::breadthPathTo(NodeEvaluator NodeEval, ANavigationPoint 
 			BestDest = currentnode;
 		}
 		if ( *Weight >= 1.f )
+#if U2_RETAIL
 			return BestDest;
+#else
+			return CheckDetour(BestDest, start, bWeightDetours);
+#endif
 		if ( n++ > 250 )
 		{
 			if ( *Weight > 0 )
+#if U2_RETAIL
 				return BestDest;
+#else
+				return CheckDetour(BestDest, start, bWeightDetours);
+#endif
 			else
 				n = 200;
 		}
+#if !U2_RETAIL
+		INT nextweight = 0;
+#endif
 		if ( !currentnode->bBlocked && !HurtByVolume(currentnode) )
 		{
 			for ( INT i=0; i<currentnode->PathList.Num(); i++ )
 			{
+#if !U2_RETAIL
+				ANavigationPoint* endnode = NULL;
+#endif
 				UReachSpec *spec = currentnode->PathList(i);
+#if U2_RETAIL
 				if ( spec->DisabledCount > 0 )
 					continue;
 				if ( spec->DisabledCount < 0 )
+#else
+				if ( spec && spec->supports(iRadius, iHeight, moveFlags, iMaxFallSpeed) && spec->End )
+#endif
 				{
+#if U2_RETAIL
 					debugf( TEXT("Warning: spec between %s and %s has DisabledCount=%d (ExtraCost=%d)"), spec->Start ? spec->Start->GetName() : TEXT("NA"), spec->End ? spec->End->GetName() : TEXT("NA"), spec->DisabledCount, spec->ExtraCost );
 					spec->DisabledCount = 0;
 				}
@@ -473,6 +781,15 @@ ANavigationPoint* APawn::breadthPathTo(NodeEvaluator NodeEval, ANavigationPoint 
 
 					INT NodeCost = GetNodeCost(endnode);
 					INT nextweight = (INT)( spec->Distance * Multiplier + spec->ExtraCost + NodeCost + SpecialCost + CostAdjust );
+#else
+					endnode = spec->End;
+					if ( spec->bForced && endnode->bSpecialForced )
+						nextweight = spec->Distance + endnode->eventSpecialCost(this,spec);
+					else if( spec->CollisionHeight >= GetClass()->GetDefaultActor()->CollisionHeight )
+						nextweight = spec->Distance + endnode->cost;
+					else
+						nextweight = CrouchMultiplier * spec->Distance + endnode->cost;
+#endif
 					
 					int newVisit = nextweight + currentnode->visitedWeight; 
 					if ( endnode->visitedWeight > newVisit )
@@ -505,7 +822,13 @@ ANavigationPoint* APawn::breadthPathTo(NodeEvaluator NodeEval, ANavigationPoint 
 						while ( nextnode->nextOrdered && (nextnode->nextOrdered->visitedWeight < endnode->visitedWeight) )
 						{
 							if ( numList++ > 500 )
+#if !U2_RETAIL
+							{
+#endif
 								return NULL;
+#if !U2_RETAIL
+							}
+#endif
 							nextnode = nextnode->nextOrdered;
 						}
 						if (nextnode->nextOrdered != endnode)
@@ -521,7 +844,11 @@ ANavigationPoint* APawn::breadthPathTo(NodeEvaluator NodeEval, ANavigationPoint 
 			}
 		}
 		realSplit++;
+#if U2_RETAIL
 		int move = (INT)(0.5 * realSplit);
+#else
+		int move = appFloor(0.5f * realSplit);
+#endif
 		while ( p < move )
 		{
 			p++;
@@ -529,6 +856,74 @@ ANavigationPoint* APawn::breadthPathTo(NodeEvaluator NodeEval, ANavigationPoint 
 				BinTree = BinTree->nextOrdered;
 		}
 		currentnode = currentnode->nextOrdered;
+#if !U2_RETAIL
+	}
+	return CheckDetour(BestDest, start, bWeightDetours);
+	unguard;
+}
+
+ANavigationPoint* APawn::CheckDetour(ANavigationPoint* BestDest, ANavigationPoint* Start, UBOOL bWeightDetours)
+{
+	guard(APawn::CheckDetour);
+
+	if ( !bWeightDetours || !Start || !BestDest || (Start == BestDest) || !Anchor )
+		return BestDest;
+
+	ANavigationPoint* DetourDest = NULL;
+	FLOAT DetourWeight = 0.f;
+
+	// FIXME - mark list to ignore (if already in route)
+	for ( INT i=0; i<Anchor->PathList.Num(); i++ )
+	{
+		UReachSpec *spec = Anchor->PathList(i);
+		if ( spec->End->visitedWeight < 2.f * MAXPATHDIST )
+		{
+			UReachSpec *Return = spec->End->GetReachSpecTo(Anchor);
+			if ( Return && !Return->bForced )
+			{
+				FLOAT NewDetourWeight = spec->End->eventDetourWeight(this,spec->End->visitedWeight);
+				if ( NewDetourWeight > DetourWeight )
+					DetourDest = spec->End;
+			}
+		}
+	}
+	if ( !DetourDest )
+	return BestDest;
+
+	ANavigationPoint *FirstPath = BestDest;
+	// check that detourdest doesn't occur in route
+	for ( ANavigationPoint *Path=BestDest; Path!=NULL; Path=Path->previousPath )
+	{
+		FirstPath = Path;
+		if ( Path == DetourDest )
+			return BestDest;
+	}
+
+	// check that AI really wants to detour
+	if ( !Controller )
+		return BestDest;
+	Controller->RouteGoal = BestDest;
+	Controller->RouteDist = BestDest->visitedWeight;
+	if ( !Controller->eventAllowDetourTo(DetourDest) )
+		return BestDest;
+
+	// add detourdest to start of route
+	if ( FirstPath != Anchor )
+	{
+		FirstPath->previousPath = Anchor;
+		Anchor->previousPath = DetourDest;
+		DetourDest->previousPath = NULL;
+	}
+	else 
+	{
+		for ( ANavigationPoint *Path=BestDest; Path!=NULL; Path=Path->previousPath )
+			if ( Path->previousPath == Anchor )
+			{
+				Path->previousPath = DetourDest;
+				DetourDest->previousPath = Anchor;
+				break;
+			}
+#endif
 	}
 	return BestDest;
 	unguard;
@@ -565,7 +960,11 @@ void AController::SetRouteCache(ANavigationPoint *EndPath, FLOAT StartDist, FLOA
 			{
 				FCheckResult Hit(1.f);
 				GetLevel()->SingleLineCheck( Hit, this, EndPath->nextOrdered->Location, Pawn->Location, TRACE_World|TRACE_StopAtFirstHit );
+#if U2_RETAIL
 				if ( !Hit.Actor	&& Pawn->actorReachable(EndPath->nextOrdered, 1, 1, MAXANCHORDISTSQ) )
+#else
+				if ( !Hit.Actor	&& Pawn->actorReachable(EndPath->nextOrdered, 1, 1) )
+#endif
 					EndPath = EndPath->nextOrdered;
 			}
 		}

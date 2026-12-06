@@ -13,11 +13,13 @@
 // meaning in the retail game.)
 //	0x40000000: set in the game's own views (the default flags of a game viewport are 0x434cc80c): actors are
 //	filtered as in the game, and lines are drawn with the depth test.
+#if U2_RETAIL
 enum
 {
 	SHOW_RetailZTestLines	= 0x40000000,
 	SHOW_RetailGameDefault	= 0x434cc80c,
 };
+#endif
 
 //
 //	FSceneMemStack

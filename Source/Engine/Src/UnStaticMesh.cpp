@@ -49,6 +49,9 @@ void UStaticMesh::StaticConstructor()
 
 	new(GetClass(),TEXT("UseSimpleLineCollision"),RF_Public)	UBoolProperty(CPP_PROPERTY(UseSimpleLineCollision),TEXT(""),CPF_Edit);
 	new(GetClass(),TEXT("UseSimpleBoxCollision"),RF_Public)		UBoolProperty(CPP_PROPERTY(UseSimpleBoxCollision),TEXT(""),CPF_Edit);
+#if !U2_RETAIL
+	new(GetClass(),TEXT("UseSimpleKarmaCollision"),RF_Public)	UBoolProperty(CPP_PROPERTY(UseSimpleKarmaCollision),TEXT(""),CPF_Edit);
+#endif
 	new(GetClass(),TEXT("UseVertexColor"),RF_Public)			UBoolProperty(CPP_PROPERTY(UseVertexColor),TEXT(""),CPF_Edit);
 
 	FArchive ArDummy;
@@ -63,6 +66,9 @@ void UStaticMesh::StaticConstructor()
 
 	UseSimpleLineCollision = 0;
 	UseSimpleBoxCollision = 1;
+#if !U2_RETAIL
+	UseSimpleKarmaCollision = 1;
+#endif
 	UseVertexColor = 0;
 
 	unguard;
@@ -91,6 +97,12 @@ void UStaticMesh::PostEditChange()
 			Material->OldEnableCollision = Material->EnableCollision;
 			Rebuild = 1;
 			break;
+#if !U2_RETAIL
+		}
+		if(Materials(MaterialIndex).Material && Materials(MaterialIndex).Material->IsA(UHardwareShader::StaticClass()))
+		{
+			Rebuild = 1;
+#endif
 		}
 	}
 
@@ -393,7 +405,9 @@ void UStaticMesh::Serialize(FArchive& Ar)
 	// generation; no tangents, no authentication key.)
 	guard(UStaticMesh::Serialize);
 
+#if U2_RETAIL
 	debugf( NAME_Progress, TEXT("%s StaticMesh = %s (%d) (0x%02X)"), Ar.IsLoading() ? TEXT("LOADING") : Ar.IsSaving() ? TEXT("SAVING") : TEXT("SERIALIZING"), GetFullName(), Ar.Ver(), Ar.LicenseeVer() );
+#endif
 
 	if(Ar.Ver() < 85)
 		UObject::Serialize(Ar);
@@ -426,7 +440,11 @@ void UStaticMesh::Serialize(FArchive& Ar)
 
 	if(Ar.Ver() >= 74)
 	{
+#if U2_RETAIL
 		if(Ar.LicenseeVer() < 13)
+#else
+		if(Ar.Ver() < 112)
+#endif
 		{
 			TArray<FStaticMeshCollisionPrimitive>	CollisionPrimitives;
 
@@ -441,7 +459,11 @@ void UStaticMesh::Serialize(FArchive& Ar)
 		}
 	}
 
+#if U2_RETAIL
 	if(Ar.LicenseeVer() >= 13)
+#else
+	if(Ar.Ver() >= 112)
+#endif
 	{
 		Ar	<< VertexStream
 			<< ColorStream
@@ -449,9 +471,36 @@ void UStaticMesh::Serialize(FArchive& Ar)
 			<< UVStreams
 			<< IndexBuffer
 			<< WireframeIndexBuffer
+#if U2_RETAIL
 			<< CollisionModel
 			<< CollisionTriangles
 			<< CollisionNodes;
+#else
+			<< CollisionModel;
+
+		if( Ar.Ver() < 126 )
+		{
+			TArray<FStaticMeshOldCollisionTriangle> OldCollisionTriangles;
+			TArray<FStaticMeshOldCollisionNode> OldCollisionNodes;
+				
+			Ar	<< OldCollisionTriangles
+				<< OldCollisionNodes;
+		}
+		else
+		{
+			Ar	<< CollisionTriangles
+				<< CollisionNodes
+				<< CompressionScale;
+		}
+
+		if(Ar.Ver() < 114)
+			Ar 	<< UseSimpleLineCollision
+				<< UseSimpleBoxCollision
+				<< UseVertexColor;
+		
+		if(Ar.LicenseeVer() >= 0x00)	//!!merge
+			Ar << TBStream;
+#endif
 	}
 
 	if(Ar.Ver() >= 77)
@@ -486,14 +535,40 @@ void UStaticMesh::Serialize(FArchive& Ar)
 	}
 
 	if(Ar.Ver() < 81)
+#if !U2_RETAIL
+    {
+		check( Ar.IsLoading() )
+#endif
 		InternalVersion = INDEX_NONE;
+#if U2_RETAIL
 	else
+#else
+    }
+	else if( Ar.IsLoading() )
+    {
+#endif
 		Ar << InternalVersion;
+#if !U2_RETAIL
+	}
+    else if( Ar.IsSaving() )
+    {
+		InternalVersion = STATICMESH_VERSION;
+		Ar << InternalVersion;
+    }
+#endif
 
 	// Serialize Karma collision/mass data.
 	if(Ar.Ver() >= 100)
 	{
 		Ar << KPhysicsProps;
+#if !U2_RETAIL
+	}
+
+	// Content authentication.
+	if( Ar.Ver() >= 120)
+	{
+		Ar << AuthenticationKey;
+#endif
 	}
 
 	unguard;
@@ -510,7 +585,9 @@ void UStaticMesh::PostLoad()
 
 	if(InternalVersion == INDEX_NONE)
 	{
+#if U2_RETAIL
 		debugf(TEXT("Rebuilding RawTriangles data for %s!!!"),GetFullName());
+#endif
 
 		if(!RawTriangles.Num())
 			RawTriangles.Load();
@@ -520,7 +597,9 @@ void UStaticMesh::PostLoad()
 		{
 			FStaticMeshSection&	Section = Sections(SectionIndex);
 
+#if U2_RETAIL
 			debugf(TEXT("Section %d Material=%s (%d tris)"),SectionIndex,Section.LegacyMaterial ? Section.LegacyMaterial->GetFullName() : TEXT("None"),Section.NumTriangles);
+#endif
 
 			if(Section.IsStrip)
 			{
@@ -631,7 +710,9 @@ void UStaticMesh::PostLoad()
 		if(!RawTriangles.Num())
 			RawTriangles.Load();
 
+#if U2_RETAIL
 		debugf(TEXT("UStaticMesh::PostLoad() for %s (%d tris)"),GetFullName(),RawTriangles.Num());
+#endif
 
 		FStaticMeshMaterial*	CurrentMaterial = NULL;
 		INT						CurrentMaterialIndex = INDEX_NONE;
@@ -650,6 +731,7 @@ void UStaticMesh::PostLoad()
 			Triangle->LegacyMaterial = NULL;
 		}
 
+#if U2_RETAIL
 		for(INT SectionIndex = 0;SectionIndex < Sections.Num();SectionIndex++)
 		{
 			FStaticMeshSection&	Section = Sections(SectionIndex);
@@ -664,7 +746,9 @@ void UStaticMesh::PostLoad()
 				{
 					debugf(TEXT("STATICMESH REMAP: %s Updated %s with Section(%d).LegacyMaterial %s"),GetFullName(),Material ? Material->GetFullName() : TEXT("None"),SectionIndex,Section.LegacyMaterial ? Section.LegacyMaterial->GetFullName() : TEXT("None"));
 					Materials(SectionIndex).Material = Section.LegacyMaterial;
+#endif
 				}
+#if U2_RETAIL
 			}
 			else
 				debugf(TEXT("STATICMESH REMAP: WARNING: %s Section(%d) lost, Material %s dropped"),GetFullName(),SectionIndex,Section.LegacyMaterial ? Section.LegacyMaterial->GetFullName() : TEXT("None"));
@@ -672,6 +756,10 @@ void UStaticMesh::PostLoad()
 
 		Build(0);
 	}
+#else
+	if(InternalVersion < STATICMESH_VERSION)
+		Build();
+#endif
 
 	unguard;
 }

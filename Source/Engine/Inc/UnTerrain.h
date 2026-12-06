@@ -5,8 +5,10 @@
 	Revision history:
 		* Created by Jack Porter
 =============================================================================*/
+#if U2_RETAIL
 #if !U2_STOCK_ABI
 #pragma pack (push,4)	// script mirrors: laid out as the script (and Visual C++'s /Zp4) lays them out, 8-byte members on 4
+#endif
 #endif
 
 #define TERRAIN_MEM 0	/* 3-4x Memory reduction from Demiurge */
@@ -28,20 +30,32 @@ struct FTerrainVertex
 {
 	FVector	Position,
 			Normal;
+#if !U2_RETAIL
+	FColor	Color;
+#endif
 	FLOAT	U,
 			V;
+#if U2_RETAIL
 	FLOAT	U2,
 			V2;
+#endif
 
 	ENGINE_API friend FArchive& operator<<(FArchive& Ar,FTerrainVertex& V)
 	{
 		return Ar
 			<< V.Position
 			<< V.Normal
+#if !U2_RETAIL
+			<< V.Color
+#endif
 			<< V.U
+#if U2_RETAIL
 			<< V.V
 			<< V.U2
 			<< V.V2;
+#else
+			<< V.V;
+#endif
 	}
 };
 
@@ -97,10 +111,19 @@ public:
 		OutComponents[0].Function = FVF_Position;
 		OutComponents[1].Type = CT_Float3;
 		OutComponents[1].Function = FVF_Normal;
+#if U2_RETAIL
 		OutComponents[2].Type = CT_Float2;
 		OutComponents[2].Function = FVF_TexCoord0;
+#else
+		OutComponents[2].Type = CT_Color;
+		OutComponents[2].Function = FVF_Diffuse;
+#endif
 		OutComponents[3].Type = CT_Float2;
+#if U2_RETAIL
 		OutComponents[3].Function = FVF_TexCoord1;
+#else
+		OutComponents[3].Function = FVF_TexCoord0;
+#endif
 		return 4;
 	}
 
@@ -791,8 +814,10 @@ class ENGINE_API UTerrainRenderMaterial : public UShader
 };
 #endif
 
+#if U2_RETAIL
 #if !U2_STOCK_ABI
 #pragma pack (pop)
+#endif
 #endif
 /*----------------------------------------------------------------------------
 	The End.

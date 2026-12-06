@@ -21,7 +21,9 @@ typedef struct _KarmaGlobals
     /* Used for batching/displaying Karma debug lines */
     // (Retail: the level's KDebugLines - ULevel+0x11b8 - set by the level's Karma step. The retail struct is
     // this pointer, XMP's members up to bAutoEvolve, and nothing after: 0x12230 bytes, the framework at 0x12010.)
+#if U2_RETAIL
     struct ULevel::FKDebugLines* DebugLines;
+#endif
 
     /* Temporary storage for querying/colliding triangles. */
     KarmaTriListData TriListData;
@@ -49,6 +51,19 @@ typedef struct _KarmaGlobals
 
     MeBool bDoTick;
     MeBool bAutoEvolve;
+#if !U2_RETAIL
+	MeBool bUseSafeTime;
+
+	int ModelCount;
+	int GeometryCount;
+
+	// Temporary model pair container, for filtering pairs.
+	McdModelPairContainer* filterPairs;
+
+	// Temporary array of triangle collision pointers.
+	// Used when querying staticmeshes to find nearby triangles in KTriListQuery.
+	TArray<FStaticMeshCollisionTriangle*> StaticMeshTris;
+#endif
 
 } KarmaGlobals;
 #if U2_STOCK_ABI
@@ -145,9 +160,11 @@ MeBool		  KBatchIntersectEach(McdBatchContext *context,
 void		  KUpdateRagdollTrilist(AActor* actor, UBOOL bDoubleRateActors);
 void	MEAPI KTriListQuery(ULevel* level, FSphere* sphere, KarmaTriListData* triData);
 // (Retail: these put their triangles straight into the list Karma hands the generator.)
+#if U2_RETAIL
 void	MEAPI KAddBSPTriangles(UModel* model, INT iNode, const FSphere* Sphere, McdUserTriangle* triangles);
 void	MEAPI KAddStaticMeshTriangles(UStaticMesh* mesh, INT iNode, const FSphere* Sphere, McdUserTriangle* triangles);
 void	MEAPI KAddHeightmapTriangles(ATerrainInfo* t, INT min[2], INT max[2], McdUserTriangle* triangles);
+#endif
 int		MEAPI KTriListGenerator(McdModelPair* modelTriListPair,
 								McdUserTriangle *triangle,
 								MeVector3 pos, 
@@ -173,7 +190,9 @@ void		  KBodyTermKConstraints(MdtBodyID body);
 
 FName		  KBoneNameFromElementIndex(USkeletalMesh* smesh, INT ElementIndex);
 
+#if U2_RETAIL
 class ASVehicle;
+#endif
 void		  KTermSVehicleDynamics(ASVehicle* v);
 
 // Memory Handlers
@@ -192,8 +211,14 @@ int		MEAPI KPoolMallocGetUnused (MePool* pool);
 
 // Message Handlers
 // (Retail: two show functions and one handler; the names are those of the stock functions' guards.)
+#if U2_RETAIL
 void    MEAPI KDebugShow(const int level,const char *const string);
 void    MEAPI KErrorShow(const int level,const char *const string);
 void    MEAPI KMessageHandler(const int level, const char *const format,va_list ap);
+#else
+void    MEAPI KMessageShow(const int level,const char *const string);
+void    MEAPI KDebugHandler(const int level, const char *const format,va_list ap);
+void    MEAPI KErrorHandler(const int level, const char *const format,va_list ap);
+#endif
 
 #endif
