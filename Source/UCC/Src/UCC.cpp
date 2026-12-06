@@ -672,10 +672,14 @@ int main( int argc, char* argv[] )
 					GIsEditor = Default->IsEditor;
 					GLazyLoad = Default->LazyLoad;
 					UCommandlet* Commandlet = ConstructObject<UCommandlet>( Class );
+					// Rooted while it runs: a commandlet that collects garbage (the server's) would free itself.
+					Commandlet->AddToRoot();
 					Commandlet->InitExecution();
 					Commandlet->ParseParms( appCmdLine() );
 					Commandlet->Main( appCmdLine() );
-					if( Commandlet->ShowErrorCount )
+					UBOOL ShowErrorCount = Commandlet->ShowErrorCount;
+					Commandlet->RemoveFromRoot();
+					if( ShowErrorCount )
 					{
                         if ( Warn.ErrorCount == 0 )
 #if 1 //NEW (mdf) hack to show # changed header files when build ends					

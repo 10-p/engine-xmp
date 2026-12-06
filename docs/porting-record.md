@@ -1006,6 +1006,10 @@ Reference: the stock retail `WinDrv.dll`, decompiled whole into `analysis/ghidra
   30 ticks (253 degrees a second), at half tilt 106, up to the pitch limit; RT fires; Start opens the main menu, the
   stick moves the cursor onto LOAD GAME and A opens it, B goes back and B closes it; the left stick's X strafes right;
   D-pad up selects weapon 1.
+- `ucc-bin`/`UCC.exe` (`UCC.cpp`): the commandlet object was not rooted, and the server commandlet collects garbage
+  on its way out, so it freed itself and `main` then read its `ShowErrorCount` (AddressSanitizer, a dedicated server
+  stopped by a signal). The commandlet is rooted while it runs and the flag read before it is let go. XMP: yes;
+  retail: the same code.
 
 ## Rendering (OpenGLDrv, GL4ES): the retail render interface and Golem drawing
 
