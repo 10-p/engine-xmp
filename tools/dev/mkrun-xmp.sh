@@ -15,6 +15,9 @@
 #           libraries the game folder has that have no source (OpenAL, expat, the force feedback runtime)
 # prebuilt: the game folder's own Windows binaries, the reference to compare against
 # swap <Dll>...: the game folder's binaries, with the named DLLs (Core Engine ...) of the stock-layout build
+# $U2_XMP_ADDONS: folders laid out as a game folder (System, Maps, ...) whose files go over the game's, such as the
+# bot package (<work>/XMPBots-Beta3-2/XMPBots-Beta3-2, which needs the Community Edition); their script packages
+# are offered to clients ([Engine.GameEngine] ServerPackages).
 set -eu
 [ $# -ge 2 ] || { sed -n 2,17p "$0"; exit 2; }
 name=$1; kind=$2; shift 2
@@ -23,11 +26,25 @@ work=$(cd "$repo/.." && pwd)
 game=$(cd "${U2_XMP_GAME:-$work/source-drops/U2XMP_all/depot}" && pwd)
 tree=$work/run/$name
 mkdir -p "$tree/System"
-# Every content folder of the game (whatever its case: the engine finds files case-insensitively).
+addons=
+for a in $(echo "${U2_XMP_ADDONS:-}" | tr ':' ' '); do addons="$addons $(cd "$a" && pwd)"; done
+# Every content folder of the game (whatever its case: the engine finds files case-insensitively); a folder an
+# add-on has too is a folder of links, the add-on's files over the game's.
 for d in "$game"/*/; do
   d=$(basename "$d")
   case $d in System|Src|Source|Cache|Save|Saves|Logs) continue ;; esac
-  ln -sfn "$game/$d" "$tree/$d"
+  rm -rf "$tree/$d"
+  merged=
+  for a in $addons; do [ -d "$a/$d" ] && merged=1; done
+  if [ -z "$merged" ]; then ln -sfn "$game/$d" "$tree/$d"; continue; fi
+  mkdir -p "$tree/$d"
+  for f in "$game/$d"/* $(for a in $addons; do [ -d "$a/$d" ] && echo "$a/$d"/*; done); do ln -sfn "$f" "$tree/$d/"; done
+done
+for a in $addons; do
+  for d in "$a"/*/; do
+    d=$(basename "$d")
+    [ "$d" = System ] || [ -e "$tree/$d" ] || ln -sfn "$a/$d" "$tree/$d"
+  done
 done
 rm -f "$tree"/System/*.log "$tree"/System/Shot*.bmp "$tree"/System/Shot*.png "$tree"/System/Running.ini
 cd "$tree/System"
@@ -40,6 +57,16 @@ else
 fi
 # The inis copied fresh (the game rewrites them), without a player's own.
 find "$game/System/" -maxdepth 1 -iname '*.ini' ! -iname 'My*.ini' ! -iname 'Running.ini' -exec cp --remove-destination {} . \;
+for a in $addons; do
+  for f in "$a"/System/*; do
+    case $f in *.ini|*.INI) cp --remove-destination "$f" . ;; *.bat|*.BAT) ;; *) ln -sfn "$f" . ;; esac
+  done
+  for f in "$a"/System/*.u; do
+    [ -e "$f" ] || continue
+    p=$(basename "$f" .u)
+    grep -qi "^ServerPackages=$p\s*$" U2XMP.ini || sed -i "/^\[Engine.GameEngine\]/a ServerPackages=$p" U2XMP.ini
+  done
+done
 chmod u+w ./*.ini
 case $kind in
   native)

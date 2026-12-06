@@ -197,7 +197,8 @@ cd ../run/xmp3239-native/System && ./u2xmp-bin XMP-Garden -windowed
 source drop's game, build 3239, unless `$U2_XMP_GAME` names another, such as the Community Edition's `Game`), copies
 its inis with the native devices and the windowed start, and copies the build's programs and `libopenal.so.1` beside
 them; `msvcabi`, `prebuilt` and `swap <Dll>...` make trees of the stock-layout build, of the game's own binaries, and of
-the game's binaries with some of ours (its header).
+the game's binaries with some of ours (its header). `$U2_XMP_ADDONS` names folders laid out as a game folder whose
+files go over the game's, such as the bot package (its script packages are offered to clients as `ServerPackages`).
 
 The retail game (`U2_GAME=retail`):
 
