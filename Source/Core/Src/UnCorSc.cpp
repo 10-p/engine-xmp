@@ -2226,6 +2226,14 @@ void UObject::execRand( FFrame& Stack, RESULT_DECL )
 	P_GET_INT(A);
 	P_FINISH;
 
+#if !_MSC_VER || !U2_RETAIL
+	// In a random number trace (-TESTRANDTRACE): which script drew this number, and on which object.
+	if( A>0 )
+	{
+		extern CORE_API void appRandTraceNote( const ANSICHAR* Note );
+		appRandTraceNote( TCHAR_TO_ANSI( *FString::Printf( TEXT("Rand in %s on %s"), Stack.Node->GetFullName(), Stack.Object->GetFullName() ) ) );
+	}
+#endif
 	*(INT*)Result = A>0 ? (appRand() % A) : 0;
 
 	unguardexecSlow;
@@ -2706,7 +2714,7 @@ void UObject::execFRand( FFrame& Stack, RESULT_DECL )
 
 	P_FINISH;
 
-#if !_MSC_VER
+#if !_MSC_VER || !U2_RETAIL
 	// In a random number trace (-TESTRANDTRACE): which script drew this number, and on which object.
 	{
 		extern CORE_API void appRandTraceNote( const ANSICHAR* Note );

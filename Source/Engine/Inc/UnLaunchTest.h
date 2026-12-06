@@ -10,10 +10,12 @@
 										console commands at those ticks (natively ';'
 										separates them too); "KEY <n>" presses
 										input key n (EInputKey) at the tick and lets it go
-										at the next (the last switch: it runs to the end of
-										the command line)
+										at the next, "KEYDOWN <n>" holds it until
+										"KEYUP <n>", "AXIS <n> <delta>" moves axis n
+										(IK_MouseX...) by delta (the last switch: it runs
+										to the end of the command line)
 		-TESTEXIT=<frame>				leave the game at that tick
-		-TESTRANDTRACE=<file>			(Linux, Android) every random number's callers, one line each
+		-TESTRANDTRACE=<file>			(Linux, Android; XMP's stock-layout build) every random number's callers, one line each
 		-TESTCAMERA					with every shot: the camera PlayerCalcView gives, the FOV and the viewport's
 										frame count and size
 		-TESTRANDCHECK					every 10 ticks one random number is logged and the
@@ -255,7 +257,7 @@ struct FLaunchTestRun
 				new(ExecCommands) FString( Command );
 			}
 		}
-#if !_MSC_VER
+#if !_MSC_VER || !U2_RETAIL
 		FString RandTrace;
 		if( Parse( appCmdLine(), TEXT("TESTRANDTRACE="), RandTrace ) )
 		{
@@ -485,6 +487,16 @@ struct FLaunchTestRun
 				INT Key = appAtoi( Cmd );
 				Engine->InputEvent( Viewport, (EInputKey)Key, IST_Press );
 				ReleaseKeys.AddItem( Key );
+			}
+			else if( ParseCommand( &Cmd, TEXT("KEYDOWN") ) )
+				Engine->InputEvent( Viewport, (EInputKey)appAtoi( Cmd ), IST_Press );
+			else if( ParseCommand( &Cmd, TEXT("KEYUP") ) )
+				Engine->InputEvent( Viewport, (EInputKey)appAtoi( Cmd ), IST_Release );
+			else if( ParseCommand( &Cmd, TEXT("AXIS") ) )
+			{
+				FString Key;
+				ParseToken( Cmd, Key, 0 );
+				Engine->InputEvent( Viewport, (EInputKey)appAtoi( *Key ), IST_Axis, appAtof( Cmd ) );
 			}
 			else
 				Viewport->Exec( Cmd, *GLog );

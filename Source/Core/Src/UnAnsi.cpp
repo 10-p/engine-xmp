@@ -150,8 +150,27 @@ CORE_API UBOOL appIsNan( DOUBLE A )
 // native and web builds have another RAND_MAX and generator).
 #define APP_RAND_MAX 0x7fff
 #if _MSC_VER
+#if !U2_RETAIL
+// -TESTRANDTRACE=<file> (UnLaunchTest.h): one line per random number, the module and offset of the code that drew
+// it (the stock-layout build's .map files name it), and the scripts' notes (tools/test/randtrace.py compares two).
+static FILE* GRandTraceFile = NULL;
+CORE_API void appRandTrace( const ANSICHAR* Filename )
+{
+	GRandTraceFile = fopen( Filename, "w" );
+}
+CORE_API void appRandTraceNote( const ANSICHAR* Note )
+{
+	if( GRandTraceFile )
+		fprintf( GRandTraceFile, "# %s\n", Note );
+}
+CORE_API void appRandTraceLine( FILE* File, void* Address );	// (UnVcWin32.cpp)
+#define MSVC_RAND_TRACE() if( GRandTraceFile ) appRandTraceLine( GRandTraceFile, __builtin_return_address(0) )
+#else
+#define MSVC_RAND_TRACE()
+#endif
 CORE_API INT appRand()
 {
+	MSVC_RAND_TRACE();
 	return rand();
 }
 CORE_API void appRandInit(INT Seed)
@@ -165,6 +184,7 @@ CORE_API FLOAT appFrand()
 	// differ in the last bits, and a value on a rounding or comparison edge goes another way.)
 	return (FLOAT)rand() * (1.f/RAND_MAX);
 #else
+	MSVC_RAND_TRACE();
 	return rand() / (FLOAT)RAND_MAX;
 #endif
 }

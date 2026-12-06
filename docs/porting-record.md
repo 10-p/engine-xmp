@@ -2328,3 +2328,12 @@ glue injected on `Module.UE` (the frontend's `docs/02`, `docs/05`, `docs/10`). R
   starts `kwin_wayland --virtual --xwayland` with the X display's listening sockets made beforehand
   (`--xwayland-fd`, `--xwayland-display`), so the caller's `:N` is a GPU display with a virtual output's pacing
   (the same 310 ticks: ten seconds, the same random number as offscreen). XMP: yes.
+- Test runs: `-TESTEXEC` takes `KEYDOWN <n>`/`KEYUP <n>` (a held key, as a player holds one) and `AXIS <n> <delta>`
+  (a mouse or stick axis) besides `KEY <n>`; XMP's deploy screen and walking answer to them, and a scripted drive of
+  XMP's vehicles needs them (a console `fire` does not reach the deploy screen's state). `-TESTRANDTRACE` also runs on
+  XMP's stock-layout build: each draw's module and offset (`appRandTraceLine`, UnVcWin32.cpp; the build's `.map` files
+  name them), and the script natives `Rand` and `FRand` write a note of the script and object before they draw on
+  every build; `tools/test/randtrace.py` compares two traces. Found with them: XMP-Garden on CE's content, native and
+  stock-layout build no longer agree (3239 did): the stock-layout build draws 775 numbers before the first tick, the
+  native 739, all in particle spawning; open. (The stock-layout build's logged state can differ in its top bit alone:
+  bit 31 of Visual C++'s generator reaches no output, so three draws cannot recover it.) XMP: yes.

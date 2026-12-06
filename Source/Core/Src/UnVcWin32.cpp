@@ -24,6 +24,20 @@
 
 #include <string.h>
 
+#if !U2_RETAIL
+// A line of the random number trace (UnAnsi.cpp): the code's module and its offset there, which that module's
+// .map file names (the module may not sit at its preferred address).
+CORE_API void appRandTraceLine( FILE* File, void* Address )
+{
+	HMODULE Module = NULL;
+	char Name[MAX_PATH] = "?";
+	if( GetModuleHandleExA( GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)Address, &Module ) )
+		GetModuleFileNameA( Module, Name, ARRAY_COUNT(Name) );
+	const char* Base = strrchr( Name, '\\' );
+	fprintf( File, "%s+%x\n", Base ? Base+1 : Name, (unsigned)((char*)Address - (char*)Module) );
+}
+#endif
+
 /*-----------------------------------------------------------------------------
 	Unicode helpers.
 -----------------------------------------------------------------------------*/
