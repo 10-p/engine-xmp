@@ -290,6 +290,14 @@ section of their area as they go; the newest entry of a section goes last.
   second (XMP's change to two), which met `EX_EndFunctionParms`, so `Atan(x)` was `atan2(x, 0)` in every build and
   UtilGame's trajectories (`GetInverseTrajectory`: leaps, lobbed projectiles) went wrong. XMP: no (its `Atan` takes
   two parameters).
+- Loki's small-object pool (`Core/Loki/SmallObj`) keeps its `FixedAllocator`s in a `TArray`, which moves them
+  bitwise when an insertion grows it. Each allocator's copy-sharing ring (`prev_`/`next_`, the allocator itself when
+  nothing shares it) then pointed at its old address, and at exit the destructor took the shared branch and wrote
+  into freed memory: AddressSanitizer on XMP's bot game. After an insertion the pool now re-anchors every ring
+  (`FixedAllocator::Rehome`; no allocator is ever copied, so each ring is the allocator alone) and the destructor
+  releases the chunks. Checked: AddressSanitizer through the bot game and process exit, no report; stock-ABI Core
+  exports complete against the retail `Core.dll` and CE's, the retail native build links. XMP: yes; retail: the same
+  code.
 
 ## The stock binary ABI switch (`U2_STOCK_ABI`) vs the retail game (`U2_RETAIL`)
 

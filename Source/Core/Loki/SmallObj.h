@@ -66,7 +66,12 @@ namespace Loki
 		// For ensuring proper copy semantics
 		mutable const FixedAllocator* prev_;
 		mutable const FixedAllocator* next_;
-		
+		// SmallObjAllocator's pool moves its allocators bitwise when it grows and copies none, so each one's ring
+		// is only itself, at its new address.
+		void Rehome() const
+		{ prev_ = next_ = this; }
+		friend class SmallObjAllocator;
+
 	public:
 		// Create a FixedAllocator able to manage blocks of 'blockSize' size
 		explicit FixedAllocator(size_t blockSize = 0);

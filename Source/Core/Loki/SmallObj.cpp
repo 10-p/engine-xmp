@@ -381,6 +381,9 @@ void* SmallObjAllocator::Allocate(size_t numBytes)
 	if (i == pool_.Num() || pool_(i).BlockSize() != numBytes)
 	{
 		new(pool_,i)FixedAllocator(numBytes);
+		// The insertion moved the allocators after it, or all of them.
+		for (INT j=0; j<pool_.Num(); j++)
+			pool_(j).Rehome();
 		pLastDealloc_ = &pool_(0);
 	}
 	pLastAlloc_ = &pool_(i);
