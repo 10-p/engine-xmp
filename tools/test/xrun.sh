@@ -9,6 +9,8 @@ sys=$1; limit=$2; prog=$3; shift 3
 here=$(cd "$(dirname "$0")/../.." && pwd)
 export WINEPREFIX=${WINEPREFIX:-$here/../.cache/wine}
 export WINEDEBUG=${WINEDEBUG:--all}
+# (Ubuntu keeps wineserver out of PATH.)
+wineserver=$(command -v wineserver || ls /usr/lib/x86_64-linux-gnu/wine/wineserver /usr/lib/wine/wineserver 2>/dev/null | head -1)
 export ALSOFT_DRIVERS=${ALSOFT_DRIVERS:-null}
 export SDL_AUDIODRIVER=${SDL_AUDIODRIVER:-dummy}
 # A private display, drawn by the GPU unless U2_DISPLAY=soft (private-display.sh); its number comes from this
@@ -29,7 +31,7 @@ fi
 cd "$sys" || exit 2
 case $prog in
   *.exe) DISPLAY=$disp timeout -k 10 "$limit" wine "$prog" "$@" >xrun.out 2>&1; code=$?
-         DISPLAY=$disp wineserver -k 2>/dev/null ;;
+         DISPLAY=$disp "$wineserver" -k 2>/dev/null ;;
   *)     # No address space randomization: a run's addresses (its -TESTRANDTRACE file) compare with another's.
          [ "$mode" = egl ] || export DISPLAY=$disp
          timeout -k 10 "$limit" setarch "$(uname -m)" -R "./$prog" "$@" >xrun.out 2>&1; code=$? ;;

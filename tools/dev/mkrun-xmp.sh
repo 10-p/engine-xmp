@@ -79,9 +79,9 @@ INI
   msvcabi)
     # Every program and DLL from the stock-layout build; from the game only the libraries that have no source
     # (OpenAL, expat, the force feedback runtime).
-    for f in "$repo"/build-msvcabi/*.dll "$repo"/build-msvcabi/*.exe; do cp "$f" .; done
+    for f in "$repo"/build-msvcabi/*.dll "$repo"/build-msvcabi/*.exe; do cp --remove-destination "$f" .; done
     for f in DefOpenAL32.dll libexpat.dll IFC23.dll MSVCR70.dll ogg.dll vorbis.dll vorbisfile.dll; do
-      [ -e "$game/System/$f" ] && cp "$game/System/$f" .
+      [ -e "$game/System/$f" ] && cp --remove-destination "$game/System/$f" .
     done ;;
   swap)
     # The game's binaries with the DLLs of the stock-layout build in their place.

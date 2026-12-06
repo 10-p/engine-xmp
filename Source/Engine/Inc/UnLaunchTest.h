@@ -190,6 +190,22 @@ struct FLaunchTestRun
 		}
 	}
 
+	// Around the engine's start (the first map's load) in a test run: XMP's UEngine::Init seeds the random numbers
+	// from the clock unless the engine is benchmarking, so the launcher says it is while the engine starts. The actors
+	// the first map sets up at random are then the same in every run, on the stock DLLs as on ours.
+	static UBOOL StartupSeedBegin()
+	{
+		if( GIsBenchmarking || !ParseParam( appCmdLine(), TEXT("TESTRUN") ) )
+			return 0;
+		GIsBenchmarking = 1;
+		return 1;
+	}
+	static void StartupSeedEnd( UBOOL Began )
+	{
+		if( Began )
+			GIsBenchmarking = 0;
+	}
+
 	// After appInit.
 	void Init()
 	{

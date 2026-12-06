@@ -343,7 +343,9 @@ INT WINAPI WinMain( HINSTANCE hInInstance, HINSTANCE hPrevInstance, char*, INT n
 		}
 
 		// Init engine.
+		UBOOL TestRunStartup = FLaunchTestRun::StartupSeedBegin();
 		UEngine* Engine = InitEngine();
+		FLaunchTestRun::StartupSeedEnd( TestRunStartup );
 		if( Engine )
 		{
 #if DEMOVERSION

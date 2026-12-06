@@ -649,7 +649,13 @@ int main( int argc, char* argv[] )
 #endif
 
 		// Init engine.
+#if !U2_RETAIL
+		UBOOL TestRunStartup = FLaunchTestRun::StartupSeedBegin();
+#endif
 		UEngine* Engine = InitEngine();
+#if !U2_RETAIL
+		FLaunchTestRun::StartupSeedEnd( TestRunStartup );
+#endif
 		if( Engine )
 		{
 			GProgramEngine = Engine;
