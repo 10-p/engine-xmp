@@ -289,6 +289,11 @@ class Build:
         self.jobs = o.jobs
         self.retail = o.retail
         self.game = os.environ.get('U2_RETAIL_GAME', os.path.join(REPO, '..', 'retail'))
+        # XMP: $U2_XMP_GAME (a game folder: the Community Edition's Game) links each package this build has not made
+        # against that game's own DLL, so one DLL of ours can be built and tried in that game by itself.
+        self.xmp_game = None if self.retail else os.environ.get('U2_XMP_GAME')
+        if self.xmp_game:
+            self.game = self.xmp_game
         llvm = o.llvm or os.environ.get('U2_LLVM_BIN')
         self.cc, self.cxx = find_tool('clang', llvm), find_tool('clang++', llvm)
         self.ar = find_tool('llvm-ar', llvm)
@@ -583,7 +588,7 @@ class Build:
         libs = [self.static(s) for s in spec['static']] + [self.static('msvcrt0exe' if exe else 'msvcrt0')] + self.import_libs()
         for d in spec['deps'] + (spec.get('retail_deps', []) if self.retail else []):
             lib = os.path.join(self.out, d + '.lib')
-            if self.retail and not os.path.exists(os.path.join(self.out, d + '.dll')):
+            if (self.retail or self.xmp_game) and not os.path.exists(os.path.join(self.out, d + '.dll')):
                 self.stock_import_lib(d, lib)
             libs.append(lib)
         for alias, stock in spec.get('stock_as', {}).items():

@@ -14,7 +14,8 @@
 # msvcabi:  U2XMP.exe, UCC.exe and the fourteen DLLs of the stock-layout build (<repo>/build-msvcabi), with the
 #           libraries the game folder has that have no source (OpenAL, expat, the force feedback runtime)
 # prebuilt: the game folder's own Windows binaries, the reference to compare against
-# swap <Dll>...: the game folder's binaries, with the named DLLs (Core Engine ...) of the stock-layout build
+# swap <Dll>...: the game folder's binaries, with the named DLLs (Core Engine ...; a name ending .exe is that
+#           program) of the stock-layout build ($U2_XMP_BUILD, default <repo>/build-msvcabi; msvcabi too)
 # $U2_XMP_ADDONS: folders laid out as a game folder (System, Maps, ...) whose files go over the game's, such as the
 # bot package (<work>/XMPBots-Beta3-2/XMPBots-Beta3-2, which needs the Community Edition); their script packages
 # are offered to clients ([Engine.GameEngine] ServerPackages).
@@ -25,6 +26,8 @@ repo=$(cd "$(dirname "$0")/../.." && pwd)
 work=$(cd "$repo/.." && pwd)
 game=$(cd "${U2_XMP_GAME:-$work/source-drops/U2XMP_all/depot}" && pwd)
 tree=$work/run/$name
+# The stock-layout build the msvcabi and swap trees take their binaries from.
+abi=${U2_XMP_BUILD:-$repo/build-msvcabi}
 mkdir -p "$tree/System"
 addons=
 for a in $(echo "${U2_XMP_ADDONS:-}" | tr ':' ' '); do addons="$addons $(cd "$a" && pwd)"; done
@@ -106,14 +109,15 @@ INI
   msvcabi)
     # Every program and DLL from the stock-layout build; from the game only the libraries that have no source
     # (OpenAL, expat, the force feedback runtime).
-    for f in "$repo"/build-msvcabi/*.dll "$repo"/build-msvcabi/*.exe; do cp --remove-destination "$f" .; done
+    for f in "$abi"/*.dll "$abi"/*.exe; do cp --remove-destination "$f" .; done
     for f in DefOpenAL32.dll libexpat.dll IFC23.dll MSVCR70.dll ogg.dll vorbis.dll vorbisfile.dll; do
       [ -e "$game/System/$f" ] && cp --remove-destination "$game/System/$f" .
     done ;;
   swap)
     # The game's binaries with the DLLs of the stock-layout build in their place.
     for dll in "$@"; do
-      rm -f "$dll.dll"; cp "$repo/build-msvcabi/$dll.dll" "$dll.dll"
+      case $dll in *.exe) f=$dll ;; *) f=$dll.dll ;; esac
+      rm -f "$f"; cp "$abi/$f" "$f"
     done ;;
   *) echo "unknown kind: $kind" >&2; exit 2 ;;
 esac
