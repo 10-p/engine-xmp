@@ -8,7 +8,7 @@ declares the missing ones from the layout dump of the running retail game (ucc l
 its type, in the order of its offset, and checks of the size and of every offset against the dump, so a
 declaration that does not give the retail layout does not compile.
 
-  retail-structs.py <layout dump> <header> <Source dir> [--skip FName,FName...]
+  retail-structs.py <layout dump> <header> <Source dir> [--skip FName,FName...] [--xmp]
 
 A struct is declared in front of the first top-level declaration of the header that uses it. Structs that a
 header under <Source dir> (outside Retail/) already declares are left to that header. The header is rewritten
@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from layout import load
 
 BEGIN = '// >>> script structs declared from the retail layout (tools/msvcabi/retail-structs.py)'
+BEGIN_XMP = "// >>> script structs declared from the game's layout dump (tools/msvcabi/retail-structs.py)"
 END = '// <<<'
 SIMPLE = {'ByteProperty': 'BYTE', 'IntProperty': 'INT', 'FloatProperty': 'FLOAT', 'NameProperty': 'FName',
           'StrProperty': 'FString', 'ClassProperty': 'class UClass*', 'PointerProperty': 'INT',
@@ -88,13 +89,18 @@ def main():
     skip = set()
     if '--skip' in a:
         i = a.index('--skip'); skip = set(a[i + 1].split(',')); del a[i:i + 2]
+    # --xmp: an XMP header (Source/<Package>/Inc/<Package>Classes.h), whose block names the game's dump.
+    global BEGIN
+    if '--xmp' in a:
+        a.remove('--xmp'); BEGIN = BEGIN_XMP
     if len(a) != 3:
         sys.exit(__doc__)
     dump, header, source = load(a[0]), a[1], a[2]
     text = open(header, encoding='latin-1', newline='').read()
     nl = '\r\n' if '\r\n' in text else '\n'
     # Take out what an earlier run put in.
-    text = re.sub(re.escape(BEGIN) + r'.*?' + re.escape(END) + r'[^\r\n]*\r?\n', '', text, flags=re.S)
+    for b in (BEGIN, BEGIN_XMP):
+        text = re.sub(re.escape(b) + r'.*?' + re.escape(END) + r'[^\r\n]*\r?\n', '', text, flags=re.S)
     lines = text.split(nl)
 
     # Structs by C++ name. (Two script structs of one name in different classes would clash in C++ too.)
@@ -105,9 +111,12 @@ def main():
     # What hand-written headers and the header itself declare already.
     declared = set(re.findall(r'^(?:struct|class)\s+(?:\w+_API\s+)?(F\w+)\s*(?::[^;{]*)?$', text, re.M))
     for f in glob.glob(os.path.join(source, '*', 'Inc', '*.h')):
+        if os.path.realpath(f) == os.path.realpath(header):
+            continue                    # (an XMP header lies among them: its own earlier blocks do not count)
         h = open(f, encoding='latin-1').read()
         declared |= set(re.findall(r'^\s*(?:struct|class)\s+(?:\w+_API\s+)?(F\w+)\b(?!\s*;)', h, re.M))
         declared |= set(re.findall(r'^\s*typedef\b[^;{]*?\b(F\w+)\s*;', h, re.M))
+        declared |= set(re.findall(r'^\s*}\s*(F\w+)\s*;', h, re.M))   # (the end of a typedef struct _F... { } F...;)
 
     package = os.path.basename(header).replace('Classes.h', '')
 
