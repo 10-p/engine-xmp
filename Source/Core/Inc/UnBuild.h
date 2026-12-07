@@ -98,7 +98,7 @@
 // the stock sizes and offsets, Win32 functions declared by hand, Visual C++ names in asm labels, /alternatename
 // and /export pragmas. A native build defines U2_RETAIL alone.
 #if U2_STOCK_ABI && !U2_RETAIL
-	#error U2_STOCK_ABI is the retail game's binary layout: it goes with U2_RETAIL
+	#error U2_STOCK_ABI is the binary layout of the retail game: it goes with U2_RETAIL
 #endif
 
 // A check of the stock layout (the retail class headers, Retail/<Package>Classes.h: their own definition of it,
