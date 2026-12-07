@@ -53,6 +53,9 @@ typedef struct _KarmaGlobals
     MeBool bAutoEvolve;
 #if !U2_RETAIL
 	MeBool bUseSafeTime;
+	// (CE Engine.dll KInitGameKarma 0x103d2960 allocates 0x15250 bytes: CE's struct has these two; nothing reads them)
+	MeBool bDisableTriCollision; // only for testing safe-time and such...
+	MeBool bDebugContacts;
 
 	int ModelCount;
 	int GeometryCount;

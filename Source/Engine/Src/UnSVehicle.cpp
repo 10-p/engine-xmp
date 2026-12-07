@@ -38,6 +38,7 @@ void ASVehicle::execGraphData( FFrame& Stack, RESULT_DECL )
 #ifdef WITH_KARMA
 
 // Remove any contacts due the line wheels
+// (CE Engine.dll 0x104b7620) Only an enabled wheel contact is disabled before it is destroyed.
 void KTermSVehicleDynamics(ASVehicle* v)
 {
 	guard(KTermSVehicleDynamics);
@@ -50,7 +51,10 @@ void KTermSVehicleDynamics(ASVehicle* v)
 		if(vw->KContact)
 		{
 			MdtContactGroupID cg = (MdtContactGroupID)vw->KContact;
-			MdtContactGroupDisable(cg);
+
+			if( MdtContactGroupIsEnabled(cg) )
+				MdtContactGroupDisable(cg);
+
 			MdtContactGroupDestroy(cg);
 			vw->KContact = NULL;
 		}

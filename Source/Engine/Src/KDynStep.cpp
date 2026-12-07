@@ -823,6 +823,7 @@ static void KIntegrateTM(const MeMatrix4 startTM,
 	unguard;
 }
 
+// (CE Engine.dll 0x103ba350) Rag-dolls are swept for their safe time too.
 void MEAPI KWorldStepSafeTime(MdtWorldID w, MeReal stepSize, ULevel* level, UBOOL bDoubleRateActors)
 {
 	guard(KWorldStepSafeTime);
@@ -971,10 +972,6 @@ void MEAPI KWorldStepSafeTime(MdtWorldID w, MeReal stepSize, ULevel* level, UBOO
 
 				AActor* stactor = KModelGetActor(stmodel);
 				check(stactor);
-
-				// Never do safetime for ragdolls.
-				if(stactor->Physics != PHYS_Karma)
-					continue;
 
 				// If this actor does not have safe-time turned on
 				// All actors with karma on have a UKarmaParams, not just a UKarmaParamsCollision

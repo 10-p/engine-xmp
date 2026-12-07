@@ -316,9 +316,15 @@ void UNetPendingLevel::NotifyReceivedFile( UNetConnection* Connection, INT Packa
 	}
 	unguard;
 }
+#if !U2_RETAIL
+// (CE Engine.dll 0x10551990) No file is asked for while garbage is being purged.
+#endif
 void UNetPendingLevel::ReceiveNextFile( UNetConnection* Connection )
 {
 	guard(UNetPendingLevel::ReceiveNextFile);
+#if !U2_RETAIL
+	if( !UObject::PurgingGarbage() )
+#endif
 	for( INT i=0; i<Connection->PackageMap->List.Num(); i++ )
 		if( Connection->PackageMap->List(i).PackageFlags & PKG_Need )
 			{Connection->ReceiveFile( i ); return;}

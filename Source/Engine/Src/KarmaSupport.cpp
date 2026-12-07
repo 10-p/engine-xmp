@@ -581,9 +581,9 @@ const int K_bridgeModelPairBufferSize = 1024;
 #define ME_FRICTIONSCALE ((MeReal)0.5)
 #define ME_MAX_TIMESTEP  ((MeReal)0.04)
 
-// If the timestep goes above this, start double-ticking bDoubleTickRate actors
-#define ME_DO_DOUBLETICK_TIMESTEP	((MeReal)0.025)
-//#define ME_DO_DOUBLETICK_TIMESTEP	((MeReal)0.0)
+// KTickLevelKarma's sub-steps: so many per second of the frame's step, at most ME_MAX_SUBSTEPS (CE Engine.dll 0x103d4d60)
+#define ME_SUBSTEPS_PERSEC	((MeReal)40)
+#define ME_MAX_SUBSTEPS		4
 
 #define ME_MAX_PENETRATION ((MeReal)0.13) // CE Engine.dll KPerContactCB 0x103d3420
 
@@ -769,6 +769,8 @@ static MstBridgeID KBridgeCreate(McdFrameworkID frame, const unsigned int maxMat
 #define WORLD_FRICTION_ONE (1)
 
 /* Called for all contacts. */
+// (CE Engine.dll 0x103d3420) Any vehicle's impacts count; two conglomerates hear of each other only when neither is
+// an SVehicle, else each hears of an impact whose normal against its facing is above 0.75 or below 0.3.
 static MeBool MEAPI KPerContactCB(McdIntersectResult* result, McdContact* colC, MdtContactID dynC)
 {
     guard(KPerContactCB);
@@ -1001,9 +1003,10 @@ static MeBool MEAPI KPerContactCB(McdIntersectResult* result, McdContact* colC, 
         KME2UPosition(&uvel, relVel);
 
 		//If either actor is a vehicle, only send the event if the impact is head-on (ignore undercarriage scaping world, etc)
-		if ((a1 && a1->IsA(AKVehicle::StaticClass())) || (a2 && a2->IsA(AKVehicle::StaticClass())))
+		if ((a1 && a1->IsA(AVehicle::StaticClass())) || (a2 && a2->IsA(AVehicle::StaticClass())))
 		{
-			if (a1 && a2 && a1->ConglomerateID && a2->ConglomerateID && a1->ConglomerateID != a2->ConglomerateID)
+			if (a1 && a2 && a1->ConglomerateID && a2->ConglomerateID && a1->ConglomerateID != a2->ConglomerateID
+				&& !a1->IsA(ASVehicle::StaticClass()) && !a2->IsA(ASVehicle::StaticClass()))
 			{
 					a1->ConglomerateID->eventKImpact(a2->ConglomerateID, upos, uvel, unorm);
 					a2->ConglomerateID->eventKImpact(a1->ConglomerateID, upos, uvel, unorm);
@@ -1021,7 +1024,7 @@ static MeBool MEAPI KPerContactCB(McdIntersectResult* result, McdContact* colC, 
 					normalizeuvel.Normalize();
 					float DirectionalImpact = normalizeuvel|unorm;
 
-					if (DirectionalImpact > 0.75 && (relVelMag * K_ME2UScale > a1->KParams->KImpactThreshold) && a1->IsProbing(ENGINE_KImpact))
+					if ((DirectionalImpact > 0.75 || DirectionalImpact < 0.3) && (relVelMag * K_ME2UScale > a1->KParams->KImpactThreshold) && a1->IsProbing(ENGINE_KImpact))
 						a1->eventKImpact(a2, upos, uvel, unorm);
 				}
 				if(a2 && a2->ConglomerateID)
@@ -1030,7 +1033,7 @@ static MeBool MEAPI KPerContactCB(McdIntersectResult* result, McdContact* colC, 
 					normalizeuvel.Normalize();
 					float DirectionalImpact = normalizeuvel|unorm;
 
-					if (DirectionalImpact > 0.75 && (relVelMag * K_ME2UScale > a2->KParams->KImpactThreshold) && a2->IsProbing(ENGINE_KImpact))
+					if ((DirectionalImpact > 0.75 || DirectionalImpact < 0.3) && (relVelMag * K_ME2UScale > a2->KParams->KImpactThreshold) && a2->IsProbing(ENGINE_KImpact))
 						a2->eventKImpact(a1, upos, uvel, unorm);
 				}
 			}
@@ -1242,6 +1245,7 @@ void MEAPI KModelDestroy(McdModelID model)
 
 /*  Add dynamics to an Actor.
     Should call KInitActorCollision first. */
+// (CE Engine.dll 0x103d46b0) The model's pairs are dropped before it gets its body.
 void MEAPI KInitActorDynamics(AActor* actor)
 {
     guard(KInitActorDynamics);
@@ -1302,6 +1306,9 @@ void MEAPI KInitActorDynamics(AActor* actor)
 
     /* Get 'static' model transformation, to free later */
     MeMatrix4Ptr oldTM = McdModelGetTransformPtr(model);
+
+	// Remove any model-pairs (will get recreated next frame)
+	KGoodbyeAffectedPairs(model, level);
 
     /* Create a new body and set all its properties from the asset. */
     body = MdtBodyCreate(world);
@@ -1365,6 +1372,7 @@ void MEAPI KInitActorDynamics(AActor* actor)
 }
 
 /*  Remove dynamics from an Actor (leaving just collision). */
+// (CE Engine.dll 0x103d5670) Only an enabled repulsor contact is disabled; the model's pairs are dropped.
 void MEAPI KTermActorDynamics(AActor* actor)
 {
     guard(KTermActorDynamics);
@@ -1402,12 +1410,18 @@ void MEAPI KTermActorDynamics(AActor* actor)
 			if(rep->KContact)
 			{
 				MdtContactGroupID cg = (MdtContactGroupID)rep->KContact;
-				MdtContactGroupDisable(cg);
+
+				if( MdtContactGroupIsEnabled(cg) )
+					MdtContactGroupDisable(cg);
+
 				MdtContactGroupDestroy(cg);
 				rep->KContact = NULL;
 			}
 		}
 	}
+
+	// Remove any model-pairs (will get recreated next frame)
+	KGoodbyeAffectedPairs(model, level);
 
 	// Do any vehicle clean-up (removing contacts)
 	ASVehicle* v = Cast<ASVehicle>(actor);
@@ -2112,6 +2126,8 @@ void MEAPI KTermLevelKarma(ULevel* level)
 
 
 
+// (CE Engine.dll 0x103d4d60) One step at the frame's time (at most ME_MAX_TIMESTEP), then the frame's time again in
+// sub-steps, one per 1/ME_SUBSTEPS_PERSEC of DeltaSeconds (one to ME_MAX_SUBSTEPS); with evolution off, both 0.03.
 void MEAPI KTickLevelKarma(ULevel* level, FLOAT DeltaSeconds)
 {
     guard(KTickLevelKarma);
@@ -2119,104 +2135,62 @@ void MEAPI KTickLevelKarma(ULevel* level, FLOAT DeltaSeconds)
     if(!KGData || !level->KWorld)
         return;
     
-	//debugf( TEXT("KTICK: %f"), DeltaSeconds );
+	FLOAT DesiredTimestep = DeltaSeconds * level->GetLevelInfo()->KarmaTimeScale; // Overall Karma timestep scaling.
 
-	// If we are in playersonly mode - set Karma evolve to false.
-	if(level->GetLevelInfo())
-		KGData->bAutoEvolve = !level->GetLevelInfo()->bPlayersOnly;
-
-    if(KGData->bAutoEvolve)
-        KGData->bDoTick = 1;
-
-	// Work out timesteps to use.
-    MeReal meTimeStep, halfMeTimeStep;
-	MeReal timeScale = level->GetLevelInfo()->KarmaTimeScale; // Overall Karma timestep scaling.
-
-    if(KGData->bAutoEvolve)
-        meTimeStep = timeScale * DeltaSeconds;
-    else /* If we are single-stepping use a fixed timestep. */
-        meTimeStep = (MeReal)0.03;
-
-
-	halfMeTimeStep = (MeReal)0.5 * meTimeStep;
-
-	// Ensure no timestep is bigger than allowed max.
-	meTimeStep = Min(meTimeStep, ME_MAX_TIMESTEP);
-	halfMeTimeStep = Min(halfMeTimeStep, ME_MAX_TIMESTEP);
-
-	///////////// NORMAL RATE /////////////////
-    MeReal meGamma = MeCLAMP(ME_GAMMA_PERSEC*meTimeStep, 0, (MeReal)0.5);
-    MdtWorldSetGamma(level->KWorld, meGamma);
-    KGData->TimeStep = meTimeStep;
-    
-	// Update triangle-list for each rag-doll.
-	clock(GStats.DWORDStats(GEngineStats.STATS_Karma_RagdollTrilist));
-	for(INT i=0; i<level->Ragdolls.Num(); i++)
-		KUpdateRagdollTrilist(level->Ragdolls(i), 0);
-	unclock(GStats.DWORDStats(GEngineStats.STATS_Karma_RagdollTrilist));
-
-	KSetSecName(TEXT("KARMA: UPDATE CONTACTS"));
-	clock(GStats.DWORDStats(GEngineStats.STATS_Karma_Collision));
-    KUpdateContacts(level->KContactGenActors, level, 0); 
-	unclock(GStats.DWORDStats(GEngineStats.STATS_Karma_Collision));
-    KSetSecName(TEXT("KARMA: POST UPDATE CONTACTS"));
-    
-	if(KGData->bDoTick)
+	FLOAT FullTimestep, SubTimestep;
+	INT NumSubSteps;
+	if(KGData->bAutoEvolve)
 	{
-		KSetSecName(TEXT("KARMA: WORLDSTEP"));
-		clock(GStats.DWORDStats(GEngineStats.STATS_Karma_Dynamics));
+		KGData->bDoTick = 1;
 
-		KWorldStepSafeTime(level->KWorld, meTimeStep, level, 0);
+		FullTimestep = Min(DesiredTimestep, ME_MAX_TIMESTEP);
 
-		unclock(GStats.DWORDStats(GEngineStats.STATS_Karma_Dynamics));
-		KSetSecName(TEXT("KARMA: POST WORLDSTEP"));
-	}
+		NumSubSteps = appCeil(DeltaSeconds * ME_SUBSTEPS_PERSEC);
+		NumSubSteps = Clamp<INT>(NumSubSteps, 1, ME_MAX_SUBSTEPS);
 
-	///////////// DOUBLE RATE /////////////////
-
-	FLOAT DTTimeStep;
-	INT DTIterations;
-
-	// If the regular timestep is small enough, dont bother double ticking (ie. 1 iteration at full timestep).
-	if(meTimeStep < ME_DO_DOUBLETICK_TIMESTEP)
-	{
-		DTTimeStep = meTimeStep;
-		DTIterations = 1;
+		SubTimestep = DesiredTimestep/NumSubSteps;
 	}
 	else
 	{
-		DTTimeStep = halfMeTimeStep;
-		DTIterations = 2;
+		FullTimestep = 0.03f;
+
+		NumSubSteps = 1;
+
+		SubTimestep = 0.03f;
 	}
 
-	meGamma = MeCLAMP(ME_GAMMA_PERSEC*DTTimeStep, 0, (MeReal)0.5);
-	MdtWorldSetGamma(level->KWorld, meGamma);
-	KGData->TimeStep = DTTimeStep;
+    MdtWorldSetEpsilon(level->KWorld, ME_EPSILON);
 
-	for(INT t=0; t<DTIterations; t++)
+	///////////// SINGLE STEP /////////////////
+    MeReal meGamma = MeCLAMP(ME_GAMMA_PERSEC*FullTimestep, 0, (MeReal)0.5);
+    MdtWorldSetGamma(level->KWorld, meGamma);
+    KGData->TimeStep = FullTimestep;
+    
+	// Update triangle-list for each rag-doll.
+	for(INT i=0; i<level->Ragdolls.Num(); i++)
+		KUpdateRagdollTrilist(level->Ragdolls(i), 0);
+
+    KUpdateContacts(level->KContactGenActors, level, 0); 
+    
+	if(KGData->bDoTick)
+		KWorldStepSafeTime(level->KWorld, FullTimestep, level, 0);
+
+	///////////// SUB STEPS /////////////////
+
+	meGamma = MeCLAMP(ME_GAMMA_PERSEC*SubTimestep, 0, (MeReal)0.5);
+    MdtWorldSetGamma(level->KWorld, meGamma);
+	KGData->TimeStep = SubTimestep;
+
+	for(INT t=0; t<NumSubSteps; t++)
 	{
 		// Update triangle-list for each rag-doll.
-		clock(GStats.DWORDStats(GEngineStats.STATS_Karma_RagdollTrilist));
 		for(INT i=0; i<level->Ragdolls.Num(); i++)
 			KUpdateRagdollTrilist(level->Ragdolls(i), 1);
-		unclock(GStats.DWORDStats(GEngineStats.STATS_Karma_RagdollTrilist));
 
-		KSetSecName(TEXT("KARMA: UPDATE CONTACTS"));
-		clock(GStats.DWORDStats(GEngineStats.STATS_Karma_Collision));
 		KUpdateContacts(level->KContactGenActors, level, 1); 
-		unclock(GStats.DWORDStats(GEngineStats.STATS_Karma_Collision));
-		KSetSecName(TEXT("KARMA: POST UPDATE CONTACTS"));
 
 		if(KGData->bDoTick)
-		{
-			KSetSecName(TEXT("KARMA: WORLDSTEP"));
-			clock(GStats.DWORDStats(GEngineStats.STATS_Karma_Dynamics));
-
-			KWorldStepSafeTime(level->KWorld, DTTimeStep, level, 1);
-
-			unclock(GStats.DWORDStats(GEngineStats.STATS_Karma_Dynamics));
-			KSetSecName(TEXT("KARMA: POST WORLDSTEP"));
-		}
+			KWorldStepSafeTime(level->KWorld, SubTimestep, level, 1);
 	}
 
     unguard;

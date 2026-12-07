@@ -2366,3 +2366,12 @@ glue injected on `Module.UE` (the frontend's `docs/02`, `docs/05`, `docs/10`). R
   network game a player deploys only with a deploy point locked (FIRE on the deploy screen), and a client entering
   the bay's Raptor through a native dedicated server drives it into the wall and stops as in a standalone game.
   XMP: yes.
+- XMP: every function of CE's Engine.dll, exported or not, matched against 3239's (`analysis/7710/internal/ifuncdiff.py`:
+  by export, guard text, strings, callees and table slots; 6,140 non-exported pairs) and the differences written from
+  CE's code: Karma's tick (one step at the frame's time capped at 0.04 s, then 1 to 4 sub-steps from
+  `appCeil(DeltaSeconds*40)`, epsilon set each tick; play-only mode no longer stops Karma), impact events for any
+  vehicle (SVehicles' head-on or glancing ones, `KPerContactCB`), rag-dolls in the safe-time sweep, model pairs
+  dropped when an actor gains or loses its body, contacts disabled only when enabled, no file asked for during a
+  garbage purge (`UNetPendingLevel::ReceiveNextFile`), and a projector that does not project on actors kept off the
+  vehicle group that owns it (`RenderActor`). At the 1/30 s test step the Raptor's wall drive is unchanged. XMP:
+  yes; retail: no change.

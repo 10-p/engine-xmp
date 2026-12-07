@@ -936,6 +936,12 @@ static void RenderActor(FRenderState& RenderState,FDynamicActor* DynamicActor)
 
 					if(!ProjectorInfo->Projector->bProjectActor && RenderActor->Mesh)
 						continue;
+#if !U2_RETAIL
+
+					// (CE Engine.dll RenderActor 0x104aec10) Nor onto a part of the conglomerate that owns the projector.
+					if(!ProjectorInfo->Projector->bProjectActor && RenderActor->ConglomerateID && ProjectorInfo->Projector->Owner && RenderActor->ConglomerateID == ProjectorInfo->Projector->Owner)
+						continue;
+#endif
 
 					if(!ProjectorInfo->Projector->bProjectStaticMesh && RenderActor->StaticMesh)
 						continue;
