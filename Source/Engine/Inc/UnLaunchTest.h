@@ -15,8 +15,10 @@
 										(IK_MouseX...) by delta, "USE <Class>" makes the
 										player use the nearest actor of that class as if
 										looking at it (a network client turns to it and uses
-										it three ticks later; "USE" alone is the console's)
-										(the last switch: it runs to the end of the command line)
+										it three ticks later; "USE" alone is the console's),
+										"DUMP <Class>" logs every property of the nearest actor of
+										that class ("DUMP <Package.Object>": of that object) (the
+										last switch: it runs to the end of the command line)
 		-TESTEXIT=<frame>				leave the game at that tick
 		-TESTREALTIME					(native) each tick lasts at least 1/30 s of wall time, so a
 										test run keeps pace with a network game it joins
@@ -465,6 +467,35 @@ struct FLaunchTestRun
 #endif
 	}
 
+	// "DUMP <Class>": every property of the nearest actor of that class (or of the object of that path), one log line
+	// each, as the console's get prints a class default.
+	void Dump( APlayerController* PC, const TCHAR* ClassName )
+	{
+		UClass* Class = FindObject<UClass>( ANY_PACKAGE, ClassName );
+		FVector From = PC->Pawn ? PC->Pawn->Location : PC->Location;
+		UObject* Target = NULL;
+		for( INT i=0; Class && PC->XLevel && i<PC->XLevel->Actors.Num(); i++ )
+		{
+			AActor* A = PC->XLevel->Actors(i);
+			if( A && !A->bDeleteMe && A->IsA(Class) && (!Target || (A->Location-From).SizeSquared() < (((AActor*)Target)->Location-From).SizeSquared()) )
+				Target = A;
+		}
+		if( !Class )
+			Target = FindObject<UObject>( ANY_PACKAGE, ClassName );
+		debugf( TEXT("TestRun: tick %i dump %s"), Frame, Target ? Target->GetFullName() : TEXT("none") );
+		if( !Target )
+			return;
+		TCHAR* Value = new TCHAR[65536];
+		for( TFieldIterator<UProperty> It(Target->GetClass()); It; ++It )
+			for( INT Index=0; Index<It->ArrayDim; Index++ )
+			{
+				Value[0] = 0;
+				It->ExportText( Index, Value, (BYTE*)Target, (BYTE*)Target, PPF_Localized );
+				debugf( TEXT("TestRun: dump %s %s(%i)=%s"), It->GetOwnerClass()->GetName(), It->GetName(), Index, Value );
+			}
+		delete[] Value;
+	}
+
 	// "USE <Class>": what PlayerController.TargetUse does with the actor the player looks at (the pawn's NotifyUse,
 	// then the actor's OnUse), with the nearest actor of that class.
 	void Use( APlayerController* PC, const TCHAR* ClassName )
@@ -565,6 +596,8 @@ struct FLaunchTestRun
 				ParseToken( Cmd, Key, 0 );
 				Engine->InputEvent( Viewport, (EInputKey)appAtoi( *Key ), IST_Axis, appAtof( Cmd ) );
 			}
+			else if( ParseCommand( &Cmd, TEXT("DUMP") ) && *Cmd )
+				Dump( Viewport->Actor, Cmd );
 			else if( ParseCommand( &Cmd, TEXT("USE") ) && *Cmd )
 				Use( Viewport->Actor, Cmd );
 			else
