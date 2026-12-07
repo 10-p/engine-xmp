@@ -2494,3 +2494,11 @@ glue injected on `Module.UE` (the frontend's `docs/02`, `docs/05`, `docs/10`). R
   same `CreateComponent`; the expression evaluators' "Unknown node type" warning (nine handlers in CE's UI.dll) is
   a log line of FEAST's grammar code, not ported. Check: CE's menus and HUD load natively without the error, and
   the Raptor drive ends where it did. XMP: yes; retail: no change.
+- XMP's fixed-tick test runs did not repeat themselves on a slower build (two 32-bit SSE runs of the Raptor drive
+  parted at a tick near 2100): the random number traces (`-TESTRANDTRACE`) part in `FCoronaRender::IsOccluded`,
+  whose re-trace test draws a number for each listed corona, and the coronas fade by the viewport's clock, the wall
+  clock in XMP's `UViewport::Lock` (CE's code), so how many stay listed followed the frame rate. In a test run
+  (`-TESTRUN`) XMP's viewport clock starts at 0 and advances 1/30 s a frame, as CE's benchmark mode moves it
+  (`UnCamera.cpp`; a check of the command line, so a launcher on CE's DLLs needs nothing new). Check: two SSE runs
+  of the drive are the same in every test line and the final random state. XMP: yes; retail: no change (its
+  coronas draw no random numbers).

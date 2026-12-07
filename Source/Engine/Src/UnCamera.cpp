@@ -8,6 +8,15 @@
 
 #include "EnginePrivate.h"
 #include "UnNet.h"
+#if !U2_RETAIL
+// A fixed-tick test run (-TESTRUN, UnLaunchTest.h) moves the viewports' clock by its tick, as benchmarking does: what
+// is drawn by that clock (corona and light fades, which draw random numbers) is the same in every run.
+static UBOOL FixedTestTime()
+{
+	static const UBOOL Fixed = ParseParam( appCmdLine(), TEXT("TESTRUN") );
+	return Fixed;
+}
+#endif
 
 /*-----------------------------------------------------------------------------
 	URenderDevice.
@@ -160,7 +169,11 @@ UViewport::UViewport() : RenderTarget(this)
 	Input = (UInput*)StaticConstructObject( InputClass );
 
 	// Set initial time.
+#if U2_RETAIL
 	CurrentTime				= GIsBenchmarking ? 0 : appSeconds();
+#else
+	CurrentTime				= GIsBenchmarking || FixedTestTime() ? 0 : appSeconds();
+#endif
 	LastUpdateTime			= CurrentTime;
 
 	UseSoftwareRasterizer	= 0;
@@ -309,7 +322,7 @@ UBOOL UViewport::Lock( BYTE* HitData, INT* HitSize )
 	HitTesting = HitData!=NULL;
 	ExtraPolyFlags = (Actor->RendMap==REN_PolyCuts || Actor->RendMap==REN_Zones) ? PF_NoMerge : 0;
 #else
-	if( GIsBenchmarking )
+	if( GIsBenchmarking || FixedTestTime() )
 		CurrentTime += 1.f / 30.f;
 	else
 		CurrentTime = appSeconds();
