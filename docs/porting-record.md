@@ -1767,7 +1767,11 @@ ALAudio (our `ALAudioSubsystem.cpp`) is a later Epic version of the same code.
   storage refuses. Check: an x86_64 APK (`-PabiOnly=x86_64`) on the android-30 x86_64 emulator brings XMP-Garden
   up for play, GL4ES on the emulator's GL translator, HRTF and the bicubic lightmap filter reporting, still running
   after 120 s (`android-emu-test.sh`); the Community Edition's first start asks about the master server list, as
-  on Windows. Not yet: the ARM ABIs.
+  on Windows. The ARM ABIs: XMP's IpDrv cast its socket lengths through `DWORD*` (`GCC_OPT_INT_CAST`), which is
+  glibc's `socklen_t` but not 32-bit bionic's (`int`): the retail branch's `SOCKLEN*` for both games now, the same
+  type on Linux. Check: one APK with the three ABIs (`-Parm64NoSimd`, no AdvSIMD scalar conversions in any arm64
+  library) brings XMP-Garden up for play as armeabi-v7a and as arm64-v8a under the emulator's ARM translation,
+  still running after 300 s.
 
 ## ARM (armeabi-v7a, arm64-v8a) and the emulator's missing instructions
 
