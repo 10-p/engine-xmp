@@ -202,7 +202,8 @@ and `swap <Dll>...` make trees of the stock-layout build, of the game's own bina
 some of ours (its header). `$U2_XMP_ADDONS` names folders laid out as a game folder whose files go over the game's,
 such as the bot package (its script packages are offered to clients as `ServerPackages`). A run tree is for tests: its
 servers do not announce themselves to the internet master servers (`DoUplink=False`; `$U2_XMP_UPLINK=1` keeps the
-game's own setting).
+game's own setting), and the game's first-run prompt (update the list of master servers), which no scripted input
+answers, is answered in the tree's own settings (`MyU2XMP.ini`: `[Intro.MegaMonkey] RunOnce=True`).
 
 The retail game (`U2_GAME=retail`):
 

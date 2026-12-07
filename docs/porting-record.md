@@ -2337,3 +2337,12 @@ glue injected on `Module.UE` (the frontend's `docs/02`, `docs/05`, `docs/10`). R
   stock-layout build no longer agree (3239 did): the stock-layout build draws 775 numbers before the first tick, the
   native 739, all in particle spawning; open. (The stock-layout build's logged state can differ in its top bit alone:
   bit 31 of Visual C++'s generator reaches no output, so three draws cannot recover it.) XMP: yes.
+- Test runs drive XMP's vehicles: `-TESTEXEC`'s `USE <Class>` does what PlayerController.TargetUse does with the
+  nearest actor of that class (the pawn's NotifyUse, the actor's OnUse), so a script enters a vehicle through its cab
+  (`USE XMPVehicleCab`) without aiming at it; on Windows `KEYDOWN`/`KEYUP` also set the system's keyboard state, which
+  WinDrv's input update reads (it releases every key that state has up, so an injected key was let go at once and a
+  stock-layout or stock build never drove). `mkrun-xmp.sh` answers the first-run prompt in a new tree's
+  `MyU2XMP.ini` (`[Intro.MegaMonkey] RunOnce=True`): unanswered, it held the menus over the map and no deploy
+  happened. Found with them: the Community Edition's own DLLs (`mkrun-xmp.sh <tree> swap U2XMP.exe`) and ours agree
+  on a Raptor's drive to 1e-4 until it meets a wall at 1,500 u/s, where CE's stops and ours (native and the
+  stock-layout build with MathEngine's libraries alike) is thrown upwards: the engine's code, not Karma's. XMP: yes.

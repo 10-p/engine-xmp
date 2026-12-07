@@ -76,6 +76,9 @@ chmod u+w ./*.ini
 if [ "${U2_XMP_UPLINK:-0}" != 1 ]; then
   sed -i -e 's/^DoUplink=True/DoUplink=False/' -e 's/^UplinkToGamespy=True/UplinkToGamespy=False/' U2XMP.ini
 fi
+# The game's first-run prompt (update the list of master servers) waits for an answer a test run cannot give: a new
+# tree's own settings (MyU2XMP.ini, which the game keeps beside U2XMP.ini) have it answered (the menus' RunOnce).
+[ -e MyU2XMP.ini ] || printf '[Intro.MegaMonkey]\r\nRunOnce=True\r\n' > MyU2XMP.ini
 case $kind in
   native)
     build=$repo/build-native; mode=copy

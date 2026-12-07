@@ -12,8 +12,10 @@
 										input key n (EInputKey) at the tick and lets it go
 										at the next, "KEYDOWN <n>" holds it until
 										"KEYUP <n>", "AXIS <n> <delta>" moves axis n
-										(IK_MouseX...) by delta (the last switch: it runs
-										to the end of the command line)
+										(IK_MouseX...) by delta, "USE <Class>" makes the
+										player use the nearest actor of that class as if
+										looking at it ("USE" alone is the console's) (the
+										last switch: it runs to the end of the command line)
 		-TESTEXIT=<frame>				leave the game at that tick
 		-TESTRANDTRACE=<file>			(Linux, Android; XMP's stock-layout build) every random number's callers, one line each
 		-TESTCAMERA					with every shot: the camera PlayerCalcView gives, the FOV and the viewport's
@@ -443,6 +445,45 @@ struct FLaunchTestRun
 		return P;
 	}
 
+	// KEYDOWN and KEYUP: Windows' viewport releases, at each input update, every key the system's keyboard state has
+	// up (WinViewport.cpp, UpdateInput), so there a held key is down in that state too.
+	static void SetKeyHeld( INT Key, UBOOL Held )
+	{
+#if _MSC_VER
+		BYTE State[256];
+		if( Key>0 && Key<256 && GetKeyboardState( State ) )
+		{
+			State[Key] = Held ? 0x80 : 0;
+			SetKeyboardState( State );
+		}
+#endif
+	}
+
+	// "USE <Class>": what PlayerController.TargetUse does with the actor the player looks at (the pawn's NotifyUse,
+	// then the actor's OnUse), with the nearest actor of that class.
+	void Use( APlayerController* PC, const TCHAR* ClassName )
+	{
+		UClass* Class = FindObject<UClass>( ANY_PACKAGE, ClassName );
+		FVector From = PC->Pawn ? PC->Pawn->Location : PC->Location;
+		AActor* Target = NULL;
+		for( INT i=0; Class && PC->XLevel && i<PC->XLevel->Actors.Num(); i++ )
+		{
+			AActor* A = PC->XLevel->Actors(i);
+			if( A && !A->bDeleteMe && A->IsA(Class) && (!Target || (A->Location-From).SizeSquared() < (Target->Location-From).SizeSquared()) )
+				Target = A;
+		}
+		debugf( TEXT("TestRun: tick %i use %s"), Frame, Target ? Target->GetName() : TEXT("none") );
+		if( !Target )
+			return;
+		FName NotifyUse( TEXT("NotifyUse"), FNAME_Find ), OnUse( TEXT("OnUse"), FNAME_Find );
+		UFunction* Notify = PC->Pawn && NotifyUse!=NAME_None ? PC->Pawn->FindFunction( NotifyUse ) : NULL;
+		if( Notify )
+			PC->Pawn->ProcessEvent( Notify, &Target );
+		UFunction* Used = OnUse!=NAME_None ? Target->FindFunction( OnUse ) : NULL;
+		if( Used )
+			Target->ProcessEvent( Used, &PC );
+	}
+
 	// After the engine's tick.
 	void Tick( UEngine* Engine )
 	{
@@ -489,17 +530,25 @@ struct FLaunchTestRun
 				ReleaseKeys.AddItem( Key );
 			}
 			else if( ParseCommand( &Cmd, TEXT("KEYDOWN") ) )
+			{
+				SetKeyHeld( appAtoi( Cmd ), 1 );
 				Engine->InputEvent( Viewport, (EInputKey)appAtoi( Cmd ), IST_Press );
+			}
 			else if( ParseCommand( &Cmd, TEXT("KEYUP") ) )
+			{
+				SetKeyHeld( appAtoi( Cmd ), 0 );
 				Engine->InputEvent( Viewport, (EInputKey)appAtoi( Cmd ), IST_Release );
+			}
 			else if( ParseCommand( &Cmd, TEXT("AXIS") ) )
 			{
 				FString Key;
 				ParseToken( Cmd, Key, 0 );
 				Engine->InputEvent( Viewport, (EInputKey)appAtoi( *Key ), IST_Axis, appAtof( Cmd ) );
 			}
+			else if( ParseCommand( &Cmd, TEXT("USE") ) && *Cmd )
+				Use( Viewport->Actor, Cmd );
 			else
-				Viewport->Exec( Cmd, *GLog );
+				Viewport->Exec( *ExecCommands(i), *GLog );
 		}
 		if( ShotFrames.FindItemIndex(Frame)!=INDEX_NONE && Viewport )
 		{
