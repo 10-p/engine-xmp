@@ -5347,7 +5347,12 @@ void UTextField::SetEnabledI( UBOOL bEnabled )
 	}
 	else
 	{
+#if U2_RETAIL
 		Deselect();
+#else
+		// (CE UI.dll 0x100066ea) Disabling deselects applying the text: a bAutoSet field sends it as Enter does.
+		Deselect(true);
+#endif
 	}
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));

@@ -2474,3 +2474,10 @@ glue injected on `Module.UE` (the frontend's `docs/02`, `docs/05`, `docs/10`). R
   only image component of CE's `.ui` files with such an accessor. Check, native 32-bit at XMP-Garden with
   `-TESTREALTIME` against CE's DLLs under wine: the radar's interior within 2 of CE's average colour (it was 4
   times as bright). XMP: yes; retail: no change.
+- The UI work list's other functions marked as differing with no port (58): each of 3239's and CE's UI.dll bodies
+  compared instruction by instruction (`analysis/7710/ui/sweep.md`). One behaves differently:
+  `UTextField::SetEnabledI` (CE UI.dll 0x100066ea) deselects a field it disables applying its text, so a focused
+  `AutoSet` field sends its text as Enter does; CE's join-password dialog relies on it (its OK button only resets
+  the menus). The other 57 are 3239's code built against the ported headers (accessor and lock bits, the
+  serializer's checks, the renderer's extra arguments, default properties). Check: the UI.dll swapped into CE under
+  wine exports XMP-Garden as CE's and draws the same HUD. XMP: yes; retail: no change.
