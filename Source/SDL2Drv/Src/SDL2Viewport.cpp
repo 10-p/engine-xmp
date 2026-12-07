@@ -1481,7 +1481,7 @@ UBOOL USDL2Viewport::ResizeViewport( DWORD NewBlitFlags, INT InNewX, INT InNewY,
 #endif
         // The window's place: the client's WindowedOffsetX/Y where set (not -1), else centred.
         INT PosX = SDL_WINDOWPOS_CENTERED, PosY = SDL_WINDOWPOS_CENTERED;
-#if U2_RETAIL && !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
         if( Client->WindowedOffsetX >= 0 && Client->WindowedOffsetY >= 0 )
         {
             PosX = Client->WindowedOffsetX;

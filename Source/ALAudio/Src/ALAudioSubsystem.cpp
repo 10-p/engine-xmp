@@ -25,6 +25,11 @@ Revision history:
 #pragma pack (pop)
 #endif
 
+#if defined(__EMSCRIPTEN__)
+// openal-soft's own lookup of its entry points, every al* and alc* one (ALAudioWeb.cpp).
+void* ALAudioWebProcAddress( const char* Name );
+#endif
+
 // OpenAL functions.
 #define DYNAMIC_BIND 1
 #define AL_EXT(name) static UBOOL SUPPORTS##name;
@@ -1047,6 +1052,11 @@ void UALAudioSubsystem::Update( FSceneNode* SceneNode )
 {
 	guard(UALAudioSubsystem::Update);
 
+#if defined(__EMSCRIPTEN__)
+	// The streams' requested chunks are read here, on the engine thread: the web runs no file streaming thread.
+	appServiceFileStreams();
+#endif
+
 	if(!Viewport)
 		return;
 
@@ -1838,7 +1848,10 @@ void UALAudioSubsystem::FindProc( void*& ProcAddress, char* Name, char* SupportN
 {
 	guard(UALAudioSubsystem::FindProc);
 	ProcAddress = NULL;
-#if DYNAMIC_BIND
+#if defined(__EMSCRIPTEN__)
+	// The web links openal-soft into the program (ALAudioWeb.cpp).
+	ProcAddress = ALAudioWebProcAddress( Name );
+#elif DYNAMIC_BIND
 	if( !ProcAddress )
 		ProcAddress = appGetDllExport( DLLHandle, appFromAnsi(Name) );
 #endif

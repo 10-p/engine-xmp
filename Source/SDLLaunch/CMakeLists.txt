@@ -107,6 +107,12 @@ if(EMSCRIPTEN)
     string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" META_EMCC "${_emcc_ver}")
   endif()
   include(${CMAKE_SOURCE_DIR}/cmake/ArtifactDeps.cmake)
+  # The frontend target: unreal2 for the retail game, xmp for XMP.
+  if(U2_IS_RETAIL)
+    set(META_TARGET unreal2)
+  else()
+    set(META_TARGET xmp)
+  endif()
   set(META_DEPS)
   ufront_artifact_dep(META_DEPS gl4es GL4ES "${GL4ES_GIT_REPOSITORY}" "${GL4ES_GIT_TAG}")
   ufront_artifact_dep(META_DEPS karma MetoolkitKarmaDecomp "${KARMA_DECOMP_GIT_REPOSITORY}" "${KARMA_DECOMP_GIT_TAG}")
@@ -115,7 +121,7 @@ if(EMSCRIPTEN)
   find_program(NODE_EXECUTABLE node REQUIRED)
   add_custom_command(TARGET SDLLaunch POST_BUILD
     COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/web/emit-artifact-meta.mjs
-      --out=$<TARGET_FILE_DIR:SDLLaunch> --abi=${UE_ABI_VERSION} --emcc=${META_EMCC} ${META_DEPS}
+      --out=$<TARGET_FILE_DIR:SDLLaunch> --abi=${UE_ABI_VERSION} --emcc=${META_EMCC} --target=${META_TARGET} ${META_DEPS}
     COMMENT "Writing the artifact's meta.json"
     VERBATIM)
   return()

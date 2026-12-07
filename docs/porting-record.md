@@ -1901,6 +1901,15 @@ glue injected on `Module.UE` (the frontend's `docs/02`, `docs/05`, `docs/10`). R
   `RagdollDetailLevel=3`, `MaxRagdollDeaths=5`. The page's game has the native reference tree's pool of 16 now, so the
   frontend's determinism spec runs both with it, with no pool switch: TutA ends on 6876, the stock's, and m01a, M08A2
   and the combat run keep their numbers. XMP: no.
+- XMP for the web, the engine side: the `wasm` preset builds and links XMP (its default `U2_GAME`) once XMP's
+  code takes what the web needs: `appSleep` blocks on the engine's pthread for both games (the `emscripten_sleep`
+  form was engine-uc2's single-thread design, which this link's Asyncify does not instrument); XMP's ALAudio binds
+  OpenAL through `ALAudioWebProcAddress` and reads its streams' chunks in `Update` (`appServiceFileStreams`: the
+  web runs no file streaming thread), as the retail ALAudio does; clang's "extra qualification on member" in
+  `AUtil.h` and `UnStatGraph.h` (GCC's `-fpermissive` let them through); `meta.json` names the frontend target
+  (`--target`: `xmp` for XMP). XMP reads no `Default.ini`/`DefUser.ini` (the Community Edition ships `U2XMP.ini`
+  and `User.ini` themselves, and a player's changes go to `MyU2XMP.ini`/`MyUser.ini`), so its page serves the
+  game's own inis. XMP: yes; retail: the window position change only (now also XMP's).
 
 ## Validation: how each target was checked
 

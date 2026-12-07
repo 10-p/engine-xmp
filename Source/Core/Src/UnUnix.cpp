@@ -2456,25 +2456,10 @@ CORE_API void appSleep( FLOAT Seconds )
 {
 	guard(appSleep);
 
-#if defined(__EMSCRIPTEN__) && U2_RETAIL
+#if defined(__EMSCRIPTEN__)
 	// The engine runs on a pthread, where blocking is allowed: the launcher's main loop is the one place that
 	// yields to the browser (Asyncify instruments only its direct path, -sASYNCIFY_IGNORE_INDIRECT).
 	usleep( (useconds_t)(Seconds * 1000000) );
-#elif defined(__EMSCRIPTEN__)
-	// Yield to the browser event loop (Asyncify) instead of busy-waiting the
-	// single thread. EnforceTickRate calls this every frame as the frame-rate
-	// cap, so it doubles as the per-frame yield a networked client needs --
-	// WebRTC DataChannel messages, the reconnect watchdog and PeerJS signaling
-	// all run between engine frames. (A visible browser also yields on canvas
-	// present; headless has no display, so this is the reliable yield in both.)
-	//
-	// engine-uc2 (M4w): only where the program is linked with Asyncify (the browser client). A build
-	// without it (ucc-bin under Node) runs every engine thread on a worker, where blocking is allowed,
-	// and emscripten_sleep would abort there ("compile your program with async support").
-	if( emscripten_has_asyncify() )
-		emscripten_sleep( (unsigned int)(Seconds * 1000.0f) );
-	else
-		usleep( (useconds_t)(Seconds * 1000000) );
 #else
 	INT SleepTime = (INT) (Seconds * 1000000);
 	usleep( SleepTime );

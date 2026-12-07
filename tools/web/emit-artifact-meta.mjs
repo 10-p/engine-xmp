@@ -4,7 +4,9 @@
 // POST_BUILD step once the loader is final (Source/SDLLaunch/CMakeLists.txt), so the checksums are of the files
 // served. Node's standard library only.
 //
-//   node tools/web/emit-artifact-meta.mjs --out=<dir> --abi=<UE_ABI_VERSION> --emcc=<version> [--dep-<label>=<spec>]...
+//   node tools/web/emit-artifact-meta.mjs --out=<dir> --abi=<UE_ABI_VERSION> --emcc=<version> [--target=<id>]
+//     [--dep-<label>=<spec>]...
+// --target: the frontend target the artifact is for (default unreal2; XMP's build passes xmp).
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -45,7 +47,7 @@ const deps = Object.fromEntries(
 );
 
 const meta = {
-  targetId: 'unreal2',
+  targetId: args.target || 'unreal2',
   engineFamily: 'UE2',
   buildConfig: 'wasm-integrated',
   abiVersion: Number(args.abi),
