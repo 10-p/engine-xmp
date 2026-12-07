@@ -410,7 +410,12 @@ UTexture* UTrueTypeFontFactory::CreateTextureFromDC( UFont* Font, DWORD Indc, IN
 	UTexture* Texture = new(Font)UTexture;
     Texture->Format = TEXF_RGBA8;
 	Texture->Init( USize, 1<<appCeilLogTwo(Height) );
+#if U2_RETAIL
 	Texture->LODSet = LODSET_None;
+#else
+	// (CE Editor.dll 0x10210120: a font's page has the interface's detail and one mip.)
+	Texture->LODSet = LODSET_Interface;
+#endif
 
 	if( AntiAlias )
 		Texture->bAlphaTexture = 1;
@@ -503,6 +508,10 @@ UTexture* UTrueTypeFontFactory::CreateTextureFromDC( UFont* Font, DWORD Indc, IN
 	}
 
 	Texture->Compress( TEXF_DXT5 );
+#if !U2_RETAIL
+	if( Texture->Mips.Num() > 1 )
+		Texture->Mips.Remove( 1, Texture->Mips.Num()-1 );
+#endif
 
 	return Texture;
 	unguard;

@@ -2671,6 +2671,7 @@ UFontFactory::UFontFactory()
 
 #define NUM_FONT_CHARS 256
 
+// (CE Editor.dll 0x10244500)
 UObject* UFontFactory::FactoryCreateBinary
 (
 	UClass*				Class,
@@ -2691,8 +2692,9 @@ UObject* UFontFactory::FactoryCreateBinary
 	Font->Textures.AddItem(Tex);
 	if( Tex )
 	{
-		// Init.
+		// Init. A font's page is drawn by the interface at its full size: the interface's detail, one mip.
 		Tex->bMasked = 1;
+		Tex->LODSet = LODSET_Interface;
 		BYTE* TextureData = &Tex->Mips(0).DataArray(0);
 		Font->Characters.AddZeroed( NUM_FONT_CHARS );
 
@@ -2732,6 +2734,9 @@ UObject* UFontFactory::FactoryCreateBinary
 				Y += MaxYL + 1;
 			}
 		} while( i<Font->Characters.Num() && Y<Tex->VSize );
+
+		if( Tex->Mips.Num() > 1 )
+			Tex->Mips.Remove( 1, Tex->Mips.Num()-1 );
 
 		// Cleanup font data.
 		for( i=0; i<Tex->Mips.Num(); i++ )

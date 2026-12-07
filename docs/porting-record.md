@@ -2626,3 +2626,13 @@ glue injected on `Module.UE` (the frontend's `docs/02`, `docs/05`, `docs/10`). R
   (`UnCamera.cpp`; a check of the command line, so a launcher on CE's DLLs needs nothing new). Check: two SSE runs
   of the drive are the same in every test line and the final random state. XMP: yes; retail: no change (its
   coronas draw no random numbers).
+- XMP: the rest of CE's binaries compared with 3239's the same way (ALAudio, D3DDrv, WinDrv, Editor, `U2XMP.exe`,
+  `UCC.exe`), and CE's Vehicles.dll, which 3239 does not have, against `ASCar.cpp` function by function (constants
+  and x87 operation order included). ALAudio's differences are the music streams' larger buffers (ported), D3DDrv's
+  the ini named in a display-mode error, WinDrv's its `Exec` (SDL2Drv has CE's commands), the executables' the
+  generic file copy opening its files through `GFileManager` (the same object in every build here), the script
+  compiler's only short strings the linker pooled elsewhere. The Editor's font import gives a font's pages the
+  interface's detail (`LODSET_Interface`) and one mip (`UFontFactory::FactoryCreateBinary`, CE Editor.dll
+  0x10244500; the TrueType factory, 0x10210120). Not ported: CE's Editor adds Epic's release commandlets `master`,
+  `updateumod` and `checksumpackage` (`UMasterCommandlet.cpp` with the Setup package's helpers), which build and
+  patch Windows installers. XMP: yes; retail: no change.
