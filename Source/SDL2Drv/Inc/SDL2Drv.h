@@ -61,7 +61,8 @@ class USDL2Client : public UClient, public FNotifyHook
     INT                 WebGLVersion;       // the web's WebGL context: 1 (default) or 2; -WEBGL=<n> overrides it
     BITFIELD            UseGamepad;         // game pads on (default) or off; read every tick (USDL2Viewport::UpdateInput)
     FLOAT               PadCursorSeconds;   // a menu's cursor moved by the pad: seconds across the viewport at full tilt
-    FLOAT               PadWalkTilt;        // the move stick out of its dead zone but below this tilt walks; 0: never
+    BITFIELD            PadTiltSpeed;       // the move stick's tilt past its dead zone is that share of full speed
+    FLOAT               PadWalkTilt;        // with PadTiltSpeed off, the move stick out of its dead zone but below this tilt walks; 0: never
 #if U2_RETAIL
     BITFIELD            RemapMouseEvents;   // the retail WinDrv's: Shift/Ctrl/Alt + a mouse button is a key of its own (IK_UnknownB1..B9)
 #else

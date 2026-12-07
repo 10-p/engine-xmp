@@ -244,7 +244,9 @@ Java_com_unreal2_android_GameActivity_nativeTouchButton( JNIEnv*, jclass, jint B
     on-screen gamepad among them). One pad is in use, the first connected; [SDL2Drv.SDL2Client] UseGamepad turns
     pads off and on. In play a pad gives keys, which the user ini binds ([Engine.Input], DefUser.ini):
       left stick    -> JoyX (right) and JoyY (forward): out of its radial dead zone its direction at full length, as
-                       the movement keys give; tilted less than PadWalkTilt it walks (a bit of the player's bRun)
+                       the movement keys give, so the player sets off at once; with PadTiltSpeed (default) the
+                       tilt past the dead zone is that share of full speed, without it a tilt less than
+                       PadWalkTilt walks (a bit of the player's bRun)
       right stick   -> JoyU (right) and JoyV (up), each past its axis's dead zone, as rates
       triggers      -> Joy1 (right), Joy3 (left)
       buttons       -> GPadButtonMap; Start is Escape (the menus; it skips a cut-scene)
@@ -558,6 +560,7 @@ static void MovePadCursor( USDL2Viewport* V, FLOAT X, FLOAT Y, FLOAT DeltaSecond
 static void PadAxes( USDL2Viewport* V, FLOAT DeltaSeconds )
 {
     UBOOL Walk = 0;
+    GMoveStickPawn = NULL;
     if( GPad )
     {
         const UBOOL Menu = MenuShown( V );
@@ -611,7 +614,15 @@ static void PadAxes( USDL2Viewport* V, FLOAT DeltaSeconds )
                 V->Input->DirectAxis( (EInputKey)IK_PadJoyX, SX / Length, DeltaSeconds );
                 V->Input->DirectAxis( (EInputKey)IK_PadJoyY, -SY / Length, DeltaSeconds );   // stick up is forward
 #endif
-                Walk = Tilt < V->GetOuterUSDL2Client()->PadWalkTilt;
+                // With PadTiltSpeed the tilt past the dead zone is that share of the pawn's full speed (APawn::calcVelocity);
+                // off, a tilt below PadWalkTilt walks.
+                if( V->GetOuterUSDL2Client()->PadTiltSpeed && V->Actor && V->Actor->Pawn )
+                {
+                    GMoveStickPawn  = V->Actor->Pawn;
+                    GMoveStickSpeed = ( Tilt - GPadDeadZone ) / ( 1.f - GPadDeadZone );
+                }
+                else
+                    Walk = Tilt < V->GetOuterUSDL2Client()->PadWalkTilt;
             }
             const FLOAT Yaw   = PadAxis( SDL_GameControllerGetAxis( GPad, SDL_CONTROLLER_AXIS_RIGHTX ) * Scale );
             const FLOAT Pitch = PadAxis( SDL_GameControllerGetAxis( GPad, SDL_CONTROLLER_AXIS_RIGHTY ) * Scale );

@@ -1057,6 +1057,13 @@ Reference: the stock retail `WinDrv.dll`, decompiled whole into `analysis/ghidra
   under Xvfb with xdotool: menu hover, click and text editing, Ctrl crouches, the console runs a typed command, the
   remapped F-keys and buttons reach their bindings; the web page opens the main menu with Escape. XMP: yes; retail:
   its view of the files is the same.
+- Speed by tilt (`[SDL2Drv.SDL2Client] PadTiltSpeed`, True), engine-ut2004's: the move stick still gives its
+  direction at full length, so the player sets off at once, and the tilt past the dead zone is that share of the
+  pawn's full speed: the stick sets `GMoveStickPawn` and `GMoveStickSpeed` (Engine) each tick, and
+  `APawn::calcVelocity` limits that pawn's speed to the share (both games' branches; not in the stock-ABI build).
+  Without it a tilt under `PadWalkTilt` walks, as before. Check, native64 XMP-Garden, `VIRTUALPAD` pushes of 0.6 s
+  forward: 272 units at full tilt, 141 at 0.56, 29 at 0.28; the retail game builds natively. XMP: yes; retail: the
+  same code.
 
 ## Rendering (OpenGLDrv, GL4ES): the retail render interface and Golem drawing
 

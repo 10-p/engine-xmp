@@ -39,6 +39,12 @@ ENGINE_API extern class FStatGraph*			GStatGraph;
 ENGINE_API extern class FTempLineBatcher*	GTempLineBatcher;
 ENGINE_API extern FLOAT				GRealDeltaTime;				/* Real DeltaTime between last tick and this one */
 ENGINE_API extern FLOAT				GGameDeltaTime;				/* Game-level DeltaTime between last tick and this one (handles SLOMO, etc) */
+#if !U2_STOCK_ABI
+// The local player's pawn a game pad's move stick drives this tick, and the share of full speed its tilt asks for
+// (SDL2Drv, [SDL2Drv.SDL2Client] PadTiltSpeed): APawn::calcVelocity limits that pawn's speed to it.
+ENGINE_API extern class APawn*		GMoveStickPawn;
+ENGINE_API extern FLOAT				GMoveStickSpeed;
+#endif
 
 #define DECLARE_STATIC_UOBJECT( ObjectClass, ObjectName, ExtraJunk ) \
 			static ObjectClass* ObjectName = NULL;	\

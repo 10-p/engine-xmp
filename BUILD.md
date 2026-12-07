@@ -179,8 +179,10 @@ read every tick) turns pads off. In play the pad gives keys of the game's `EInpu
 The sticks are read from the pad's state every tick. The retail game's are sent as rates (the tick's `DeltaSeconds`
 times the stick); XMP's are positions (`UInput::DirectAxis`, as XMP's WinDrv gives a joystick's), which XMP's `Axis`
 command makes `SpeedBase` times the stick for the tick (`Source/Engine/Src/UnIn.cpp`). The move stick has a radial
-dead zone of 0.12 and gives its direction at full length out of it, and tilted less than `PadWalkTilt` (0.5) it
-walks; the look stick is rescaled from each axis's dead zone. While a menu is up (the console draws no world, or the
+dead zone of 0.12 and gives its direction at full length out of it, so the player sets off at once; with
+`PadTiltSpeed` (True) the tilt past the dead zone is that share of the pawn's full speed (`APawn::calcVelocity`,
+`GMoveStickPawn`), and without it a tilt less than `PadWalkTilt` (0.5) walks; the look stick is rescaled from
+each axis's dead zone. While a menu is up (the console draws no world, or the
 level is paused) the left stick moves the menu's cursor (across the screen in `PadCursorSeconds`, 2), A and RT click,
 LT is the right mouse button and B is Escape. On the web the press that made the browser list the pad is given to the
 game as a tap. Natively, `VIRTUALPAD ATTACH | DETACH | BUTTON <name> <0|1> | AXIS <name> <value>` drives an SDL

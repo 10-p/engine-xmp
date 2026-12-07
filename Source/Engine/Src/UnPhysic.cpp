@@ -1472,6 +1472,11 @@ Calculates new velocity and acceleration for pawn for this tick
 bounds acceleration and velocity, adds effects of friction and momentum
 // bBrake only for walking?
 */
+#if !U2_STOCK_ABI
+ENGINE_API APawn*	GMoveStickPawn	= NULL;
+ENGINE_API FLOAT	GMoveStickSpeed	= 1.f;
+#endif
+
 void APawn::calcVelocity(FVector AccelDir, FLOAT deltaTime, FLOAT maxSpeed, FLOAT friction, INT bFluid, INT bBrake, INT bBuoyant)
 {
 	guard(APawn::calcVelocity);
@@ -1554,6 +1559,10 @@ void APawn::calcVelocity(FVector AccelDir, FLOAT deltaTime, FLOAT maxSpeed, FLOA
 
 	if ( !IsHumanControlled() )
 		maxSpeed = appStoredFloat( (DOUBLE)maxSpeed * DesiredSpeed );
+#if !U2_STOCK_ABI
+	else if ( this == GMoveStickPawn )
+		maxSpeed = appStoredFloat( (DOUBLE)maxSpeed * GMoveStickSpeed );
+#endif
 
 	if ( bBuoyant )
 	{
@@ -1618,6 +1627,10 @@ void APawn::calcVelocity(FVector AccelDir, FLOAT deltaTime, FLOAT maxSpeed, FLOA
 
 	if ( !IsHumanControlled() )
 		maxSpeed *= DesiredSpeed;
+#if !U2_STOCK_ABI
+	else if ( this == GMoveStickPawn )
+		maxSpeed *= GMoveStickSpeed;
+#endif
 
 	if ( bBuoyant )
 		Velocity = Velocity + PhysicsVolume->Gravity * deltaTime * (1.f - Buoyancy/Mass);

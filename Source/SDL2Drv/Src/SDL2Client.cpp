@@ -39,9 +39,11 @@ void USDL2Client::StaticConstructor()
     // was DirectInput's, False in the retail inis, which the launcher carries over into this section.
     new(GetClass(),TEXT("UseGamepad"),        RF_Public)UBoolProperty (CPP_PROPERTY(UseGamepad),        TEXT("Joystick"), CPF_Config );
     new(GetClass(),TEXT("PadCursorSeconds"),  RF_Public)UFloatProperty(CPP_PROPERTY(PadCursorSeconds),  TEXT("Joystick"), CPF_Config );
+    new(GetClass(),TEXT("PadTiltSpeed"),      RF_Public)UBoolProperty (CPP_PROPERTY(PadTiltSpeed),      TEXT("Joystick"), CPF_Config );
     new(GetClass(),TEXT("PadWalkTilt"),       RF_Public)UFloatProperty(CPP_PROPERTY(PadWalkTilt),       TEXT("Joystick"), CPF_Config );
     UseGamepad              = 1;
     PadCursorSeconds        = 2.0f;
+    PadTiltSpeed            = 1;
     PadWalkTilt             = 0.5f;
 
 #if U2_RETAIL
