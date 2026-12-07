@@ -25,11 +25,6 @@ Revision history:
 #pragma pack (pop)
 #endif
 
-#if defined(__EMSCRIPTEN__)
-// openal-soft's own lookup of its entry points, every al* and alc* one (ALAudioWeb.cpp).
-void* ALAudioWebProcAddress( const char* Name );
-#endif
-
 // OpenAL functions.
 #define DYNAMIC_BIND 1
 #define AL_EXT(name) static UBOOL SUPPORTS##name;
@@ -280,7 +275,7 @@ UBOOL UALAudioSubsystem::Init()
 
 	INT Caps[] = { ALC_FREQUENCY, 44100, 0 };
 	guard(alcCreateContext);
-	SoundContext = alcCreateContext( SoundDevice, Caps );
+	SoundContext = ALAUDIO_CREATE_CONTEXT( SoundDevice, Caps );
 	unguard;
 	if (!SoundContext)
 	{
@@ -1876,6 +1871,10 @@ void UALAudioSubsystem::FindProcs( UBOOL AllowExt )
 	#undef AL_PROC
 	unguard;
 }
+
+#if !U2_STOCK_ABI
+#include "ALAudioContext.h"
+#endif
 
 #endif // !U2_RETAIL
 

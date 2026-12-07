@@ -373,6 +373,9 @@ class ALAUDIO_API UALAudioSubsystem : public UAudioSubsystem
 	INT NumStreamsAvailable();
 	void SetI3DL2Listener( UI3DL2Listener* Listener );
 	UBOOL alError( TCHAR* Text, UBOOL Log = true );
+#if !U2_STOCK_ABI
+	ALCcontext* CreateContext( ALCdevice* Device, INT* Caps );
+#endif
 
 	// Dynamic binding.
 	void FindProc( void*& ProcAddress, char* Name, char* SupportName, UBOOL& Supports, UBOOL AllowExt );
@@ -384,11 +387,16 @@ class ALAUDIO_API UALAudioSubsystem : public UAudioSubsystem
 #define AUTO_INITIALIZE_REGISTRANTS_ALAUDIO	\
 	UALAudioSubsystem::StaticClass();
 
-// The audio context Init makes: natively with OpenAL Soft's HRTF as the ini says (CreateContext).
-#if U2_RETAIL && !U2_STOCK_ABI
+// The audio context Init makes: with OpenAL Soft's HRTF as the ini says (CreateContext, ALAudio.cpp).
+#if !U2_STOCK_ABI
 #define ALAUDIO_CREATE_CONTEXT(Device,Caps) CreateContext( Device, Caps )
 #else
 #define ALAUDIO_CREATE_CONTEXT(Device,Caps) alcCreateContext( Device, Caps )
+#endif
+
+#if defined(__EMSCRIPTEN__)
+// openal-soft's own lookup of its entry points, every al* and alc* one (ALAudioWeb.cpp).
+void* ALAudioWebProcAddress( const char* Name );
 #endif
 
 #endif

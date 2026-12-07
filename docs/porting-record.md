@@ -1398,6 +1398,12 @@ ALAudio (our `ALAudioSubsystem.cpp`) is a later Epic version of the same code.
   the native streams' for both games (Core already links ogg and vorbis for both). Check, native64: the main menu
   opens `../Music/Resolution.ogg` and OpenAL Soft's wave backend records 30 s of the song in a real-time run.
   XMP: yes; retail: the same code.
+- XMP: HRTF (the HRTF entry above) for XMP's subsystem. `UALAudioSubsystem::CreateContext` moved from
+  `ALAudioRetail.cpp` to `ALAudioContext.h`, which each game's subsystem file includes where its OpenAL entry points
+  are (the `ALFuncs.h` pointers are static to that file); XMP's class declares it and its `Init` makes the context
+  through `ALAUDIO_CREATE_CONTEXT`, outside the stock-ABI build in both games now. `ALAudioWebProcAddress` is
+  declared once, in `ALAudioSubsystem.h`. Check, native64 XMP-Garden: `UseHRTF=True` logs "HRTF requested" and "HRTF
+  is ACTIVE"; the retail game's ALAudio builds natively as before.
 
 ## 64-bit (LP64)
 
