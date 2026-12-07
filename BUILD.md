@@ -368,13 +368,16 @@ cd Android
   ```
 
 - The emulator checks, all on the work folder's emulator (`tools/test/android-emu-env.sh`, sourced by each, keeps its
-  AVD and files in `<repo>/../.cache` and points adb at it alone: serial `emulator-5582`):
+  AVD and files in `<repo>/../.cache` and points adb at it alone: serial `emulator-5582`; `U2_EMU_PORT` and
+  `U2_EMU_DISPLAY` give another), for the game `U2_GAME` names (default the root CMakeLists', as the Gradle build's:
+  its app, game folder, log tag and first map, `XMP-Garden` or `TutA`):
 
   ```bash
   tools/test/android-emu-start.sh                     # creates the AVD u2-x86_64 if missing, starts it, waits for the boot
-  tools/test/android-emu-test.sh ../retail arm64-v8a 240                 # install as one ABI, push the game once, TutA
-  tools/test/android-emu-run.sh m01a-x86_64 600 m01a.un2 -nosound -TESTRUN -TESTEXIT=1805 -TESTSHOTS=150,450,900,1800
-  tools/test/android-scenario.py ../run/android-emu/goals tools/test/scenarios/u2-goals-android.scn -- -nosound
+  U2_GAME=retail tools/test/android-emu-test.sh ../retail arm64-v8a 240  # install as one ABI, push the game once, TutA
+  U2_GAME=xmp APK=Android/app/build/outputs/apk/debug/app-debug.apk tools/test/android-emu-test.sh ../web-assets/xmp x86_64 120
+  U2_GAME=retail tools/test/android-emu-run.sh m01a-x86_64 600 m01a.un2 -nosound -TESTRUN -TESTEXIT=1805 -TESTSHOTS=150,450,900,1800
+  U2_GAME=retail tools/test/android-scenario.py ../run/android-emu/goals tools/test/scenarios/u2-goals-android.scn -- -nosound
   tools/test/android-emu-start.sh stop                # adb emu kill, then its display
   ```
 

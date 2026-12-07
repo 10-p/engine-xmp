@@ -5,18 +5,20 @@
 #   tools/test/android-emu-test.sh ../retail x86_64 120
 #   tools/test/android-emu-test.sh ../retail armeabi-v7a 240 TutA
 #   tools/test/android-emu-test.sh ../retail arm64-v8a 240 '' -NULLRENDERER     # the default map, other switches
+#   U2_GAME=xmp tools/test/android-emu-test.sh ../web-assets/xmp x86_64 120      # XMP: XMP-Garden
 #
-# <game folder> is the retail game's folder (the work folder's retail/). The emulator (an x86_64 image with ARM
+# The game (android-emu-env.sh's U2_GAME) is the one the APK was built for; <game folder> is its folder (the retail
+# game's retail/, or XMP's game folder with its System/Packages.md5). The emulator (an x86_64 image with ARM
 # translation, so both ARM ABIs run) must be running: tools/test/android-emu-start.sh starts the work folder's, and
 # adb talks to it alone (android-emu-env.sh's ANDROID_SERIAL); one emulator at a time. The APK is
 # Android/app/build/outputs/apk/release/app-release.apk (./gradlew :app:assembleRelease; for arm64-v8a with
 # -Parm64NoSimd, the emulator's build), or APK=<file>; `adb install --abi` after an uninstall picks which of its
 # libraries the app runs. The game folder is pushed once to
-# /sdcard/Unreal2 (the shared-storage place the launcher plays in place) without directx9c/ (the DirectX installer)
-# and without System/Unreal2.ini and System/User.ini, so the engine makes them from the APK's Android Default.ini and
-# DefUser.ini; the app gets All files access with appops, as a player's Allow would. The launcher is started with the
+# /sdcard/<game> (the shared-storage place the launcher plays in place; Unreal2, U2XMP) without directx9c/ (the DirectX
+# installer) and without the inis the engine makes from the APK's Android Default.ini and DefUser.ini (U2_EMU_INIS);
+# the app gets All files access with appops, as a player's Allow would. The launcher is started with the
 # map and switches as its ARGS extra; its countdown starts the game.
-# PASS = "Bringing Level <map>" in the log (logcat tag Unreal2), no fatal signal, Java exception, abort or critical
+# PASS = "Bringing Level <map>" in the log (logcat tag <game>), no fatal signal, Java exception, abort or critical
 # error, and the game process still alive after <seconds>. The log and a screenshot go to <work>/run/android-emu/.
 set -uo pipefail
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -25,10 +27,10 @@ WORK="$(cd "$REPO/.." && pwd)"
 SRC=${1:?game folder}; ABI=${2:?abi}; SECS=${3:-120}; MAP=${4:-}; SWITCHES=${5:-}
 SRC="$(cd "$SRC" && pwd)" || { echo "FAIL: no game folder $1"; exit 2; }
 [ -f "$SRC/System/Core.u" ] || { echo "FAIL: $SRC is not the game folder (no System/Core.u)"; exit 2; }
-PKG=com.unreal2.android
-FOLDER=Unreal2
-TAG=Unreal2
-MAP=${MAP:-TutA}
+PKG=$U2_EMU_APP
+FOLDER=$U2_EMU_NAME
+TAG=$U2_EMU_NAME
+MAP=${MAP:-$U2_EMU_MAP}
 # The launcher's ARGS extra: the map, then any engine switches (not part of the level check).
 ARGS=$(echo "$MAP $SWITCHES" | sed 's/^ *//; s/ *$//')
 APK=${APK:-$REPO/Android/app/build/outputs/apk/release/app-release.apk}
@@ -71,14 +73,14 @@ if ! adb shell test -f "/sdcard/$FOLDER/System/Core.u"; then
     [ "$(basename "$e")" = directx9c ] && continue
     adb push "$e" "/sdcard/$FOLDER/" >/dev/null || { echo "FAIL $ABI: push of $e"; exit 1; }
   done
-  adb shell rm -f "/sdcard/$FOLDER/System/Unreal2.ini" "/sdcard/$FOLDER/System/User.ini"
+  for i in $U2_EMU_INIS; do adb shell rm -f "/sdcard/$FOLDER/System/$i"; done
 fi
 adb shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow
 
 adb shell am force-stop "$PKG"
 adb logcat -c 2>/dev/null
 # adb hands the command to the device's shell: the arguments are quoted again for it.
-adb shell am start -n "$PKG/$PKG.MainActivity" --es "$PKG.ARGS" "'$ARGS'" >/dev/null
+adb shell am start -n "$PKG/$U2_EMU_CLASSES.MainActivity" --es "$U2_EMU_CLASSES.ARGS" "'$ARGS'" >/dev/null
 sleep "$SECS"
 adb logcat -d > "$LOG" 2>/dev/null
 adb exec-out screencap -p > "${LOG%.log}.png"

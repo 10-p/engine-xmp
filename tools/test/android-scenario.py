@@ -9,7 +9,7 @@ for this script when ANDROID_SERIAL is not set). The engine args go to the launc
 countdown then starts the game, and it appends CPUSPEED=3000). Lines, one step each (# comments):
 
   wait <s>                           sleep
-  waitlog <s> <text>                 until <text> is in the engine's log (logcat tag Unreal2), at most <s> seconds
+  waitlog <s> <text>                 until <text> is in the engine's log (logcat tag <game>), at most <s> seconds
   waitexit <s>                       until the game process is gone, at most <s> seconds
   shot <name>                        the screen (adb screencap) as <out dir>/<name>.png
   key <name>...                      adb shell input keyevent (Escape, Return, space, tab, arrows, digits, letters, F1..)
@@ -26,7 +26,6 @@ times slower than the x86_64 one the scenarios are timed for). The game is stopp
 """
 import os, subprocess, sys, time
 
-PKG = 'com.unreal2.android'
 REL_SCALE = float(os.environ.get('REL_SCALE', '1'))
 WAIT_SCALE = float(os.environ.get('WAIT_SCALE', '1'))
 KEYS = {'escape': 'ESCAPE', 'return': 'ENTER', 'enter': 'ENTER', 'space': 'SPACE', 'tab': 'TAB', 'up': 'DPAD_UP',
@@ -35,7 +34,7 @@ KEYS = {'escape': 'ESCAPE', 'return': 'ENTER', 'enter': 'ENTER', 'space': 'SPACE
 
 def emulator_env():
     """android-emu-env.sh's variables, when the caller has not sourced it."""
-    if os.environ.get('ANDROID_SERIAL'):
+    if os.environ.get('U2_EMU_APP'):
         return
     env = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'android-emu-env.sh')
     out = subprocess.run(['bash', '-c', '. "$1" && env -0', 'env', env], capture_output=True, check=True).stdout
@@ -61,7 +60,7 @@ def keycode(name):
 
 
 def logcat():
-    return adb('logcat', '-d', '-s', 'Unreal2', timeout=60).stdout
+    return adb('logcat', '-d', '-s', os.environ['U2_EMU_NAME'], timeout=60).stdout
 
 
 def main():
@@ -78,10 +77,11 @@ def main():
     steps = [l.strip() for l in open(scen) if l.strip() and not l.strip().startswith('#')]
     if adb('get-state').returncode != 0:
         sys.exit('no device %s (tools/test/android-emu-start.sh)' % os.environ.get('ANDROID_SERIAL'))
-    adb('shell', 'am', 'force-stop', PKG)
+    adb('shell', 'am', 'force-stop', os.environ['U2_EMU_APP'])
     adb('logcat', '-c')
     # adb hands the command to the device's shell: the arguments are quoted again for it.
-    adb('shell', 'am', 'start', '-n', PKG + '/' + PKG + '.MainActivity', '--es', PKG + '.ARGS', "'%s'" % ' '.join(extra))
+    app, classes = os.environ['U2_EMU_APP'], os.environ['U2_EMU_CLASSES']
+    adb('shell', 'am', 'start', '-n', app + '/' + classes + '.MainActivity', '--es', classes + '.ARGS', "'%s'" % ' '.join(extra))
     t0 = time.time()
     rc = 0
     size = None
@@ -104,7 +104,7 @@ def main():
                 break
         elif op == 'waitexit':
             end = time.time() + float(w[1]) * WAIT_SCALE
-            while adb('shell', 'pidof', PKG + ':game').stdout.strip() and time.time() < end:
+            while adb('shell', 'pidof', os.environ['U2_EMU_APP'] + ':game').stdout.strip() and time.time() < end:
                 time.sleep(1)
         elif op == 'shot':
             png = adb('exec-out', 'screencap', '-p', text=False).stdout
@@ -128,7 +128,7 @@ def main():
         else:
             print('  (skipped: no %s on the emulator)' % op)
     open(os.path.join(out, 'logcat.txt'), 'w').write(adb('logcat', '-d').stdout)
-    adb('shell', 'am', 'force-stop', PKG)
+    adb('shell', 'am', 'force-stop', os.environ['U2_EMU_APP'])
     sys.exit(rc)
 
 

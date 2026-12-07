@@ -10,7 +10,7 @@
 # so a -TESTEXEC= list ends with a command that takes no arguments of its own. Ended by "TestRun: tick N exit" in the
 # log, the game process gone, or <max seconds>: an ARM library under the emulator's translation runs several times
 # slower than x86_64, so judge it by the ticks it reached, not by seconds.
-# Output in <work>/run/android-emu/<name>/: logcat.txt, Unreal2.log (the game's), shot-<i>.png (the engine's
+# Output in <work>/run/android-emu/<name>/: logcat.txt, <game>.log (the game's log, Unreal2.log or U2XMP.log), shot-<i>.png (the engine's
 # Shot*.bmp in order; -TESTSHOTS), screen.png with SHOT=1 (the screen at the end), summary.txt (how it ended, the
 # exit tick and random number, the first fatal lines, the number of shots).
 set -uo pipefail
@@ -19,8 +19,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 [ $# -ge 3 ] || { sed -n 2,16p "$0"; exit 2; }
 name=$1; max=$2; shift 2
 ARGS="$*"
-PKG=com.unreal2.android
-SYS=/sdcard/Unreal2/System
+PKG=$U2_EMU_APP
+SYS=/sdcard/$U2_EMU_NAME/System
 OUT="$U2_WORK/run/android-emu/$name"; rm -rf "$OUT"; mkdir -p "$OUT"
 adb get-state >/dev/null 2>&1 || { echo "no device $ANDROID_SERIAL (tools/test/android-emu-start.sh)"; exit 1; }
 adb shell am force-stop $PKG
@@ -28,7 +28,7 @@ adb shell "rm -f $SYS/Shot*.bmp"
 adb logcat -c
 t0=$(date +%s)
 # adb hands the command to the device's shell: the arguments are quoted again for it.
-adb shell am start -n "$PKG/$PKG.MainActivity" --es "$PKG.ARGS" "'$ARGS'" >/dev/null
+adb shell am start -n "$PKG/$U2_EMU_CLASSES.MainActivity" --es "$U2_EMU_CLASSES.ARGS" "'$ARGS'" >/dev/null
 started=0; end=""
 while :; do
   sleep 5
@@ -43,7 +43,7 @@ done
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null
 [ "${SHOT:-0}" = 1 ] && adb exec-out screencap -p > "$OUT/screen.png"
 adb shell am force-stop $PKG
-adb pull "$SYS/Unreal2.log" "$OUT/Unreal2.log" >/dev/null 2>&1
+adb pull "$SYS/$U2_EMU_NAME.log" "$OUT/$U2_EMU_NAME.log" >/dev/null 2>&1
 for f in $(adb shell "ls $SYS/" | tr -d '\r' | grep '^Shot.*\.bmp$' | sort); do
   adb pull "$SYS/$f" "$OUT/$f" >/dev/null 2>&1
 done
