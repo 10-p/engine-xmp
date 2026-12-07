@@ -1820,24 +1820,11 @@ EExprToken UStruct::SerializeExprDisasm( INT& iCode, FArchive& Ar, FDisasmInfo I
 	unguardf(( TEXT("(%02X)"), Expr ));
 }
 #else
+// A bytecode object slot holds the object's index at 64 bits (UnObjBas.h), as in the retail game.
 #if SERIAL_POINTER_INDEX
-void *GSerializedPointers[MAX_SERIALIZED_POINTERS];
-INT GTotalSerializedPointers = 0;
-
-// !!! FIXME: This has GOT to be a mad performance hit.  --ryan.
-INT SerialPointerIndex(void *ptr)
-{
-    for (INT i = 0; i < GTotalSerializedPointers; i++)
-    {
-        if (GSerializedPointers[i] == (void *) ptr)
-            return(i);
-    }
-
-    check(GTotalSerializedPointers < MAX_SERIALIZED_POINTERS);
-    GSerializedPointers[GTotalSerializedPointers] = ptr;
-    //printf("Added new serialized pointer: number (%d) at (%p).\n", GTotalSerializedPointers, ptr);
-    return(GTotalSerializedPointers++);
-}
+#define SCRIPT_OBJECT(iCode) SerialIndexPointer( *(INT*)&Script(iCode) )
+#else
+#define SCRIPT_OBJECT(iCode) (*(UObject**)&Script(iCode))
 #endif
 #endif
 
