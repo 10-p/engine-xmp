@@ -423,7 +423,9 @@ tools/web/page-serve.sh         # serves it: http://localhost:24781/
 - **The page tools** (`tools/web/`, run from this repository with the frontend checked out beside it):
   `page-assemble.sh [stage|assemble|auto]` stages the retail game as links in `<repo>/../web-assets/unreal2`, makes
   the frontend's file and dependency manifests, its bundles and app, and assembles `serve-web-unreal2` in the
-  frontend (`U2_RETAIL_GAME`, `U2_FRONTEND`, `U2_ARTIFACT`, `U2_DEBUG_ARTIFACT` name other folders);
+  frontend (`U2_RETAIL_GAME`, `U2_FRONTEND`, `U2_ARTIFACT`, `U2_DEBUG_ARTIFACT` name other folders); with
+  `U2_TARGET=xmp` it does the same for XMP (target `xmp`: the Community Edition's game folder with the folders of
+  `$U2_XMP_ADDONS` over it, such as the bot package, and a `Packages.md5` made by a native `ucc-bin`, `U2_XMP_UCC`);
   `page-serve.sh [port] [--tls]` serves it; `page-boot.cjs` boots it in headless Chromium on the GPU, presses Start
   and runs scripted steps (keys, the mouse, console commands, pictures), its header lists them. The frontend's own
   E2E (`packages/e2e/unreal2-wasm-*.spec.js`) is the check of a build.

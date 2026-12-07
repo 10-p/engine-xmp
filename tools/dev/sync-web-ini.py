@@ -9,7 +9,7 @@ them on a first start, Core/Src/UnMisc.cpp).
 
 The web build preloads Engine/Config/web/Default.ini and DefUser.ini as /System/Default.ini and /System/DefUser.ini
 (Source/SDLLaunch/CMakeLists.txt), from which the engine makes Unreal2.ini and User.ini on a first start. Each is the
-native file with the differences listed in DELTAS below and nothing else, so a change of the native defaults reaches
+native file with the differences listed in DELTAS and ADDITIONS below and nothing else, so a change of the native defaults reaches
 the browser without anybody copying it. Bytes are kept as they are (Latin-1) and the files are LF: a CR in a native
 file stops the script.
 """
@@ -35,6 +35,12 @@ DELTAS = [
     ('Default.ini', 'SDL2Drv.SDL2Client', 'StartupFullscreen', 'True', 'False'),
 ]
 
+# (file, section, key, web value): sections the native file does not have, added at its end.
+ADDITIONS = [
+    # XMP's first start asks to update the list of master servers, which a browser cannot reach: answered.
+    ('Default.ini', 'Intro.MegaMonkey', 'RunOnce', 'True'),
+] if xmp else []
+
 def build(name):
     data = open(os.path.join(cfg, name), 'rb').read().decode('latin-1')
     if '\r' in data:
@@ -56,6 +62,14 @@ def build(name):
                 break
         if not done:
             sys.exit('%s: [%s] %s not found' % (name, section, key))
+    for f, section, key, web in ADDITIONS:
+        if f != name:
+            continue
+        if '[%s]' % section in lines:
+            sys.exit('%s: [%s] is in the native file: make it a DELTAS entry' % (name, section))
+        while lines and lines[-1] == '':
+            lines.pop()
+        lines += ['', '[%s]' % section, '%s=%s' % (key, web), '']
     return '\n'.join(lines).encode('latin-1')
 
 def main():

@@ -1918,6 +1918,14 @@ glue injected on `Module.UE` (the frontend's `docs/02`, `docs/05`, `docs/10`). R
   link preloads `xmp/web/` for XMP and its page can leave the game folder's inis out, as Unreal II's does. Check,
   native64: a run tree with only `Default.ini` and `DefUser.ini` starts on OpenGL and its new `U2XMP.ini` is
   `Default.ini`. XMP: yes; retail: no change.
+- XMP in the browser: `tools/web/page-assemble.sh` takes `U2_TARGET=xmp` (the frontend's new target `xmp`): it
+  stages the Community Edition's game folder with the bot package over it as links, and a `System/Packages.md5`
+  (the packages' checksums XMP's `UGameEngine::Init` stops without, which CE's installer writes) made by a native
+  `ucc-bin mastermd5` over the staged packages. XMP's web `Default.ini` answers the first start's question about
+  updating the master server list (`[Intro.MegaMonkey] RunOnce=True`: a browser cannot reach them;
+  `sync-web-ini.py`'s `ADDITIONS`). Check: the page boots in headless Chromium on the GPU (`page-boot.cjs`),
+  travels to `XMP-GardenBotsB3` with the bot game and shows the deployment screen with the HUD. XMP: yes;
+  retail: no change (its page and inis are the same).
 
 ## Validation: how each target was checked
 
