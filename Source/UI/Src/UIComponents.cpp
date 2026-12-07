@@ -2350,8 +2350,12 @@ void UScaleContainer::Update(UPDATE_DEF)
 	guard(UScaleContainer::Update);
 	NOTE0(debugf(TEXT("(%s)UScaleContainer::Update"), *GetFullName() ));
 
+#if U2_STOCK_ABI
 	FDimension Scale(	Frame->Viewport->SizeX/RelativeSize.Width,
 						Frame->Viewport->SizeY/RelativeSize.Height	);
+#else
+	FDimension Scale = LayoutScale( Frame->Viewport );
+#endif
 
 	NOTE(debugf(TEXT("(%s)UScaleContainer::Update: Scale=%s RelativeSize=%s"),*GetFullName(),*Scale.String(),*RelativeSize.String()));
 
@@ -2363,6 +2367,57 @@ void UScaleContainer::Update(UPDATE_DEF)
 
 	unguardf(( TEXT("(%s)"), *GetFullName() ));
 }
+
+#if !U2_STOCK_ABI
+// A scale container centred on the screen (Align=HardCenter,HardCenter: XMP's HUD, radar, crosshairs and player tags)
+// keeps its contents' aspect: one scale for both axes, the smaller of the two the stock takes, and a layout as wide and
+// tall as the viewport at that scale (GetBoundsI), so what its edges anchor stays on the viewport's edges. The renderer
+// scales about the viewport's centre, where the container is centred. Other scale containers stretch to the viewport,
+// as the stock ones do (the menus' backgrounds, the sniper scope).
+static UBOOL KeepsAspect( UScaleContainer* C )
+{
+	FAlignment A = C->GetAlignment();
+	return A.XAxis==ALMT_HardCenter && A.YAxis==ALMT_HardCenter;
+}
+
+FDimension UScaleContainer::LayoutScale( UViewport* Viewport )
+{
+	guard(UScaleContainer::LayoutScale);
+	FDimension Scale( Viewport->SizeX/RelativeSize.Width, Viewport->SizeY/RelativeSize.Height );
+	if( KeepsAspect(this) )
+	{
+		const FLOAT S = Min( Scale.Width, Scale.Height );
+		// With -UFRONTLOG: the scale against the stock's horizontal one, once per viewport size.
+		static UBOOL Log = ParseParam( appCmdLine(), TEXT("UFRONTLOG") );
+		static INT LastX = -1, LastY = -1;
+		if( Log && (Viewport->SizeX != LastX || Viewport->SizeY != LastY) )
+		{
+			LastX = Viewport->SizeX;
+			LastY = Viewport->SizeY;
+			debugf( NAME_Log, TEXT("[AutoFOVUI] viewport=%ix%i aspect=%f hudScale x%f"), Viewport->SizeX, Viewport->SizeY,
+				(FLOAT)Viewport->SizeX / Viewport->SizeY, S / Scale.Width );
+		}
+		Scale = FDimension( S, S );
+	}
+	return Scale;
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+
+FRectangle UScaleContainer::GetBoundsI()
+{
+	guard(UScaleContainer::GetBoundsI);
+	FRectangle R = Super::GetBoundsI();
+	UViewport* Viewport = GetConsole() ? GetConsole()->Viewport : NULL;
+	if( Viewport && KeepsAspect(this) && Viewport->SizeX > 0 && Viewport->SizeY > 0 )
+	{
+		const FDimension Scale = LayoutScale( Viewport );
+		R.Width  = Viewport->SizeX / Scale.Width;
+		R.Height = Viewport->SizeY / Scale.Height;
+	}
+	return R;
+	unguardf(( TEXT("(%s)"), *GetFullName() ));
+}
+#endif
 
 
 /*

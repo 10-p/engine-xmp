@@ -243,6 +243,12 @@ public:
 	//overrides
 	void Update(UPDATE_DEF);
 	void Import( SectionData Section );
+#if !U2_STOCK_ABI
+	FRectangle GetBoundsI();
+
+	// The scale the container draws its contents at in Viewport (both axes alike where it keeps their aspect).
+	FDimension LayoutScale( UViewport* Viewport );
+#endif
 
 	void Serialize( FArchive &Ar )
 	{

@@ -49,7 +49,8 @@ engine-uc2, a port of the same engine generation (`tools/dev/merge-port.py`); th
 * **AutoFOV**: a viewport wider than 4:3 is drawn with its horizontal field of view widened, so it shows the height a
   4:3 view shows (Hor+): the world, the first-person weapon and its effects, and what `Canvas.Project` and
   `Canvas.DeProject` place on the HUD, alike; script keeps the player's own FOV. A 4:3 view is drawn as the stock game
-  draws it. `[ufront.AutoFOV]` (Engine/Config/README.md).
+  draws it. `[ufront.AutoFOV]` (Engine/Config/README.md). XMP's HUD keeps its shape too: a scale container centred on
+  the screen takes one scale for both axes and lays out on the viewport's size, its edges on the viewport's edges.
 * **Conversations and speech in the game's language**: in a language other than `int` (`[Engine.Engine] Language`)
   a dialog folder is read from `Dialog/<language>/<folder>` when that holds dialog files, and each voice line from
   `Voice/<language>/<path>` when that file is there, else the English one (`Source/U2Dialog/Src/ImportDialog.cpp`,

@@ -500,6 +500,19 @@ section of their area as they go; the newest entry of a section goes last.
   XMP-Garden, fixed ticks, the pawn deployed): at 1024x768 the base 85 is drawn at 85 and the weapon's 60 at 60; at
   1440x540 at 122.76 and 98.21, the weapon in its 4:3 place relative to the view's centre; both runs end on random
   number 22563 at tick 905.
+- XMP: the HUD keeps its shape on any viewport. The Community Edition's HUD scaling (`[Intro.UltraMonkey] HUDScale`,
+  720P by default) lays the HUD out on 1280x720 (1600x900, 1066x600) in scale containers that the UI scales by
+  `SizeX/W` and `SizeY/H` apart (CE UI.dll 0x100afb40, as ours): exact at 16:9, squeezed to 0.75 at 4:3 and
+  stretched 1.5 times at 24:9 (the radar and the crosshair ovals). A scale container centred on the screen
+  (`Align=HardCenter,HardCenter`: the HUD's panels, the radar, the crosshairs, the player tags; no retail container is)
+  now takes one scale for both axes, the smaller of the two (`UScaleContainer::LayoutScale`), and lays out on the
+  viewport's size at that scale (`GetBoundsI`), so what its edges anchor stays on the viewport's edges; the renderer
+  scales about the viewport's centre, where the container is centred, so nothing else changes. Content placed by
+  hard alignments (against the root: the crosshair, the sniper scope's stretched container inside it) sits where it
+  did. Not in the stock-ABI build. `-UFRONTLOG` logs `[AutoFOVUI] viewport=WxH aspect=A hudScale xF`, F the scale
+  against the stock's horizontal one. Check, native64 XMP-Garden deployed: at 1280x720 the stock's scale (x1);
+  at 1440x540 x0.6667, the panels on the edges with their 16:9 shapes, the radar and the crosshair round; at 1024x768
+  x1 horizontally, the radar round where the stock squeezed it; the menus and the title screen as before.
 
 ## Golem (GlmLib) and FEAST
 
