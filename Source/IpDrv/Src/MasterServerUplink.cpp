@@ -849,7 +849,7 @@ void AMasterServerUplink::execReconnect( FFrame& Stack, RESULT_DECL )
 {
 	P_FINISH;
 	if( !LinkPtr )
-		LinkPtr = (INT)(new FMasterServerUplinkLink(this));
+		LinkPtr = (PTRINT)(new FMasterServerUplinkLink(this));
 	else
 		((FMasterServerUplinkLink*)LinkPtr)->Close();
 
@@ -864,7 +864,7 @@ void AMasterServerUplink::execLogStatLine( FFrame& Stack, RESULT_DECL )
 	P_GET_STR(StatLine);
 	P_FINISH;
 	if( !LinkPtr )
-		LinkPtr = (INT)(new FMasterServerUplinkLink(this));
+		LinkPtr = (PTRINT)(new FMasterServerUplinkLink(this));
 	*(UBOOL*)Result = ((FMasterServerUplinkLink*)LinkPtr)->SendStatLine( *StatLine );
 }
 

@@ -2344,12 +2344,16 @@ static const FNativePlaceholder GNativePlaceholders[] =
 	{ TEXT("Engine"), TEXT("KarmaParams"),    TEXT("KTriList"),        (INT)sizeof(void*), PH_Member, TEXT("PTRINT") },	// KarmaTriListData*
 	{ TEXT("Engine"), TEXT("KRepulsor"),      TEXT("KContact"),        (INT)sizeof(void*), PH_Member, TEXT("PTRINT") },	// MdtContactGroupID
 	{ TEXT("Engine"), TEXT("SVehicleWheel"),  TEXT("KContact"),        (INT)sizeof(void*), PH_Member, TEXT("PTRINT") },	// MdtContactGroupID
+	{ TEXT("IpDrv"),  TEXT("MasterServerLink"),   TEXT("LinkPtr"),     (INT)sizeof(void*), PH_Member, TEXT("PTRINT") },	// FServerQueryLink*, FMasterServerUplinkLink*
+	{ TEXT("IpDrv"),  TEXT("MasterServerClient"), TEXT("MSLinkPtr"),   (INT)sizeof(void*), PH_Member, TEXT("PTRINT") },	// FMasterServerClientLink*
 #endif
 	// Pointers and maps in hand-written declarations (noexport classes and members, typedef'd structs).
 	{ TEXT("Core"),   TEXT("ComponentHandle"), TEXT("buffer"),         (INT)sizeof(void*), PH_Member, NULL },	// FComponentHandle: UComponent*
 	{ TEXT("Core"),   TEXT("ParticleHandle"),  TEXT("buffer"),         (INT)sizeof(void*), PH_Member, NULL },	// FParticleHandle: UParticle*
+#if U2_RETAIL
 	{ TEXT("Core"),   TEXT("NotifyInfo"),      TEXT("Target"),         (INT)sizeof(void*), PH_Member, NULL },	// FNotifyInfo: UObject*
 	{ TEXT("Core"),   TEXT("NotifyInfo"),      TEXT("NotifyFunc"),     (INT)sizeof(void*), PH_Member, NULL },	// UFunction*
+#endif
 	{ TEXT("Engine"), TEXT("ActorRenderDataPtr"),               TEXT("Ptr"), (INT)sizeof(void*), PH_Member, NULL },	// FDynamicActor*
 	{ TEXT("Engine"), TEXT("LightRenderDataPtr"),               TEXT("Ptr"), (INT)sizeof(void*), PH_Member, NULL },	// FDynamicLight*
 	{ TEXT("Engine"), TEXT("ProjectorRenderInfoPtr"),           TEXT("Ptr"), (INT)sizeof(void*), PH_Member, NULL },	// FProjectorRenderInfo*
@@ -2358,15 +2362,26 @@ static const FNativePlaceholder GNativePlaceholders[] =
 	{ TEXT("Fire"),   TEXT("WaterTexture"),   TEXT("SourceFields"),    (INT)sizeof(void*), PH_Member, NULL },	// BYTE* (UnFractal.h)
 	{ TEXT("Fire"),   TEXT("WetTexture"),     TEXT("LocalSourceBitmap"), (INT)sizeof(void*), PH_Member, NULL },	// BYTE*
 	{ TEXT("Fire"),   TEXT("IceTexture"),     TEXT("LocalSource"),     (INT)sizeof(void*), PH_Member, NULL },	// BYTE* LocalSourceBitmap
+#if U2_RETAIL
 	// Room for a copy of an actor (RenderIterator.uc: byte Padding[sizeof(Actor)], 32-bit), FActorBuffer.
 	{ TEXT("Engine"), TEXT("ActorBuffer"),    TEXT("Padding"),         0, PH_Member, NULL, TEXT("Engine.Actor") },
 	{ TEXT("Engine"), TEXT("Engine"),         TEXT("Stats"),           (INT)sizeof(void*), PH_Member, NULL },	// FStats*
+#endif
 	{ TEXT("Engine"), TEXT("Texture"),        TEXT("RenderInterface"), (INT)sizeof(void*), PH_Member, NULL },	// FStaticTexture*
 	{ TEXT("Engine"), TEXT("Cubemap"),        TEXT("CubemapRenderInterface"), (INT)sizeof(void*), PH_Member, NULL },	// FStaticCubemap*
+#if !U2_RETAIL
+	{ TEXT("Engine"), TEXT("Canvas"),         TEXT("pCanvasUtil"),     (INT)sizeof(void*), PH_Member, NULL },	// FCanvasUtil*
+	{ TEXT("Engine"), TEXT("HardwareShader"), TEXT("PixelShader"),     (INT)(4*sizeof(void*)), PH_Member, NULL },	// FPixelShader*[MAX_PASSES]
+	{ TEXT("Engine"), TEXT("HardwareShader"), TEXT("VertexShader"),    (INT)(4*sizeof(void*)), PH_Member, NULL },	// FVertexShader*[MAX_PASSES]
+	{ TEXT("Engine"), TEXT("MotionBlur"),     TEXT("RenderTargets"),   (INT)(2*sizeof(void*)), PH_Member, NULL },	// FAuxRenderTarget*[2]
+	{ TEXT("Engine"), TEXT("Movie"),          TEXT("FMovie"),          (INT)sizeof(void*), PH_Member, NULL },	// FMovie*
+#endif
 	{ TEXT("UWeb"),   TEXT("WebResponse"),    TEXT("ReplacementMap"),  (INT)sizeof(TMap<FString,FString>),      PH_Member, NULL },
 	{ TEXT("UWeb"),   TEXT("WebRequest"),     TEXT("VariableMap"),     (INT)sizeof(TMultiMap<FString,FString>), PH_Member, NULL },
 	{ TEXT("ParticleSystems"), TEXT("ParticleTemplate"), TEXT("ParticleClass"), (INT)sizeof(void*), PH_Member, NULL },	// particleClass*
+#if U2_RETAIL
 	{ TEXT("U2Dialog"), TEXT("DialogNode"), TEXT("Condition"),                   (INT)sizeof(void*), PH_Member, NULL },	// DialogCondition*
+#endif
 	{ TEXT("UI"),     TEXT("UIConsole"),      TEXT("InputActionListenerTable"),  (INT)sizeof(void*), PH_Member, NULL },	// TMap<...>*
 	{ TEXT("UI"),     TEXT("UIConsole"),      TEXT("MessageAreas"),        (INT)sizeof(void*), PH_ArrayElement, NULL },	// TArray<UTextArea*>
 	{ TEXT("UI"),     TEXT("UIConsole"),      TEXT("Incinerator"),         (INT)sizeof(void*), PH_ArrayElement, NULL },	// TArray<UComponent*>

@@ -217,7 +217,7 @@ void MEAPI KInitConstraintKarma(AKConstraint* con)
 
 	
 	/* Set pointers between objects */
-	con->KConstraintData = (INT)mdtCon;
+	con->KConstraintData = (PTRINT)mdtCon;
 	MdtConstraintSetUserData(mdtCon, (void*)con);
 	
 	/* Sync parameters between Unreal structs and Karma. */
@@ -481,11 +481,7 @@ MdtConstraintID AKConstraint::getKConstraint()
 MdtConstraintID AKConstraint::getKConstraint() const
 #endif
 {
-#if U2_RETAIL
     return ((MdtConstraintID)(PTRINT)this->KConstraintData);
-#else
-    return ((MdtConstraintID)this->KConstraintData);
-#endif
 }
 
 void AKConstraint::KUpdateConstraintParams() {}; // nothing to do for base class

@@ -19,6 +19,15 @@ public:
 		check(Size>0);
 		void* Ptr = malloc( Size );
 		check(Ptr);
+#if PLATFORM_64BITS
+		// Script tests the handle structs' pointers for NULL by their low 32 bits (Object.uc's validity operators): a
+		// block whose address has a low half of 0 stays allocated, unused, and another is taken.
+		while( !(DWORD)(PTRINT)Ptr )
+		{
+			Ptr = malloc( Size );
+			check(Ptr);
+		}
+#endif
 		return Ptr;
 		unguard;
 	}
@@ -41,6 +50,15 @@ public:
 				free( Ptr );
 			Result = NULL;
 		}
+#if PLATFORM_64BITS
+		// (As Malloc: never an address whose low half is 0.)
+		if( Result && !(DWORD)(PTRINT)Result )
+		{
+			void* Moved = Malloc( NewSize, Tag );
+			appMemcpy( Moved, Result, NewSize );
+			Result = Moved;
+		}
+#endif
 		return Result;
 		unguardf(( TEXT("%08X %i %s"), (INT)Ptr, NewSize, Tag ));
 	}

@@ -373,6 +373,9 @@
 				RelativePath="UnPlayer.cpp">
 			</File>
 			<File
+				RelativePath="UnPointerWords.cpp">
+			</File>
+			<File
 				RelativePath="UnPrim.cpp">
 			</File>
 			<File

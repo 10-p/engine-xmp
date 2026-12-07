@@ -1498,6 +1498,42 @@ ALAudio (our `ALAudioSubsystem.cpp`) is a later Epic version of the same code.
   `PTRINT` for them (and for the shared entries: CollisionTag, KAng3, KConstraintData, TextureInterfaces,
   PrivateResolveInfo). Core and Engine compile at 64 bits; IpDrv, UI, ParticleSystems and Editor still have casts.
   XMP: in progress; retail: no change (its table view and headers are the same).
+- XMP at 64 bits, second part: every package compiles and links (`native64` with `U2_GAME=xmp`), and the Community
+  Edition's packages link at their C++ layouts: `ucc-bin verifyclasses` (Engine, Fire, IpDrv, UWeb, Legend,
+  ParticleSystems, UI, U2) finds no class linked at another size and no placeholder problem, and
+  `tools/dev/layout-check.py` against the program's DWARF finds only `Object.Alignment` (4 bytes in script, 2 in C++,
+  as at 32 bits and in the stock DLLs). What it took:
+  pointers in script ints: placeholders for MasterServerLink.LinkPtr and MasterServerClient.MSLinkPtr (`PTRINT`, as
+  UT2004's headers), Canvas.pCanvasUtil, HardwareShader.PixelShader and VertexShader, MotionBlur.RenderTargets and
+  Movie.FMovie (hand-written declarations); the `(INT)` casts that stored Karma, octree and file-log pointers in
+  `PTRINT` members became `(PTRINT)`; the retail-only placeholder entries (NotifyInfo, ActorBuffer, Engine.Stats,
+  DialogNode) moved into the table's `U2_RETAIL` blocks;
+  pointers handed to script: `UnPointerWords.cpp` left `Src/Retail` and Engine.h includes its header for both games:
+  the UI's key listeners, the spring's stiffness, and the UI monkeys' list data (U2.cpp's natives give the address
+  of an array's first entry, UMultiColumnList takes it back with `ScriptIntToPointer`);
+  archives: XMP's UI pointers go through `AR_POINTER_WORD`, and its particle archives take the retail game's native
+  keys (a number per object, the same file format) in place of the address;
+  4-byte packing: the hand-written script mirrors that the retail work had packed only in the retail game's view
+  (UnCanvas.h, UnCon.h, UnEngine.h, UnFluidSurface.h, UnGame.h, UnPlayer.h, UnTerrain.h, UnURL.h, UnFractal.h,
+  UWeb.h, FOrientation) are packed natively in both; UnMaterial.h and UnCameraEffects.h (whole, as UT2004's), UClient,
+  and XMP's hand-written copies of exported script structs (EngineStructs.h's server reports: FServerResponseLine
+  was 128 bytes in C++ and 120 in script; IpDrv's FQueryData and FMD5UpdateData; the particle FTConnectionInfo and
+  FProjSettings) are packed too, as the generated headers pack theirs;
+  code the retail work had fixed for 64 bits only in its own branch: the key aliases' struct (`sizeof(FAlias)`, S5b:
+  the 64-bit game crashed on its first key press), the sample-loop search's pointer compare, the pointer hashes;
+  Karma's farfield keyed a pair of models by its two pointers in a QWORD: `KModelPairType` (UT2004's name) is that
+  QWORD at 32 bits and both pointers at 64 (UT2004's 64-bit key keeps the low halves only and can collide);
+  `FMallocAnsi` at 64 bits never returns an address whose low 32 bits are 0, so script's handle validity operators
+  (the retail game's `~`, XMP's `?` and `!` on ComponentHandle and ParticleHandle), which compare the low 4 bytes of
+  the pointer with 0, are exact; `verifyclasses` lists them;
+  verify: XMP's `verifyclasses` loads Fire and UWeb too and counts the link-time size warnings and the placeholder
+  problems (`UCCVerifyNativeExtras`, which also writes `DUMP=`); UCC.cpp keeps its line count;
+  Editor: the poly texture command parses a QWORD at 64 bits; `Min((INT)1024,(INT)...)` as UT2004.
+  The scripted drive on XMP-Garden (deploy, the bay's Raptor into the wall, `-TESTRUN`) at 64 bits repeats itself
+  line for line and matches the 32-bit SSE build (`native-sse`, same sources, same window size) in every pawn and
+  camera line to the end, and in the random state up to tick 2100, where two runs of the 32-bit SSE build already
+  part from each other (something tied to the wall clock draws numbers there).
+  XMP: yes; retail: its views of the changed files are the same but for the natively shared packing and allocator.
 
 ## Android (Gradle project, JNI bridge, emulator)
 

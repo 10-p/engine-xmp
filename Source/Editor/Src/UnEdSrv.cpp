@@ -3678,9 +3678,13 @@ UBOOL UEditorEngine::Exec_Poly( const TCHAR* Str, FOutputDevice& Ar )
 	{
 		Trans->Begin( TEXT("Poly Set") );
 		Level->Model->ModifySelectedSurfs( 1 );
+#if PLATFORM_64BITS
+		QWORD Ptr;
+#else
 		DWORD Ptr;
+#endif
 		if( !Parse(Str,TEXT("TEXTURE="),Ptr) )   Ptr = 0;
-		UTexture *Texture = (UTexture*)Ptr;
+		UTexture *Texture = (UTexture*)(PTRINT)Ptr;
 		if( Texture )
 		{
 			for( INT x = 0 ; x < Level->Model->Surfs.Num() ; ++x )

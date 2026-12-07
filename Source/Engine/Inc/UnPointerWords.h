@@ -1,8 +1,8 @@
 /*=============================================================================
-	UnPointerWords.h: C++ pointers the retail game hands to script as ints
+	UnPointerWords.h: C++ pointers the games hand to script as ints
 	(mesh nodes, the UI's key listeners, a spring's stiffness).
 
-	The retail packages and the stock DLLs are 32-bit: there a script int holds
+	The games' packages and the stock DLLs are 32-bit: there a script int holds
 	the pointer itself. Where pointers are wider, it holds a number given to the
 	pointer (UnPointerWords.cpp). (A pointer in an archive: Core's
 	AR_POINTER_WORD, UnArc.h.)

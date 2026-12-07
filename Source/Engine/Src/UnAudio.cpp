@@ -284,11 +284,7 @@ UBOOL FWaveModInfo::ReadWaveInfo( TArray<BYTE>& WavData )
 	// Chunk found ? smpl chunk is optional.
 	// Find the first sample-loop structure, and the total number of them.
 	// GWarn->Logf( TEXT("find sample-loop 0x%x"), RiffChunk );
-#if U2_RETAIL
 	if( (PTRINT)RiffChunk+4<(PTRINT)WaveDataEnd && RiffChunk->ChunkID == mmioFOURCC('s','m','p','l') )
-#else
-	if( (INT)RiffChunk+4<(INT)WaveDataEnd && RiffChunk->ChunkID == mmioFOURCC('s','m','p','l') )
-#endif
 	{
 		//GWarn->Logf( TEXT("loop") );
 		FSampleChunk pSampleChunk;

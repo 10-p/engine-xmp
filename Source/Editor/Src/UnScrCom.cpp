@@ -1567,7 +1567,7 @@ void FScriptCompiler::CompileConst( UStruct* Scope )
 	else
 	{
 		// Format constant.
-		appStrncpy( Value, Start, Min(1024,Input+InputPos-Start+1) );
+		appStrncpy( Value, Start, Min((INT) 1024,(INT)(Input+InputPos-Start+1)) );
 	}
 
 	// Create constant.

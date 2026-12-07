@@ -5,10 +5,8 @@
 	Revision history:
 		* Created by Tim Sweeney
 =============================================================================*/
-#if U2_RETAIL
 #if !U2_STOCK_ABI
 #pragma pack (push,4)	// script mirrors: laid out as the script (and Visual C++'s /Zp4) lays them out, 8-byte members on 4
-#endif
 #endif
 
 /*-----------------------------------------------------------------------------
@@ -68,10 +66,8 @@ public:
 	UBOOL operator==( const FURL& Other ) const;
 };
 
-#if U2_RETAIL
 #if !U2_STOCK_ABI
 #pragma pack (pop)
-#endif
 #endif
 /*-----------------------------------------------------------------------------
 	The End.

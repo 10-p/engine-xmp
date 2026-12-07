@@ -622,11 +622,7 @@ public:
 	virtual void Serialize( FArchive& Ar );
 	friend FArchive& operator<<( FArchive& Ar, ComponentNotifyInfo* &C )
 	{
-#if U2_RETAIL
 		AR_POINTER_WORD( Ar, C );
-#else
-		Ar << *(DWORD*)&C;
-#endif
 		if( C )
 		{
 			if( Ar.IsLoading() )

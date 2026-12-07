@@ -473,6 +473,9 @@ struct ENGINE_API HHitProxy
 //
 // Client, responsible for tracking viewports.
 //
+#if !U2_STOCK_ABI
+#pragma pack (push,4)	// a script mirror: laid out as the script (and Visual C++'s /Zp4) lays it out, 8-byte members on 4
+#endif
 class ENGINE_API UClient : public UObject
 {
 	DECLARE_ABSTRACT_CLASS(UClient,UObject,CLASS_Config,Engine)
@@ -586,6 +589,9 @@ class ENGINE_API UClient : public UObject
 		return DefaultClient;
 	}
 };
+#if !U2_STOCK_ABI
+#pragma pack (pop)
+#endif
 #if _MSC_VER && !U2_RETAIL
 
 // clang numbers the block of GetDefaultSettings' static one higher than Visual C++ 7 did: a DLL that inlines it

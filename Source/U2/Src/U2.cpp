@@ -54,14 +54,14 @@ IMPLEMENT_CLASS(AHackTrigger);
 #if !U2_RETAIL
 //-----------------------------------------------------------------------------
 // The UI's monkeys: the lists of the server browser, the in-game network menus and the end-of-game scores. A
-// list's data native gives the UI the address of the array's first entry.
+// list's data native gives the UI the address of the array's first entry, as a script int (UnPointerWords.h).
 //-----------------------------------------------------------------------------
 
 void UBrowserMonkey::execGetServerData( FFrame& Stack, RESULT_DECL )	// (CE U2.dll 0x1000aea0)
 {
 	guard(UBrowserMonkey::execGetServerData);
 	P_FINISH;
-	*(INT*)Result = (INT)Servers.GetData();
+	*(INT*)Result = ScriptIntFromPointer( Servers.GetData() );
 	unguardexec;
 }
 
@@ -69,7 +69,7 @@ void UBrowserMonkey::execGetServerInfoData( FFrame& Stack, RESULT_DECL )	// (CE 
 {
 	guard(UBrowserMonkey::execGetServerInfoData);
 	P_FINISH;
-	*(INT*)Result = (INT)ServerInfo.GetData();
+	*(INT*)Result = ScriptIntFromPointer( ServerInfo.GetData() );
 	unguardexec;
 }
 
@@ -77,7 +77,7 @@ void UBrowserMonkey::execGetPlayerData( FFrame& Stack, RESULT_DECL )	// (CE U2.d
 {
 	guard(UBrowserMonkey::execGetPlayerData);
 	P_FINISH;
-	*(INT*)Result = (INT)Players.GetData();
+	*(INT*)Result = ScriptIntFromPointer( Players.GetData() );
 	unguardexec;
 }
 
@@ -85,7 +85,7 @@ void UBrowserMonkey::execGetPlayerInfoData( FFrame& Stack, RESULT_DECL )	// (CE 
 {
 	guard(UBrowserMonkey::execGetPlayerInfoData);
 	P_FINISH;
-	*(INT*)Result = (INT)PlayerInfo.GetData();
+	*(INT*)Result = ScriptIntFromPointer( PlayerInfo.GetData() );
 	unguardexec;
 }
 
@@ -93,7 +93,7 @@ void UBrowserMonkey::execGetFavoriteData( FFrame& Stack, RESULT_DECL )	// (CE U2
 {
 	guard(UBrowserMonkey::execGetFavoriteData);
 	P_FINISH;
-	*(INT*)Result = (INT)Favorites.GetData();
+	*(INT*)Result = ScriptIntFromPointer( Favorites.GetData() );
 	unguardexec;
 }
 
@@ -121,7 +121,7 @@ void UNetMonkey::execGetServerData( FFrame& Stack, RESULT_DECL )	// (CE U2.dll 0
 {
 	guard(UNetMonkey::execGetServerData);
 	P_FINISH;
-	*(INT*)Result = (INT)Servers.GetData();
+	*(INT*)Result = ScriptIntFromPointer( Servers.GetData() );
 	unguardexec;
 }
 
@@ -129,7 +129,7 @@ void UNetMonkey::execGetServerInfoData( FFrame& Stack, RESULT_DECL )	// (CE U2.d
 {
 	guard(UNetMonkey::execGetServerInfoData);
 	P_FINISH;
-	*(INT*)Result = (INT)ServerInfo.GetData();
+	*(INT*)Result = ScriptIntFromPointer( ServerInfo.GetData() );
 	unguardexec;
 }
 
@@ -137,7 +137,7 @@ void UNetMonkey::execGetPlayerData( FFrame& Stack, RESULT_DECL )	// (CE U2.dll 0
 {
 	guard(UNetMonkey::execGetPlayerData);
 	P_FINISH;
-	*(INT*)Result = (INT)Players.GetData();
+	*(INT*)Result = ScriptIntFromPointer( Players.GetData() );
 	unguardexec;
 }
 
@@ -145,7 +145,7 @@ void UNetMonkey::execGetPlayerInfoData( FFrame& Stack, RESULT_DECL )	// (CE U2.d
 {
 	guard(UNetMonkey::execGetPlayerInfoData);
 	P_FINISH;
-	*(INT*)Result = (INT)PlayerInfo.GetData();
+	*(INT*)Result = ScriptIntFromPointer( PlayerInfo.GetData() );
 	unguardexec;
 }
 
@@ -153,7 +153,7 @@ void UNetMonkey::execGetFavoriteData( FFrame& Stack, RESULT_DECL )	// (CE U2.dll
 {
 	guard(UNetMonkey::execGetFavoriteData);
 	P_FINISH;
-	*(INT*)Result = (INT)Favorites.GetData();
+	*(INT*)Result = ScriptIntFromPointer( Favorites.GetData() );
 	unguardexec;
 }
 
@@ -161,7 +161,7 @@ void UNetMonkey::execGetMutatorData( FFrame& Stack, RESULT_DECL )	// (CE U2.dll 
 {
 	guard(UNetMonkey::execGetMutatorData);
 	P_FINISH;
-	*(INT*)Result = (INT)Mutators.GetData();
+	*(INT*)Result = ScriptIntFromPointer( Mutators.GetData() );
 	unguardexec;
 }
 
@@ -169,7 +169,7 @@ void UNetMonkey::execGetKickPlayerData( FFrame& Stack, RESULT_DECL )	// (CE U2.d
 {
 	guard(UNetMonkey::execGetKickPlayerData);
 	P_FINISH;
-	*(INT*)Result = (INT)KickPlayers.GetData();
+	*(INT*)Result = ScriptIntFromPointer( KickPlayers.GetData() );
 	unguardexec;
 }
 
@@ -177,7 +177,7 @@ void UNetMonkey::execGetGameOverScoreData( FFrame& Stack, RESULT_DECL )	// (CE U
 {
 	guard(UNetMonkey::execGetGameOverScoreData);
 	P_FINISH;
-	*(INT*)Result = (INT)GameOver_Scores.GetData();
+	*(INT*)Result = ScriptIntFromPointer( GameOver_Scores.GetData() );
 	unguardexec;
 }
 
@@ -198,7 +198,7 @@ void UNetMonkey::execGetRelevantActorData( FFrame& Stack, RESULT_DECL )	// (CE U
 			RelevantActors(Index).Index = Index + 1;
 			RelevantActors(Index).Actor = It.Key()->GetFullName();
 		}
-		*(INT*)Result = (INT)RelevantActors.GetData();
+		*(INT*)Result = ScriptIntFromPointer( RelevantActors.GetData() );
 	}
 	unguardexec;
 }
@@ -250,7 +250,7 @@ void UScoreMonkey::execGetScoreStatData( FFrame& Stack, RESULT_DECL )	// (CE U2.
 {
 	guard(UScoreMonkey::execGetScoreStatData);
 	P_FINISH;
-	*(INT*)Result = (INT)ScoreData;
+	*(INT*)Result = ScriptIntFromPointer( ScoreData );
 	unguardexec;
 }
 

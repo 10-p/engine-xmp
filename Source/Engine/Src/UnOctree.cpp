@@ -686,7 +686,7 @@ void FOctreeNode::StoreActor(AActor *Actor, FCollisionOctree* o, const FPlane* n
 		for(INT i=0; i<PendingActors.Num(); i++)
 		{
 			// Remove this actors reference to this node.
-			PendingActors(i)->OctreeNodes.RemoveItem((INT)(this));
+			PendingActors(i)->OctreeNodes.RemoveItem((PTRINT)(this));
 
 			// Then re-check it against this node, which will then check against children.
 			if(PendingActors(i)->bWasSNFiltered)
@@ -702,7 +702,7 @@ void FOctreeNode::StoreActor(AActor *Actor, FCollisionOctree* o, const FPlane* n
 		Actors.AddItem(Actor);
 
 		// and add this node to the actors list of nodes.
-		Actor->OctreeNodes.AddItem((INT)(this));
+		Actor->OctreeNodes.AddItem((PTRINT)(this));
 	}
 
 	unguard;

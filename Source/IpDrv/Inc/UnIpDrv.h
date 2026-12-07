@@ -297,7 +297,11 @@ inline in_addr getlocalbindaddr( FOutputDevice& Out )
 #if U2_RETAIL
 #include "Retail/IpDrvClasses.h"
 #else
-// IpDrv's exported script structs, which the class header's exporter does not write (IpDrv.dll exports their members).
+// IpDrv's exported script structs, which the class header's exporter does not write (IpDrv.dll exports their members),
+// laid out as the generated headers lay out theirs.
+#if SUPPORTS_PRAGMA_PACK
+#pragma pack (push,4)
+#endif
 struct IPDRV_API FMD5UpdateData
 {
     FString Guid;
@@ -318,6 +322,9 @@ struct IPDRV_API FQueryData
         return Ar << MyQueryData.Key << MyQueryData.Value << MyQueryData.QueryType;
     }
 };
+#if SUPPORTS_PRAGMA_PACK
+#pragma pack (pop)
+#endif
 #include "IpDrvClasses.h"
 #endif
 #include "HTTPDownload.h"

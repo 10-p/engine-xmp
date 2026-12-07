@@ -11,10 +11,8 @@ Revision history:
 #if !_MSC_VER
 #define UWEB_API 
 #endif
-#if U2_RETAIL
 #if !U2_STOCK_ABI
 #pragma pack (push,4)	// script mirrors: laid out as the script (and Visual C++'s /Zp4) lays them out, 8-byte members on 4
-#endif
 #endif
 
 /*-----------------------------------------------------------------------------
@@ -93,10 +91,8 @@ public:
     NO_DEFAULT_CONSTRUCTOR(UWebRequest)
 };
 
-#if U2_RETAIL
 #if !U2_STOCK_ABI
 #pragma pack (pop)
-#endif
 #endif
 /*-----------------------------------------------------------------------------
 	The End.

@@ -3655,11 +3655,7 @@ void USelector::Serialize( FArchive &Ar )
 
 	// Fix ARL: We can assume that this component - Group - has already been serialized (search up instead of down from the root to be a lot faster).
 	// Remember though that our uplink connections haven't been fixed up yet (iow: parent hasn't been set yet).
-#if U2_RETAIL
 	AR_POINTER_WORD( Ar, Group );
-#else
-	Ar << *(DWORD*)&Group;
-#endif
 	if( Group )
 	{
 		SERIALIZE_PATHED_COMPONENT(USelector,Group);
@@ -7870,7 +7866,7 @@ void UTextField::Serialize( FArchive &Ar )
 	SERIALIZE_BOOL(bGreedyFocus)
 	SERIALIZE_BOOL(bEditCurrent)
 	Ar << CursorPos << CursorOffset << InputRangeMax << InputRangeMin << IgnoredKeys;
-	Ar << *(DWORD*)&Group;
+	AR_POINTER_WORD( Ar, Group );
 	if( Group )
 	{
 		SERIALIZE_PATHED_COMPONENT(UTextField,Group);
@@ -7972,6 +7968,15 @@ static INT SortCompare( const void* A, const void* B )
 {
 	return GSortList->Compare( (const BYTE*)A, (const BYTE*)B );
 }
+
+// ItemData from its accessor, whose script function returns the address of the first item as a script int
+// (UnPointerWords.h); left as it is without the accessor.
+#define MULTICOLUMNLIST_ITEMDATA \
+	{ \
+		INT ItemDataWord = ScriptIntFromPointer( ItemData ); \
+		SIMPLE_ACCESSORX_NOCACHE(MultiColumnListItemData,&ItemDataWord) \
+		ItemData = (BYTE*)ScriptIntToPointer( ItemDataWord ); \
+	}
 
 //------------------------------------------------------------------------------
 // (CE UI.dll 0x100098a4) Headers above a list of rows made from Templates (one cell a column), and a shaper
@@ -8211,7 +8216,7 @@ void UMultiColumnList::Resort( INT Column )
 	ItemData = NULL;
 	INT Num=0;
 	SIMPLE_ACCESSORX_NOCACHE(MultiColumnListNumItems,&Num)
-	SIMPLE_ACCESSORX_NOCACHE(MultiColumnListItemData,&ItemData)
+	MULTICOLUMNLIST_ITEMDATA
 	if( Num && ItemData )
 	{
 		if( Selection>=Num )
@@ -8266,7 +8271,7 @@ void UMultiColumnList::HandleEvent( uiEvent Event )
 	ItemData = NULL;
 	INT Num=0;
 	SIMPLE_ACCESSORX_NOCACHE(MultiColumnListNumItems,&Num)
-	SIMPLE_ACCESSORX_NOCACHE(MultiColumnListItemData,&ItemData)
+	MULTICOLUMNLIST_ITEMDATA
 	if( Num && ItemData )
 	{
 		INT Last = Num-1;
@@ -8401,7 +8406,7 @@ void UMultiColumnList::ListPreRender( void* Parms )
 	guard(UMultiColumnList::ListPreRender);
 	struct FParms { FSceneNode* Frame; FUIRenderer* Ren; }* P = (FParms*)Parms;
 
-	SIMPLE_ACCESSORX_NOCACHE(MultiColumnListItemData,&ItemData)
+	MULTICOLUMNLIST_ITEMDATA
 
 	FPoint L(0,0);
 	for( INT i=0; i<Templates->Components.Num(); i++ )
@@ -8551,7 +8556,7 @@ void UMultiColumnList::Serialize( FArchive &Ar )
 	SERIALIZE_PATHED_COMPONENT(UMultiColumnList,Shaper);
 	Ar << HeaderBuffer << HeaderSpacing << HeaderHeight << ItemHeight << ItemSize;
 	Ar << Columns << Selection;
-	Ar << *(DWORD*)&Highlight;
+	AR_POINTER_WORD( Ar, Highlight );
 	if( Highlight )
 	{
 		SERIALIZE_PATHED_COMPONENT(UMultiColumnList,Highlight);

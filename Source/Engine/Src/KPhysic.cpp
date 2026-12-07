@@ -87,11 +87,7 @@ McdModelID AActor::getKModel() const
     if(!this->KParams)
         return 0;
 
-#if U2_RETAIL
     return ((McdModelID)(PTRINT)this->KParams->KarmaData);
-#else
-    return ((McdModelID)this->KParams->KarmaData);
-#endif
 }
 
 // Ensure this actor is awake (ie being simulated).
@@ -412,11 +408,7 @@ void UKarmaParams::PostEditChange()
 	if(this->bKStayUpright)
 #endif
 	{
-#if U2_RETAIL
 		MdtAngular3ID ang3 = (MdtAngular3ID)(PTRINT)this->KAng3;
-#else
-		MdtAngular3ID ang3 = (MdtAngular3ID)this->KAng3;
-#endif
 
 		if(!ang3) // need to create it
 		{
@@ -435,11 +427,7 @@ void UKarmaParams::PostEditChange()
 
 			MdtAngular3Enable(ang3);
 
-#if U2_RETAIL
 			this->KAng3 = (PTRINT)ang3;
-#else
-			this->KAng3 = (INT)ang3;
-#endif
 		}
 
 #if U2_RETAIL
@@ -464,11 +452,7 @@ void UKarmaParams::PostEditChange()
 		// need to destroy it
 		if(this->KAng3)
 		{		
-#if U2_RETAIL
 			MdtAngular3ID ang3 = (MdtAngular3ID)(PTRINT)this->KAng3;
-#else
-			MdtAngular3ID ang3 = (MdtAngular3ID)this->KAng3;
-#endif
 
 			MdtAngular3Disable(ang3);
 			MdtAngular3Destroy(ang3);

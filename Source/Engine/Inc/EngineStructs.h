@@ -4,6 +4,11 @@
 	reports, Engine.Actor's Face).
 =============================================================================*/
 
+// Laid out as the generated headers lay out theirs.
+#if SUPPORTS_PRAGMA_PACK
+#pragma pack (push,4)
+#endif
+
 struct ENGINE_API FKeyValuePair
 {
     FString Key;
@@ -53,6 +58,10 @@ struct ENGINE_API FFace
 {
     TArrayNoInit<FVector> Points;
 };
+
+#if SUPPORTS_PRAGMA_PACK
+#pragma pack (pop)
+#endif
 
 // Script structs the generated header defines without ENGINE_API while Engine exports their constructors and
 // assignment: declared with it here, ahead of their definitions.

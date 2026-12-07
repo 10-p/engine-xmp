@@ -272,7 +272,7 @@ struct AMasterServerLink_eventGetMasterServer_Parms
 class IPDRV_API AMasterServerLink : public AInfo
 {
 public:
-    INT LinkPtr;
+    PTRINT LinkPtr;
     INT LANPort;
     INT LANServerPort;
     INT CurrentMasterServer;
@@ -497,7 +497,7 @@ struct AMasterServerClient_eventOnQueryFinished_Parms
 class IPDRV_API AMasterServerClient : public AServerQueryClient
 {
 public:
-    INT MSLinkPtr;
+    PTRINT MSLinkPtr;
     TArrayNoInit<FQueryData> Query;
     INT ResultCount;
     FScriptDelegate __OnQueryFinished__Delegate;

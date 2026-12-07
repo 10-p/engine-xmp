@@ -40,7 +40,7 @@ static MeAssetInstance* KAssetInstanceCreate(MeAssetFactory *af,
                                              MeMatrix4Ptr tm, 
                                              MeBool owner, 
                                              MdtWorldID world,
-											 TMap<QWORD, UBOOL>& DisableTable)
+											 TMap<KModelPairType, UBOOL>& DisableTable)
 {
 	guard(KAssetInstanceCreate);
 
@@ -136,7 +136,7 @@ static MeAssetInstance* KAssetInstanceCreate(MeAssetFactory *af,
 						if( McdGeometryGetTypeId(McdModelGetGeometry(model1)) != kMcdGeometryTypeNull &&
 							McdGeometryGetTypeId(McdModelGetGeometry(model2)) != kMcdGeometryTypeNull)
 						{
-							QWORD Key = KModelsToKey(model1, model2);
+							KModelPairType Key = KModelsToKey(model1, model2);
 							DisableTable.Set(Key, 0);
 						}
                     }
@@ -609,7 +609,7 @@ void MEAPI KInitSkeletonKarma(USkeletalMeshInstance* inst)
 
 	check(list);
 	KarmaTriListDataInit(list);
-	skelParams->KTriList = (INT)list;
+	skelParams->KTriList = (PTRINT)list;
 
 	// DEFERRED VELOCITY AND IMPULSE ETC.
 

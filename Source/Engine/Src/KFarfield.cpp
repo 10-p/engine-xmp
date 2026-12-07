@@ -17,11 +17,9 @@
 #define MODELGEOM_NOT_NULL(m) (McdGeometryGetTypeId(McdModelGetGeometry(m)) != kMcdGeometryTypeNull)
 
 // This should give the same key regardless of model order.
-QWORD KModelsToKey(McdModelID m1, McdModelID m2)
+KModelPairType KModelsToKey(McdModelID m1, McdModelID m2)
 {
 	guardSlow(KModelsToKey);
-
-	check(sizeof(QWORD) == 2 * sizeof(McdModelID));
 
 	// Make sure m1 is the 'lower' pointer.
 	if(m2 > m1)
@@ -31,10 +29,18 @@ QWORD KModelsToKey(McdModelID m1, McdModelID m2)
 		m1 = tmp;
 	}
 
+#if PLATFORM_64BITS
+	KModelPairType Key;
+	Key.M1 = m1;
+	Key.M2 = m2;
+#else
+	check(sizeof(QWORD) == 2 * sizeof(McdModelID));
+
 	QWORD Key;
 	McdModelID* models = (McdModelID*)&Key;
 	models[0] = m1;
 	models[1] = m2;
+#endif
 
 	return Key;
 
@@ -140,7 +146,7 @@ static void GenerateSelfOverlapPairs(USkeletalMeshInstance* inst,
 					// If we dont already have this pair, and it isn't disabled, and the boxes overlap.
 					// Note for intra-skeleton model pairs we use the skel instance KSkelDisableTable, 
 					// not the level KDisableTable.
-					QWORD Key = KModelsToKey(model1, model2);
+					KModelPairType Key = KModelsToKey(model1, model2);
 					if( !inst->KSkelDisableTable.Find(Key) && CheckModelOverlap(model1, model2) )
 					{
 						PairM1.AddItem(model1);
@@ -159,7 +165,7 @@ static void GenerateSelfOverlapPairs(USkeletalMeshInstance* inst,
 static void GenerateOverlapPairs(McdModelID model1, USkeletalMeshInstance* inst1, 
 								 McdModelID model2, USkeletalMeshInstance* inst2,
 								 TArray<McdModelID>& PairM1, TArray<McdModelID>& PairM2, 
-								 UBOOL checkOverlap, TMap<QWORD, UBOOL>* DisableTable )
+								 UBOOL checkOverlap, TMap<KModelPairType, UBOOL>* DisableTable )
 {
 	guard(GenerateOverlapPairs);
 
@@ -177,7 +183,7 @@ static void GenerateOverlapPairs(McdModelID model1, USkeletalMeshInstance* inst1
 	{
 		// If we dont already have this pair, and this pair isn't disabled.
 		// Dont do box check, because the ActorOverlapCheck has already done that.
-		QWORD Key = KModelsToKey(model1, model2);
+		KModelPairType Key = KModelsToKey(model1, model2);
 		if(!DisableTable->Find(Key))
 		{
 			PairM1.AddItem(model1);
@@ -192,7 +198,7 @@ static void GenerateOverlapPairs(McdModelID model1, USkeletalMeshInstance* inst1
 			if(skelModel2 && MODELGEOM_NOT_NULL(skelModel2))
 			{
 				// If we dont already have this pair, and this pair isn't disabled, and the boxes overlap (or we're not checking)
-				QWORD Key = KModelsToKey(model1, skelModel2);
+				KModelPairType Key = KModelsToKey(model1, skelModel2);
 				if( !DisableTable->Find(Key) && (!checkOverlap || CheckModelOverlap(model1, skelModel2)) )
 				{
 					PairM1.AddItem(model1);
@@ -214,7 +220,7 @@ static void GenerateOverlapPairs(McdModelID model1, USkeletalMeshInstance* inst1
 					if(skelModel2 && MODELGEOM_NOT_NULL(skelModel2))
 					{
 						// If we dont already have this pair, and the boxes overlap (or we're not checking)
-						QWORD Key = KModelsToKey(skelModel1, skelModel2);
+						KModelPairType Key = KModelsToKey(skelModel1, skelModel2);
 						if( !DisableTable->Find(Key) && (!checkOverlap || CheckModelOverlap(skelModel1, skelModel2)) )
 						{
 							PairM1.AddItem(skelModel1);
@@ -230,7 +236,7 @@ static void GenerateOverlapPairs(McdModelID model1, USkeletalMeshInstance* inst1
 }
 
 static void UpdateModelPairs(TArray<McdModelID>& PairM1, TArray<McdModelID>& PairM2, 
-							 TMap<QWORD, McdModelPairID>* OverlapPairs, TMap<QWORD, UBOOL>* ActivePairs,
+							 TMap<KModelPairType, McdModelPairID>* OverlapPairs, TMap<KModelPairType, UBOOL>* ActivePairs,
 							 McdModelPairContainer* pairContainer, ULevel* level)
 {
 	guard(UpdateModelPairs);
@@ -249,7 +255,7 @@ static void UpdateModelPairs(TArray<McdModelID>& PairM1, TArray<McdModelID>& Pai
 
 
 		// If this pair has already been found this frame, don't create it again.
-		QWORD Key = KModelsToKey(PairM1(i), PairM2(i));
+		KModelPairType Key = KModelsToKey(PairM1(i), PairM2(i));
 		if(ActivePairs->Find(Key))
 			continue;
 
@@ -344,7 +350,7 @@ void KUpdateContacts(TArray<AActor*> &actors, ULevel* level, UBOOL bDoubleRateAc
 	FMemMark Mark(GMem);
 
 	// Keep a lookup of pairs we already have, to prevent adding them twice.
-	TMap<QWORD, UBOOL> ActivePairs;
+	TMap<KModelPairType, UBOOL> ActivePairs;
 
 	// Empty the model pair container
 	McdModelPairContainerReset(KGData->filterPairs);
@@ -508,7 +514,7 @@ void KHelloModelPair(McdModelPairID pair, ULevel* level)
 	d2->OverlapModels.AddItem(pair->model1);
 
 	// Add this pair to the store of model pairs.
-	QWORD Key = KModelsToKey(pair->model1, pair->model2);
+	KModelPairType Key = KModelsToKey(pair->model1, pair->model2);
 	level->OverlapPairs.Set(Key, pair);
 
 	unguard;
@@ -526,7 +532,7 @@ void KGoodbyeModelPair(McdModelPairID pair, ULevel* level)
 #endif
 
 	// Make sure pair is removed from set of overlapping pairs.
-	QWORD Key = KModelsToKey(pair->model1, pair->model2);
+	KModelPairType Key = KModelsToKey(pair->model1, pair->model2);
 	level->OverlapPairs.Remove(Key);
 
 	// Clear up any dyanmic contacts going on.
@@ -563,7 +569,7 @@ void KGoodbyePair(McdModelID model1, McdModelID model2, ULevel* level)
 {
 	guard(KGoodbyePair);
 
-	QWORD Key = KModelsToKey(model1, model2);
+	KModelPairType Key = KModelsToKey(model1, model2);
 	McdModelPairID* pair = level->OverlapPairs.Find(Key);
 
 	// There is no pair between these models, do nothing
@@ -636,7 +642,7 @@ void KEnablePairCollision(McdModelID model1, McdModelID model2, ULevel* level)
 	guard(KEnablePairCollision);
 
 	// Make key, and remove from the table. Will do nothing if its not there (ie. collision is already enabled).
-	QWORD Key = KModelsToKey(model1, model2);
+	KModelPairType Key = KModelsToKey(model1, model2);
 	level->KDisableTable.Remove(Key);
 
 	unguard;
@@ -648,7 +654,7 @@ void KDisablePairCollision(McdModelID m1, McdModelID m2, ULevel* level)
 {
 	guard(KEnablePairCollision);
 
-	QWORD Key = KModelsToKey(m1, m2);
+	KModelPairType Key = KModelsToKey(m1, m2);
 
 	// First see if we are already in the table. If so, do nothing.
 	UBOOL* b = level->KDisableTable.Find(Key);

@@ -161,11 +161,7 @@ class ChunkHash
 public:
 	DWORD Hash;
 	ChunkHash(UMaterial* Material,DWORD PolyFlags)
-#if U2_RETAIL
 	:	Hash((DWORD)(PTRINT)Material^PolyFlags)
-#else
-	:	Hash((DWORD)Material^PolyFlags)
-#endif
 	{}
 	operator DWORD() const { return Hash; }
 };

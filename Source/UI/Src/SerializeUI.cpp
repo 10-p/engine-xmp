@@ -23,11 +23,7 @@ FArchive& operator<<( FArchive& Ar, TEventTable& H )
 
 FArchive& operator<<( FArchive& Ar, NotifyList& N )
 {
-#if U2_RETAIL
 	AR_POINTER_WORD( Ar, N );
-#else
-	Ar << *(DWORD*)&N;
-#endif
 	if( N )
 	{
 		if( Ar.IsLoading() )
@@ -39,11 +35,7 @@ FArchive& operator<<( FArchive& Ar, NotifyList& N )
 
 FArchive& operator<<( FArchive& Ar, FImage* &I )
 {
-#if U2_RETAIL
 	AR_POINTER_WORD( Ar, I );
-#else
-	Ar << *(DWORD*)&I;
-#endif
 	if( I )
 	{
 		if( Ar.IsLoading() )
@@ -221,7 +213,7 @@ FArchive& LoadUI::operator<<( class UObject*& Res )
 		if(!Res) appErrorf(TEXT("Object not found! '%s'"),*PathName);
 	}
 #else
-	*this << *(DWORD*)&Res;
+	AR_POINTER_WORD( *this, Res );
 	if( Res )
 	{
 		FString ClassName, PathName;
@@ -370,7 +362,7 @@ FArchive& SaveUI::operator<<( class UObject*& Res )
 		*this << PathName;
 	}
 #else
-	*this << *(DWORD*)&Res;
+	AR_POINTER_WORD( *this, Res );
 	if( Res )
 	{
 		FString ClassName = Res->GetClass()->GetPathName();

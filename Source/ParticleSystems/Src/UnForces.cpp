@@ -3395,11 +3395,7 @@ void USpringForce::SetEndpoints( UParticle* A, UParticle* B )
 void USpringForce::SetStiffnessRef( FLOAT &StiffnessRefVar )
 {
 	guard(USpringForce::SetStiffnessRef);
-#if U2_RETAIL
 	StiffnessPtr = ScriptIntFromPointer( &StiffnessRefVar );
-#else
-	StiffnessPtr = (INT)&StiffnessRefVar;
-#endif
 	unguard;
 }
 
@@ -3447,11 +3443,7 @@ void USpringForce::Apply( AParticleGenerator* System, FLOAT DeltaSeconds )
 
 	// safecheck.
 	if( !ParticleA || !ParticleB ) return;
-#if U2_RETAIL
 	if( ScriptIntToPointer(StiffnessPtr) ) Stiffness = *(FLOAT*)ScriptIntToPointer(StiffnessPtr);	// Fix ARL: Make Stiffness private and use GetStiffness() and SetStiffness().
-#else
-	if( StiffnessPtr ) Stiffness = *(FLOAT*)StiffnessPtr;	// Fix ARL: Make Stiffness private and use GetStiffness() and SetStiffness().
-#endif
 
 #if 1
 	FVector Diff     = ParticleA->Location - ParticleB->Location;

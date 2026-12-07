@@ -260,7 +260,7 @@ Engine.dll in place of DirectMusic. Always give `--out` a folder of your own.
 | `tools/test/ab.py <out> <map> --a <System>:<program> --b <System>:<program>` | two builds in the same test run, pictures and the final random number compared |
 | `tools/test/map-ab.sh <Map>...`, `save-ab.sh`, `maps-export.sh` | stock DLLs against ours: maps at fixed ticks, saving and loading, every map exported |
 | `tools/test/pkg-diff.py <a> <b>` | two packages (save games) compared table by table |
-| `ucc-bin verifyclasses` | the C++ layouts of the native classes against the game's script packages |
+| `ucc-bin verifyclasses [DUMP=<file>]` | the C++ layouts of the native classes against the game's script packages; `DUMP=` writes the script layouts, which `tools/dev/layout-check.py` compares with the program's DWARF (`tools/dev/dwarf-layouts.py`) |
 | `tools/dev/sync-android-ini.py --check` | `Engine/Config/android/` is the native set with its Android differences |
 
 The private displays (`tools/test/private-display.sh`) draw on the GPU: a rootful Xwayland on the desktop where a

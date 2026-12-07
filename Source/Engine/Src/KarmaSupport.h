@@ -134,7 +134,9 @@ void		  KSetSkelVel(USkeletalMeshInstance* inst, FVector Velocity, FVector AngVe
 /* *** INTEGRATION INTERNAL *** */
 
 // Farfield stuff
-QWORD		  KModelsToKey(McdModelID m1, McdModelID m2);
+#if !U2_RETAIL
+KModelPairType KModelsToKey(McdModelID m1, McdModelID m2);
+#endif
 
 void		  KUpdateContacts(TArray<AActor*> &actors, ULevel* level, UBOOL bDoubleRateActors);
 void          KHandleCollisions(McdModelPairContainer* pairs, ULevel* level);

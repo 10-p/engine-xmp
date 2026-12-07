@@ -83,7 +83,7 @@ void AActor::preContactUpdate()
 					MdtContactGroupSetBodies(cg, body, 0);
 					MdtContactGroupEnable(cg);
 
-					rep->KContact = (INT)cg;
+					rep->KContact = (PTRINT)cg;
 				}
 
 				check(cg); // Should always have a contact group by this point

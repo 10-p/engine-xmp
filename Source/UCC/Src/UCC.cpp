@@ -126,13 +126,13 @@ static UBOOL VerifyNativeClasses() { return VerifyRetailClasses(); }	// (UCCNati
 // the generated class headers carry for the check in UGameEngine::LoadMap (too late for a layout that breaks loading).
 static UBOOL VerifyNativeClasses()
 {
-	static const TCHAR* Packages[] = { TEXT("Engine"), TEXT("IpDrv"), TEXT("Legend"), TEXT("ParticleSystems"), TEXT("UI"), TEXT("U2") };
+	static const TCHAR* Packages[] = { TEXT("Engine"), TEXT("Fire"), TEXT("IpDrv"), TEXT("UWeb"), TEXT("Legend"), TEXT("ParticleSystems"), TEXT("UI"), TEXT("U2") };
 	for( INT i=0; i<ARRAY_COUNT(Packages); i++ )
 	{
 		debugf( TEXT("VERIFY: loading package %s"), Packages[i] );
 		UObject::LoadPackage( NULL, Packages[i], LOAD_NoFail );
 	}
-	UBOOL Mismatch = false;
+	UBOOL Mismatch = UCCVerifyNativeExtras()!=0;
 	#define VERIFY_CLASS_SIZES
 	#define NAMES_ONLY
 	#define AUTOGENERATE_NAME(name)

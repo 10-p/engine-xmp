@@ -423,11 +423,11 @@ class ENGINE_API ULevel : public ULevelBase
 	// This list will still contain actors even if their geometry is NULL though.
 	TArray<AActor*> KContactGenActors;
 
-	TMap<QWORD, McdModelPairID> OverlapPairs;
+	TMap<KModelPairType, McdModelPairID> OverlapPairs;
 
 	// Contains pairs of models that have no collision between them.
 	// This does NOT include intra-skeletal disabled models. Those are held in USkeletalMeshInstance KSkelDisableTable.
-	TMap<QWORD, UBOOL>			KDisableTable; 
+	TMap<KModelPairType, UBOOL>	KDisableTable; 
 #endif
 	
 #endif

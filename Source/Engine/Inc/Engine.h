@@ -119,6 +119,21 @@ ENGINE_API extern FLOAT				GGameDeltaTime;				/* Game-level DeltaTime between la
 
 	const MeReal K_Rad2U = (MeReal)10430.2192;
 	const MeReal K_U2Rad = (MeReal)0.000095875262;
+#if !U2_RETAIL
+
+	// The key of a pair of Karma models, the same in either order (KModelsToKey): two 32-bit pointers in a QWORD;
+	// where pointers are 8 bytes, both pointers.
+#if PLATFORM_64BITS
+	struct KModelPairType
+	{
+		McdModelID M1, M2;
+		UBOOL operator==( const KModelPairType& Other ) const { return M1==Other.M1 && M2==Other.M2; }
+	};
+	inline DWORD GetTypeHash( const KModelPairType& Key ) { return GetTypeHash( (QWORD)(PTRINT)Key.M1 ) + 23 * GetTypeHash( (QWORD)(PTRINT)Key.M2 ); }
+#else
+	typedef QWORD KModelPairType;
+#endif
+#endif
 #endif
 
 /*-----------------------------------------------------------------------------
@@ -193,10 +208,8 @@ enum ECamOrientation
 
 // Struct for storing Matinee camera orientations (this is mirrored in MatObject.uc and SceneManager.uc - keep all definitions in sync!)
 class UMatSubAction;
-#if U2_RETAIL
 #if !U2_STOCK_ABI
 #pragma pack (push,4)	// a script mirror: laid out as the script (and Visual C++'s /Zp4) lays it out, 8-byte members on 4
-#endif
 #endif
 struct ENGINE_API FOrientation
 {
@@ -238,10 +251,8 @@ struct ENGINE_API FOrientation
 		return (MA != Other.MA);
 	}
 };
-#if U2_RETAIL
 #if !U2_STOCK_ABI
 #pragma pack (pop)
-#endif
 #endif
 
 // Ease In and Ease Out Interpolation is done by calculating the 
@@ -668,9 +679,7 @@ struct FBatchReference
 #include "UnStats.h"			// Performance stat gathering.
 #endif
 #include "UnObj.h"				// Standard object definitions.
-#if U2_RETAIL
 #include "UnPointerWords.h"		// C++ pointers handed to script as ints.
-#endif
 #include "UnPrim.h"				// Primitive class.
 #include "UnConvexVolume.h"		// Convex volume primitive.
 #include "UnRenderResource.h"	// Render resource objects.

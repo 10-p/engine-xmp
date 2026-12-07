@@ -48,11 +48,7 @@ private:
 	const TCHAR* Name;
 	uiClass* ClassList;
 };
-#if U2_RETAIL
 inline DWORD GetTypeHash( const uiClass* A ){ return (DWORD)(PTRINT)A; }
-#else
-inline DWORD GetTypeHash( const uiClass* A ){ return (DWORD)A; }
-#endif
 
 #define DECLARE_UI_BASECLASS_DEF( TClass, TSuperClass, TuiSuperClass, TCreateInstance, TCreateInstanceNoInit ) \
 public: \

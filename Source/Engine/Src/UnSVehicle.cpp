@@ -216,7 +216,7 @@ void ASVehicle::preContactUpdate()
 				MdtContactGroupSetBodies(cg, body, 0);
 				MdtContactGroupEnable(cg);
 
-				vw->KContact = (INT)cg;
+				vw->KContact = (PTRINT)cg;
 			}
 
 			check(cg); // Should always have a contact group by this point

@@ -193,11 +193,15 @@ static INT VerifyPlaceholders()
 		while( iCode < It->Script.Num() )
 			It->SerializeExpr( iCode, Ar );
 		Scanned++;
-		// Object.uc's validity operators of the handle structs (`~ComponentHandle`, `~ParticleHandle`: buffer!=0) read
-		// the low 4 bytes of the pointer only to compare them with 0: wrong only for an object at an address whose low
-		// 32 bits are all 0. Listed, not counted.
-		UBOOL ZeroTest = appStricmp( It->GetPathName(), TEXT("Core.Object.Complement_PreComponentHandle") )==0
-			|| appStricmp( It->GetPathName(), TEXT("Core.Object.Complement_PreParticleHandle") )==0;
+		// Object.uc's validity operators of the handle structs (the retail game's `~`, XMP's `?` and `!`: buffer!=0,
+		// buffer==0) read the low 4 bytes of the pointer only to compare them with 0, and the allocator gives no object
+		// an address whose low 32 bits are all 0 (FMallocAnsi at 64 bits). Listed, not counted.
+		static const TCHAR* ZeroTests[] = { TEXT("Core.Object.Complement_PreComponentHandle"), TEXT("Core.Object.Complement_PreParticleHandle"),
+			TEXT("Core.Object.Question_ComponentHandle"), TEXT("Core.Object.Not_PreComponentHandle"),
+			TEXT("Core.Object.Question_ParticleHandle"), TEXT("Core.Object.Not_PreParticleHandle") };
+		UBOOL ZeroTest = 0;
+		for( INT k=0; k<ARRAY_COUNT(ZeroTests); k++ )
+			ZeroTest = ZeroTest || appStricmp( It->GetPathName(), ZeroTests[k] )==0;
 		for( INT j=0; j<Ar.Refs.Num(); j++ )
 		{
 			UProperty* P = Cast<UProperty>( Ar.Refs(j) );
@@ -213,6 +217,21 @@ static INT VerifyPlaceholders()
 	debugf( TEXT("VERIFY: %i native placeholders, %i scripts read for references to them, %i problems"), GetNativePlaceholderCount(), Scanned, Bad );
 	return Bad;
 }
+
+#if !U2_RETAIL
+// verifyclasses (XMP, after its packages are loaded): what the generated headers' lists leave out, the classes
+// linked at a size that is not their C++ size (hand-written declarations among them) and the native placeholders;
+// DUMP=<file> writes the layouts for tools/dev/layout-check.py. Returns the number of problems.
+static INT UCCVerifyNativeExtras()
+{
+	debugf( TEXT("VERIFY: %i native classes linked at a size that is not their C++ size (the Native class layout warnings)"), GLayoutMismatches );
+	INT Bad = GLayoutMismatches + VerifyPlaceholders();
+	FString DumpFile;
+	if( Parse( appCmdLine(), TEXT("DUMP="), DumpFile ) )
+		UCCDumpScriptLayouts( *DumpFile );
+	return Bad;
+}
+#endif
 
 #if U2_RETAIL
 // The retail class headers are written by the retail game's own exporter, which gives them no member lists for

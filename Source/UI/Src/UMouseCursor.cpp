@@ -83,11 +83,7 @@ void UMouseCursor::Serialize( FArchive &Ar )
 	GetGMouseList().Reserve(MouseIndex+1);
 	GetGMouseList()(MouseIndex)=this;
 
-#if U2_RETAIL
 	AR_POINTER_WORD( Ar, MouseActionListenerTable );
-#else
-	Ar << *(DWORD*)&MouseActionListenerTable;
-#endif
 	if( MouseActionListenerTable )
 	{
 		if( Ar.IsLoading() )

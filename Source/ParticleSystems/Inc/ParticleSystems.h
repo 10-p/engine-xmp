@@ -564,7 +564,10 @@ inline FVector CalcPerpAxis( FVector& A, FVector& B )
 #include "Retail/ParticleSystemsClasses.h"
 #else
 // The package's exported script structs, which the class header's exporter does not write (the DLL exports their
-// members).
+// members), laid out as the generated headers lay out theirs.
+#if SUPPORTS_PRAGMA_PACK
+#pragma pack (push,4)
+#endif
 struct PARTICLESYSTEMS_API FTConnectionInfo
 {
     FVector Start;
@@ -597,6 +600,9 @@ struct PARTICLESYSTEMS_API FProjSettings
     FRange Size;
     FRange Alpha;
 };
+#if SUPPORTS_PRAGMA_PACK
+#pragma pack (pop)
+#endif
 #include "ParticleSystemsClasses.h"
 #endif
 

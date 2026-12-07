@@ -1650,7 +1650,7 @@ void MEAPI KInitActorCollision(AActor* actor, UBOOL makeNull)
 	McdModelSetUserData(model, (void*)data);
 
 	check(actor->KParams);
-    actor->KParams->KarmaData = (INT)model;
+    actor->KParams->KarmaData = (PTRINT)model;
 
 	unguard;
 

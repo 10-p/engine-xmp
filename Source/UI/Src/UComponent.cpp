@@ -464,11 +464,7 @@ void UComponent::Serialize( FArchive &Ar )
 	Ar << Accessors << AccessFlags << LockFlags;
 
 	// EventTable
-#if U2_RETAIL
 	AR_POINTER_WORD( Ar, EventTable );
-#else
-	Ar << *(DWORD*)&EventTable;
-#endif
 	if( EventTable )
 	{
 		struct EventTableFixup { static void UI_CALLBACK Fixup( FArchive& Ar, void* _owner )

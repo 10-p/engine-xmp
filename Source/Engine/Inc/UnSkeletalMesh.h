@@ -1111,7 +1111,7 @@ class ENGINE_API USkeletalMeshInstance : public ULodMeshInstance
 	INT							KPhysLastIndex;
 
 	// Contains pairs of models that have no collision between them.
-	TMap<QWORD, UBOOL>			KSkelDisableTable; 
+	TMap<KModelPairType, UBOOL>	KSkelDisableTable; 
 
 	// How long this ragdoll has been physical for.
 	FLOAT						KRagdollAge;
