@@ -1756,6 +1756,18 @@ ALAudio (our `ALAudioSubsystem.cpp`) is a later Epic version of the same code.
   did not walk; `input keyevent` keys (Escape, 1) and the touches did their part. After key events the device leaves
   touch mode and the launcher's countdown does not run (`MainActivity` stops it when touch mode is left), so a
   scripted `am start` waits until a touch (a tap on the home screen first) or Start game.
+- XMP on Android. The Gradle project built the root CMakeLists' game (xmp on this branch) inside the retail game's
+  app: the game now picks the app (`-Pu2Game`, default the CMakeLists' `U2_GAME`): XMP is `com.unreal2.xmp`, its
+  folder and log tag `U2XMP` (`U2_GAME_NAME`, `BuildConfig.GAME_NAME`), its settings to copy back `U2XMP.ini`,
+  `User.ini`, `MyU2XMP.ini`, `MyUser.ini`, its inis `Engine/Config/xmp/android/`; the Java classes keep the
+  namespace `com.unreal2.android`, so both apps install side by side. The NDK's clang refused three XMP-only
+  pointer-to-DWORD casts at 64 bits (the stats constructors' block sizes, the Karma debug colours), now PTRINT.
+  The emulator tools take the game too (`android-emu-env.sh`), and the test pushes a game folder of links (the
+  web's stage) as one tar with its links followed: adb push recreates a folder's links on the device, which shared
+  storage refuses. Check: an x86_64 APK (`-PabiOnly=x86_64`) on the android-30 x86_64 emulator brings XMP-Garden
+  up for play, GL4ES on the emulator's GL translator, HRTF and the bicubic lightmap filter reporting, still running
+  after 120 s (`android-emu-test.sh`); the Community Edition's first start asks about the master server list, as
+  on Windows. Not yet: the ARM ABIs.
 
 ## ARM (armeabi-v7a, arm64-v8a) and the emulator's missing instructions
 
