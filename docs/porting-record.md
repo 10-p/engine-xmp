@@ -1202,6 +1202,17 @@ XMP's code kept in the `#else`, unless it says otherwise. All in `Source/OpenGLD
   OpenGL (`GIsOpenGL`) the native builds map the canvas without the shift, as XMP's code did; the stock-ABI build
   keeps the stock's mapping (the retail Core has no `GIsOpenGL`) (`Engine/Src/UnRenderUtil.cpp`). XMP: the canvas, as
   it was; the clear, the same.
+- XMP's vehicles looked much darker natively than in the Community Edition (the Raptor's body dim, its red springs
+  nearly gone). Not the renderer: OpenGLDrv's passes, texture stages and lighting for the Raptor's shader are
+  D3DDrv's. The native run trees ran at `TextureDetail*=Normal` (an LOD bias of 4): the Raptor's 1024x1024 skin and
+  its self-illumination mask loaded at 64x64, so the tan panels averaged into the dark ones and the springs' thin
+  stripes faded out (the level's floor too). `USDL2Client`'s XMP defaults came from the 3239 drop's ini, and
+  `mkrun-xmp.sh` named the SDL2 client in the tree's ini, so the launcher never copied the game's
+  `[WinDrv.WindowsClient]` settings (the Community Edition ships UltraHigh) over. The defaults are now the Community
+  Edition's shipped values (UltraHigh for every texture detail, 1280x720, full screen), and `mkrun-xmp.sh` leaves the
+  Windows client in the ini for the programs to replace with its settings. Free-running test runs also fade a
+  newly reaching light in over 0.35 s of wall time, as the Community Edition does: about 100 ticks natively and 18
+  under wine, so picture comparisons with the wine game run with `-TESTREALTIME`. XMP: yes; retail: no change.
 
 ## Audio (OpenAL) and music (the DirectMusic replacement)
 

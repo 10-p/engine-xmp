@@ -196,7 +196,8 @@ cd ../run/xmpce-native/System && ./u2xmp-bin XMP-Garden -windowed
 
 `mkrun-xmp.sh <name> native [<build dir>] [--link]` links the game folder's content folders and `System` files (the
 Community Edition's `Game`, build 7710, which XMP's code follows, unless `$U2_XMP_GAME` names another), copies its
-inis with the native devices and the windowed start, copies the build's programs and `libopenal.so.1` beside them,
+inis with the native renderer and the windowed start (the programs put the SDL2 client in the Windows client's
+place when they start, with that section's settings), copies the build's programs and `libopenal.so.1` beside them,
 and, when the game folder has no `Packages.md5` (the packages' checksums the engine reads at start, which the
 Community Edition's installer writes), writes one with the tree's `ucc-bin mastermd5 -c '*.u'`; `msvcabi`, `prebuilt`
 and `swap <Dll>...` make trees of the stock-layout build, of the game's own binaries, and of the game's binaries with

@@ -93,7 +93,8 @@ void USDL2Client::StaticConstructor()
 #else
     // Compiled defaults for the inherited UClient settings: UClient::StaticConstructor registers its config
     // properties without values, and an ini written for WinDrv has no [SDL2Drv.SDL2Client] section. The values
-    // are the ones U2XMP.ini ships for [WinDrv.WindowsClient]; the ini wins wherever it sets a value.
+    // are the ones the Community Edition's U2XMP.ini ships for [WinDrv.WindowsClient]; the ini wins wherever it sets
+    // a value.
     CaptureMouse            = 1;
     ScreenFlashes           = 1;
     NoLighting              = 0;
@@ -105,16 +106,16 @@ void USDL2Client::StaticConstructor()
     Projectors              = 1;
     PlayerShadows           = 1;
     ReportDynamicUploads    = 0;
-    StartupFullscreen       = 0;
+    StartupFullscreen       = 1;
     BorderlessFullscreen    = 1;
     WebGLVersion            = 1;
 
-    WindowedViewportX       = 640;
-    WindowedViewportY       = 480;
+    WindowedViewportX       = 1280;
+    WindowedViewportY       = 720;
     WindowedOffsetX         = -1;
     WindowedOffsetY         = -1;
-    FullscreenViewportX     = 800;
-    FullscreenViewportY     = 600;
+    FullscreenViewportX     = 1280;
+    FullscreenViewportY     = 720;
 
     Brightness              = 0.8f;
     Contrast                = 0.7f;
@@ -125,11 +126,9 @@ void USDL2Client::StaticConstructor()
     ParticleDensity         = 255;
     ParticleSafeMode        = 0;
 
-    // Normal (4, UClient::GetTextureLODBias) for every LOD set but the lightmaps (UltraHigh), as the shipped
-    // section says.
+    // UltraHigh (0, UClient::GetTextureLODBias) for every LOD set.
     for( INT i=0; i<LODSET_MAX; i++ )
-        TextureLODSet[i] = 4;
-    TextureLODSet[LODSET_Lightmap] = 0;
+        TextureLODSet[i] = 0;
 #endif
 
     unguard;

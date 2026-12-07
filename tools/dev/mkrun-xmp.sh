@@ -8,7 +8,8 @@
 # The game folder is $U2_XMP_GAME, by default the Community Edition's (build 7710, the one XMP's code follows:
 # <work>/xmp_community_edition_2_0_rc2/extracted/Game); the source drop's own game is build 3239.
 # native:   u2xmp-bin, ucc-bin and libopenal.so.1 of a native build (default <repo>/build-native), copied (--link
-#           links them); U2XMP.ini names the SDL2 client and the OpenGL renderer, with the renderer's options as the
+#           links them); U2XMP.ini names the OpenGL renderer (the programs put the SDL2 client in the Windows
+#           client's place at start, with its section's settings), with the renderer's options as the
 #           shipped ini sets D3DDrv's (the driver's own defaults are antialiasing, 16x anisotropy and cubic lightmap
 #           filtering), and StartupFullscreen=False: the game opens its window
 # msvcabi:  U2XMP.exe, UCC.exe and the fourteen DLLs of the stock-layout build (<repo>/build-msvcabi), with the
@@ -86,9 +87,9 @@ case $kind in
       case $a in --link) mode=link ;; *) build=$(cd "$a" && pwd) ;; esac
     done
     [ -e "$build/u2xmp-bin" ] || { echo "no u2xmp-bin in $build" >&2; exit 2; }
-    # The portable client's drivers in place of the Win32 ones, and the game in its window.
-    sed -i -e 's/^ViewportManager=WinDrv\.WindowsClient/ViewportManager=SDL2Drv.SDL2Client/' \
-           -e 's/^\(Game\|Windowed\|\)RenderDevice=\(D3DDrv\.D3DRenderDevice\|PixoDrv\.PixoRenderDevice\)/\1RenderDevice=OpenGLDrv.OpenGLRenderDevice/' \
+    # The portable renderer in place of the Win32 ones, and the game in its window. The ini keeps naming the Windows
+    # client: the programs replace it with SDL2Drv.SDL2Client and copy [WinDrv.WindowsClient]'s settings over.
+    sed -i -e 's/^\(Game\|Windowed\|\)RenderDevice=\(D3DDrv\.D3DRenderDevice\|PixoDrv\.PixoRenderDevice\)/\1RenderDevice=OpenGLDrv.OpenGLRenderDevice/' \
            -e 's/^StartupFullscreen=True/StartupFullscreen=False/' U2XMP.ini
     cat >> U2XMP.ini <<'INI'
 
