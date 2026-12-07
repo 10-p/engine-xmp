@@ -33,6 +33,8 @@ static void UCCReplaceWindowsViewport()
 		return;
 	debugf( NAME_Init, TEXT("ViewportManager=%s is not in this build -> SDL2Drv.SDL2Client"), *Viewport );
 	GConfig->SetString( TEXT("Engine.Engine"), TEXT("ViewportManager"), TEXT("SDL2Drv.SDL2Client"), TEXT("System") );
+	// The section copied into exists first: adding a section to the ini moves the ones it holds.
+	GConfig->GetSectionPrivate( TEXT("SDL2Drv.SDL2Client"), 1, 0, TEXT("System") );
 	TMultiMap<FString,FString>* WinSection = GConfig->GetSectionPrivate( TEXT("WinDrv.WindowsClient"), 0, 1, TEXT("System") );
 	if( WinSection )
 	{

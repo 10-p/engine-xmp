@@ -114,12 +114,7 @@ INI
     for p in Core Engine Fire Editor UI ParticleSystems UnrealEd IpDrv UWeb Legend U2 Vehicles Weapons Deployables Pawns; do
       ln -sfn "$repo/Source/$p" "$tree/$p"
     done
-    # The engine reads the packages' checksums (Packages.md5) at start. A game folder without them (the Community
-    # Edition's installer writes them at install) gets them from the tree's ucc-bin, over the tree's packages.
-    if [ ! -e "$game/System/Packages.md5" ] && [ -x ./ucc-bin ]; then
-      rm -f Packages.md5
-      ./ucc-bin mastermd5 -c '*.u' >/dev/null || { echo "ucc-bin mastermd5 failed" >&2; exit 2; }
-    fi ;;
+    ;;
   prebuilt) ;;
   msvcabi)
     # Every program and DLL from the stock-layout build; from the game only the libraries that have no source
@@ -136,4 +131,19 @@ INI
     done ;;
   *) echo "unknown kind: $kind" >&2; exit 2 ;;
 esac
+# The engine reads the packages' checksums (Packages.md5) at start. A game folder without them (the Community
+# Edition's installer writes them at install) gets them over the tree's packages from a native ucc-bin: the
+# tree's own, else $U2_XMP_UCC (default: the first of <repo>/build-native64-xmp, build-native, build-census).
+if [ ! -e "$game/System/Packages.md5" ]; then
+  ucc=./ucc-bin
+  if [ ! -x "$ucc" ]; then
+    ucc=${U2_XMP_UCC:-}
+    for b in build-native64-xmp build-native build-census; do
+      [ -z "$ucc" ] && [ -x "$repo/$b/ucc-bin" ] && ucc=$repo/$b/ucc-bin
+    done
+  fi
+  [ -n "$ucc" ] && [ -x "$ucc" ] || { echo "no native ucc-bin for Packages.md5: set U2_XMP_UCC" >&2; exit 2; }
+  rm -f Packages.md5
+  "$ucc" mastermd5 -c '*.u' >/dev/null || { echo "ucc-bin mastermd5 failed" >&2; exit 2; }
+fi
 echo "run tree: $tree"

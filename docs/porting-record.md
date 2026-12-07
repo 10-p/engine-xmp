@@ -1024,6 +1024,12 @@ Reference: the stock retail `WinDrv.dll`, decompiled whole into `analysis/ghidra
   on its way out, so it freed itself and `main` then read its `ShowErrorCount` (AddressSanitizer, a dedicated server
   stopped by a signal). The commandlet is rooted while it runs and the flag read before it is let go. XMP: yes;
   retail: the same code.
+- `ucc-bin`'s Windows client replacement (`UCCNative.h`, `UCCReplaceWindowsViewport`) copied `[WinDrv.WindowsClient]`'s
+  settings into `[SDL2Drv.SDL2Client]` while it walked the first section, and the first copy added the second, which
+  moves the ini's sections: the walk read freed memory, and the first commandlet on an ini that names the Windows
+  client crashed (natively at 64 bits; seen when `mkrun-xmp.sh` stopped naming the SDL2 client for the launcher).
+  It makes the section first, as the launcher's `ReplaceWindowsDevices` does. `mkrun-xmp.sh` gives every kind of
+  XMP tree the packages' checksums (wine trees from a native build's `ucc-bin`). XMP: yes; retail: the same code.
 
 ## Rendering (OpenGLDrv, GL4ES): the retail render interface and Golem drawing
 

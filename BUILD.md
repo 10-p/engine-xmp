@@ -199,7 +199,8 @@ Community Edition's `Game`, build 7710, which XMP's code follows, unless `$U2_XM
 inis with the native renderer and the windowed start (the programs put the SDL2 client in the Windows client's
 place when they start, with that section's settings), copies the build's programs and `libopenal.so.1` beside them,
 and, when the game folder has no `Packages.md5` (the packages' checksums the engine reads at start, which the
-Community Edition's installer writes), writes one with the tree's `ucc-bin mastermd5 -c '*.u'`; `msvcabi`, `prebuilt`
+Community Edition's installer writes), writes one with `ucc-bin mastermd5 -c '*.u'` (the tree's own `ucc-bin`, else
+`$U2_XMP_UCC` or the first native build's: every kind of tree gets one); `msvcabi`, `prebuilt`
 and `swap <Dll>...` make trees of the stock-layout build, of the game's own binaries, and of the game's binaries with
 some of ours (its header). `$U2_XMP_ADDONS` names folders laid out as a game folder whose files go over the game's,
 such as the bot package (its script packages are offered to clients as `ServerPackages`). A run tree is for tests: its
