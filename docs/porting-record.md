@@ -1910,6 +1910,14 @@ glue injected on `Module.UE` (the frontend's `docs/02`, `docs/05`, `docs/10`). R
   (`--target`: `xmp` for XMP). XMP reads no `Default.ini`/`DefUser.ini` (the Community Edition ships `U2XMP.ini`
   and `User.ini` themselves, and a player's changes go to `MyU2XMP.ini`/`MyUser.ini`), so its page serves the
   game's own inis. XMP: yes; retail: the window position change only (now also XMP's).
+- XMP's default inis: `Engine/Config/xmp/` holds the Community Edition's `U2XMP.ini` and `User.ini` as
+  `Default.ini` and `DefUser.ini` with the native devices (the README lists the differences), and the Android and
+  web sets generated from them (`sync-android-ini.py`/`sync-web-ini.py --game xmp`; XMP's ini names one render
+  device). XMP's `appInit` makes a missing `U2XMP.ini` from `Default.ini` and a missing `User.ini` from
+  `DefUser.ini` (a Community Edition install always has its own; the web's game folder has neither), so the web
+  link preloads `xmp/web/` for XMP and its page can leave the game folder's inis out, as Unreal II's does. Check,
+  native64: a run tree with only `Default.ini` and `DefUser.ini` starts on OpenGL and its new `U2XMP.ini` is
+  `Default.ini`. XMP: yes; retail: no change.
 
 ## Validation: how each target was checked
 

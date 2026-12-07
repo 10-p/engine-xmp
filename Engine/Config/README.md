@@ -5,6 +5,8 @@
 | `Default.ini`, `DefUser.ini` | the native set: the retail game's own `System/Default.ini` and `DefUser.ini` with the native devices and the options menus' highest settings (below), LF line endings |
 | `android/Default.ini`, `android/DefUser.ini` | the Android set, generated from the native set by `tools/dev/sync-android-ini.py` (`--check` fails when they are not what it writes): the render device is `GL4ESDrv.GL4ESRenderDevice` |
 | `web/Default.ini`, `web/DefUser.ini` | the web set, generated from the native set by `tools/dev/sync-web-ini.py` (`--check`): the render device is `GL4ESDrv.GL4ESRenderDevice`, and `[SDL2Drv.SDL2Client] StartupFullscreen=False` (a browser gives fullscreen to a player's gesture only) |
+| `xmp/Default.ini`, `xmp/DefUser.ini` | XMP's native set: the Community Edition's `System/U2XMP.ini` and `User.ini` (build 7710), LF, with the native devices (below) |
+| `xmp/android/`, `xmp/web/` | XMP's Android and web sets, generated from `xmp/` by the same scripts with `--game xmp` (XMP's ini names one render device, `RenderDevice`) |
 | the rest (`U2XMP.ini`, `User.ini`, `UnrealEd.ini`, `UDNHelpTopics.ini`, `UnrealEdTips.ini`, the `.int` files) | the XMP source drop's, as imported; no build of the retail game reads them |
 
 ## How a game gets them
@@ -24,6 +26,18 @@ from the game's `System/` (`Source/Core/Src/UnMisc.cpp`). So:
   `SDL2Drv.SDL2Client`, `D3DDrv.*` `OpenGLDrv.OpenGLRenderDevice`; `-NoReplaceViewport`, `-NoReplaceRenderDevice` keep
   the ini's). `Default.ini` here is that replacement written out: copied into a game's `System/` with `Unreal2.ini`
   removed, the engine starts from it.
+
+XMP (`U2_GAME=xmp`) keeps a player's changes in `MyU2XMP.ini` and `MyUser.ini` beside the game's own inis, which
+the Community Edition ships as its defaults; a game folder without `U2XMP.ini` or `User.ini` (the web's, a fresh
+Android one) gets them made from `Default.ini` and `DefUser.ini` on a first start (`Source/Core/Src/UnMisc.cpp`).
+The web link preloads `xmp/web/` for XMP. `xmp/Default.ini` differs from the Community Edition's `U2XMP.ini` in
+`[Engine.Engine]` `RenderDevice` (`OpenGLDrv.OpenGLRenderDevice`) and `ViewportManager` (`SDL2Drv.SDL2Client`),
+`[WinDrv.WindowsClient]` as `[SDL2Drv.SDL2Client]` without DirectInput's `UseJoystick`, and
+`[D3DDrv.D3DRenderDevice]` as `[OpenGLDrv.OpenGLRenderDevice]` with the options the shipped section sets
+(`DetailTextures`, `HighDetailActors`, `SuperHighDetailActors`, `UseTrilinear`, `UseCompressedLightmaps` True,
+`UseVSync` False, `LevelOfAnisotropy` 1, `DetailTexMipBias` 0.8) and the driver's antialiasing and cubic lightmap
+filtering off (`NumAASamples=0`, `UseBicubicLightmaps=False`), as `tools/dev/mkrun-xmp.sh` sets a run tree's.
+`xmp/DefUser.ini` is the Community Edition's `User.ini` with LF line endings.
 
 ## What differs from the retail game's files
 

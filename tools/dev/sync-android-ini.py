@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Regenerate Engine/Config/android/ from the native inis.
 
-  tools/dev/sync-android-ini.py            rewrite the Android files
-  tools/dev/sync-android-ini.py --check    exit 1 if they are not what this script would write
+  tools/dev/sync-android-ini.py [--game xmp]            rewrite the Android files
+  tools/dev/sync-android-ini.py [--game xmp] --check    exit 1 if they are not what this script would write
+
+--game xmp: XMP's set, Engine/Config/xmp/android/ from Engine/Config/xmp/.
 
 The Android app carries Engine/Config/android/ in its APK and installs the files into the game folder's System/
 before the game starts (Android/app/build.gradle, Storage.installSystemFiles). Each is the native file with the
@@ -11,17 +13,21 @@ anybody copying it. Bytes are kept as they are (Latin-1) and the files are LF: a
 """
 import os, re, sys
 here = os.path.dirname(os.path.abspath(__file__))
-cfg = os.path.join(here, '..', '..', 'Engine', 'Config')
+xmp = '--game' in sys.argv and sys.argv[sys.argv.index('--game') + 1] == 'xmp'
+cfg = os.path.join(here, '..', '..', 'Engine', 'Config', *(['xmp'] if xmp else []))
 out_dir = os.path.join(cfg, 'android')
+rel = ('xmp/' if xmp else '') + 'android/'
 FILES = ('Default.ini', 'DefUser.ini')
 
 # (file, section, key, native value expected, Android value)
 DELTAS = [
-    # Android has no desktop OpenGL: OpenGLDrv runs through gl4es (GL4ESDrv.GL4ESRenderDevice).
+    # Android has no desktop OpenGL: OpenGLDrv runs through gl4es (GL4ESDrv.GL4ESRenderDevice). (XMP's ini names
+    # one render device.)
     ('Default.ini', 'Engine.Engine', 'RenderDevice', 'OpenGLDrv.OpenGLRenderDevice', 'GL4ESDrv.GL4ESRenderDevice'),
+] + ([] if xmp else [
     ('Default.ini', 'Engine.Engine', 'GameRenderDevice', 'OpenGLDrv.OpenGLRenderDevice', 'GL4ESDrv.GL4ESRenderDevice'),
     ('Default.ini', 'Engine.Engine', 'WindowedRenderDevice', 'OpenGLDrv.OpenGLRenderDevice', 'GL4ESDrv.GL4ESRenderDevice'),
-]
+])
 
 def build(name):
     data = open(os.path.join(cfg, name), 'rb').read().decode('latin-1')
@@ -56,13 +62,13 @@ def main():
         path = os.path.join(out_dir, name)
         have = open(path, 'rb').read() if os.path.exists(path) else b''
         if have == want:
-            print('android/%s is up to date' % name)
+            print(rel + '%s is up to date' % name)
         elif check:
-            print('android/%s is not the native file with the Android deltas (run tools/dev/sync-android-ini.py)' % name); bad = 1
+            print(rel + '%s is not the native file with the Android deltas (run tools/dev/sync-android-ini.py)' % name); bad = 1
         else:
             tmp = path + '.tmp'
             open(tmp, 'wb').write(want); os.replace(tmp, path)
-            print('android/%s rewritten (%d bytes)' % (name, len(want)))
+            print(rel + '%s rewritten (%d bytes)' % (name, len(want)))
     sys.exit(bad)
 
 main()

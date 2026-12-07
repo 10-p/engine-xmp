@@ -45,6 +45,11 @@ if(EMSCRIPTEN)
     target_link_options(SDLLaunch PRIVATE -g -sASSERTIONS=2 -sSTACK_OVERFLOW_CHECK=2 -sNO_DISABLE_EXCEPTION_CATCHING)
   endif()
   set(_web_glue ${CMAKE_SOURCE_DIR}/vendor/glue)
+  if(U2_IS_RETAIL)
+    set(_web_ini ${CMAKE_SOURCE_DIR}/Engine/Config/web)
+  else()
+    set(_web_ini ${CMAKE_SOURCE_DIR}/Engine/Config/xmp/web)
+  endif()
   target_link_options(SDLLaunch PRIVATE
     # The retail game's own stack: 2 MB, as the stock programs have it.
     -sSTACK_SIZE=2097152
@@ -79,14 +84,15 @@ if(EMSCRIPTEN)
     "SHELL:--js-library ${_web_glue}/wasmfs-shim.js"
     "SHELL:--js-library ${_web_glue}/webgl-shim.js"
     "SHELL:--js-library ${_web_glue}/net-shim.js"
-    # The web inis (Engine/Config/web, tools/dev/sync-web-ini.py), from which the engine makes Unreal2.ini and
-    # User.ini on a first start; the frontend's manifest leaves the game folder's own out.
-    "SHELL:--preload-file ${CMAKE_SOURCE_DIR}/Engine/Config/web/Default.ini@/System/Default.ini"
-    "SHELL:--preload-file ${CMAKE_SOURCE_DIR}/Engine/Config/web/DefUser.ini@/System/DefUser.ini"
+    # The web inis (Engine/Config/web, XMP's Engine/Config/xmp/web: tools/dev/sync-web-ini.py), from which the
+    # engine makes the game's ini (Unreal2.ini, U2XMP.ini) and User.ini on a first start; the frontend's manifest
+    # leaves the game folder's own out.
+    "SHELL:--preload-file ${_web_ini}/Default.ini@/System/Default.ini"
+    "SHELL:--preload-file ${_web_ini}/DefUser.ini@/System/DefUser.ini"
   )
   # The preloaded inis, the shims and the descriptor's writer are link inputs CMake cannot see in link options.
   set_property(TARGET SDLLaunch APPEND PROPERTY LINK_DEPENDS
-    ${CMAKE_SOURCE_DIR}/Engine/Config/web/Default.ini ${CMAKE_SOURCE_DIR}/Engine/Config/web/DefUser.ini
+    ${_web_ini}/Default.ini ${_web_ini}/DefUser.ini
     ${_web_glue}/wasmfs-shim.js ${_web_glue}/webgl-shim.js ${_web_glue}/net-shim.js
     ${CMAKE_SOURCE_DIR}/tools/web/emit-artifact-meta.mjs)
 

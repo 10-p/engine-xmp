@@ -70,7 +70,8 @@ path, and nothing committed names a path outside the work folder.
 - **Default inis:** `Engine/Config/Default.ini` and `DefUser.ini` are the retail game's own with the native devices
   and the options menus' highest settings;
   `Engine/Config/android/` and `Engine/Config/web/` are generated from them (`tools/dev/sync-android-ini.py`,
-  `tools/dev/sync-web-ini.py`, `--check`). All are LF.
+  `tools/dev/sync-web-ini.py`, `--check`). XMP's set is `Engine/Config/xmp/` (the Community Edition's `U2XMP.ini`
+  and `User.ini` with the native devices), its `android/` and `web/` generated with `--game xmp`. All are LF.
 - **The web build** (the `wasm` presets) belongs to the frontend's page: `vendor/glue/` is written by the frontend's
   `vendor-engine.mjs`, never edited here; web-only code sits under `__EMSCRIPTEN__`, and Core's web differences are
   macros (`Core/Inc/Core.h`) so that the files using them keep their lines (BUILD.md "The web").

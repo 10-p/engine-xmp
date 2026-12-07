@@ -408,7 +408,8 @@ tools/web/page-serve.sh         # serves it: http://localhost:24781/
   (`cmake/ArtifactDeps.cmake`). `vendor/glue/` is the frontend's, written byte for byte by its
   `packages/glue/bin/vendor-engine.mjs` (never edited here).
 - **The web inis.** `Engine/Config/web/` (`tools/dev/sync-web-ini.py`, `--check`): the native set with the GL4ES
-  render devices and the game started in the canvas, not fullscreen.
+  render devices and the game started in the canvas, not fullscreen; XMP's build preloads `Engine/Config/xmp/web/`
+  (`--game xmp`), from which XMP makes `U2XMP.ini` and `User.ini`, and its `meta.json` names the target `xmp`.
 - **The link** (`Source/SDLLaunch/CMakeLists.txt`): WasmFS, `-pthread -sPROXY_TO_PTHREAD` with the canvas transferred
   to the engine's thread, Asyncify (the main loop yields once a frame: `ufront_wait_frame`; `-sASYNCIFY_ONLY` names
   the functions from the thread's start to `main`, the only ones instrumented), WebGL 1 and 2, memory growth from 256

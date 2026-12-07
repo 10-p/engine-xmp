@@ -2145,6 +2145,14 @@ CORE_API void appInit( const TCHAR* InPackage, const TCHAR* InCmdLine, FMalloc* 
 	// Ini.
 	if( !Parse( appCmdLine(), TEXT("INI="), GIni, 1024 ) )
 		appSprintf( GIni, TEXT("%s.ini"), InPackage );
+	// A game folder without its <game>.ini (the web's and Android's, which carry the defaults as Default.ini, Engine/
+	// Config/xmp) gets one made from Default.ini, and one without User.ini one from DefUser.ini.
+	if( GFileManager->FileSize(GIni)<0 && RequireConfig && GFileManager->FileSize(TEXT("Default.ini"))>=0 )
+	{
+		FString S;
+		if( appLoadFileToString( S, TEXT("Default.ini") ) )
+			appSaveStringToFile( S, GIni );
+	}
 	FString MyIni=TEXT("My"); MyIni+=GIni;
 	if( GFileManager->FileSize(*MyIni)<0 )
 	{
@@ -2156,6 +2164,12 @@ CORE_API void appInit( const TCHAR* InPackage, const TCHAR* InCmdLine, FMalloc* 
 	// User Ini.
 	if( !Parse( appCmdLine(), TEXT("USERINI="), GUserIni, 1024 ) )
 		appStrcpy( GUserIni, TEXT("User.ini") );
+	if( GFileManager->FileSize(GUserIni)<0 && RequireConfig && GFileManager->FileSize(TEXT("DefUser.ini"))>=0 )
+	{
+		FString S;
+		if( appLoadFileToString( S, TEXT("DefUser.ini") ) )
+			appSaveStringToFile( S, GUserIni );
+	}
 	FString MyUserIni=TEXT("My"); MyUserIni+=GUserIni;
 	if( GFileManager->FileSize(*MyUserIni)<0 )
 	{

@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Regenerate Engine/Config/web/ from the native inis.
 
-  tools/dev/sync-web-ini.py            rewrite the web files
-  tools/dev/sync-web-ini.py --check    exit 1 if they are not what this script would write
+  tools/dev/sync-web-ini.py [--game xmp]            rewrite the web files
+  tools/dev/sync-web-ini.py [--game xmp] --check    exit 1 if they are not what this script would write
+
+--game xmp: XMP's set, Engine/Config/xmp/web/ from Engine/Config/xmp/ (the engine makes U2XMP.ini and User.ini from
+them on a first start, Core/Src/UnMisc.cpp).
 
 The web build preloads Engine/Config/web/Default.ini and DefUser.ini as /System/Default.ini and /System/DefUser.ini
 (Source/SDLLaunch/CMakeLists.txt), from which the engine makes Unreal2.ini and User.ini on a first start. Each is the
@@ -12,16 +15,21 @@ file stops the script.
 """
 import os, re, sys
 here = os.path.dirname(os.path.abspath(__file__))
-cfg = os.path.join(here, '..', '..', 'Engine', 'Config')
+xmp = '--game' in sys.argv and sys.argv[sys.argv.index('--game') + 1] == 'xmp'
+cfg = os.path.join(here, '..', '..', 'Engine', 'Config', *(['xmp'] if xmp else []))
 out_dir = os.path.join(cfg, 'web')
+rel = ('xmp/' if xmp else '') + 'web/'
 FILES = ('Default.ini', 'DefUser.ini')
 
 # (file, section, key, native value expected, web value)
 DELTAS = [
     # A browser has WebGL only: OpenGLDrv runs through gl4es (GL4ESDrv.GL4ESRenderDevice) on the viewport's context.
+    # (XMP's ini names one render device.)
     ('Default.ini', 'Engine.Engine', 'RenderDevice', 'OpenGLDrv.OpenGLRenderDevice', 'GL4ESDrv.GL4ESRenderDevice'),
+] + ([] if xmp else [
     ('Default.ini', 'Engine.Engine', 'GameRenderDevice', 'OpenGLDrv.OpenGLRenderDevice', 'GL4ESDrv.GL4ESRenderDevice'),
     ('Default.ini', 'Engine.Engine', 'WindowedRenderDevice', 'OpenGLDrv.OpenGLRenderDevice', 'GL4ESDrv.GL4ESRenderDevice'),
+]) + [
     # The page's canvas is the window: a browser grants fullscreen to a player's gesture only (the page's own
     # fullscreen control), so the game starts in the canvas.
     ('Default.ini', 'SDL2Drv.SDL2Client', 'StartupFullscreen', 'True', 'False'),
@@ -60,13 +68,13 @@ def main():
         path = os.path.join(out_dir, name)
         have = open(path, 'rb').read() if os.path.exists(path) else b''
         if have == want:
-            print('web/%s is up to date' % name)
+            print(rel + '%s is up to date' % name)
         elif check:
-            print('web/%s is not the native file with the web deltas (run tools/dev/sync-web-ini.py)' % name); bad = 1
+            print(rel + '%s is not the native file with the web deltas (run tools/dev/sync-web-ini.py)' % name); bad = 1
         else:
             tmp = path + '.tmp'
             open(tmp, 'wb').write(want); os.replace(tmp, path)
-            print('web/%s rewritten (%d bytes)' % (name, len(want)))
+            print(rel + '%s rewritten (%d bytes)' % (name, len(want)))
     sys.exit(bad)
 
 main()
