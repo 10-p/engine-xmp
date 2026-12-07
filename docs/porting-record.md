@@ -1602,6 +1602,11 @@ ALAudio (our `ALAudioSubsystem.cpp`) is a later Epic version of the same code.
 - With the test runs' viewport clock fixed ("Validation": the coronas' random numbers), the Raptor drive on
   XMP-Garden agrees between the 32-bit SSE build and the 64-bit build to the last tick: every test line (pawn,
   random state, use) and the final random number, 11510 on both. XMP: yes.
+- XMP's `ScriptedTexture.RenderTarget`, a script `int` in which C++ keeps its `FScriptedRenderTarget*`, joins the native
+  placeholders (`PTRINT`, `UnClass.cpp`; `retail-ptrint.py --xmp` writes it into `EngineClasses.h`). At 64 bits the
+  pointer stored through `&RenderTarget` covered half of `RenderViewport`, and the first frame of a map with a scripted
+  texture crashed in `SetRenderTarget` (BSE RaptorRace 2004's XMP-BSE-Morolod). Check: `ucc-bin verifyclasses` matches
+  every layout; Morolod runs and draws at 64 bits. XMP: yes; retail: its Engine has no ScriptedTexture.
 
 ## Android (Gradle project, JNI bridge, emulator)
 

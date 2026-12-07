@@ -2346,6 +2346,7 @@ static const FNativePlaceholder GNativePlaceholders[] =
 	{ TEXT("Engine"), TEXT("SVehicleWheel"),  TEXT("KContact"),        (INT)sizeof(void*), PH_Member, TEXT("PTRINT") },	// MdtContactGroupID
 	{ TEXT("IpDrv"),  TEXT("MasterServerLink"),   TEXT("LinkPtr"),     (INT)sizeof(void*), PH_Member, TEXT("PTRINT") },	// FServerQueryLink*, FMasterServerUplinkLink*
 	{ TEXT("IpDrv"),  TEXT("MasterServerClient"), TEXT("MSLinkPtr"),   (INT)sizeof(void*), PH_Member, TEXT("PTRINT") },	// FMasterServerClientLink*
+	{ TEXT("Engine"), TEXT("ScriptedTexture"), TEXT("RenderTarget"),   (INT)sizeof(void*), PH_Member, TEXT("PTRINT") },	// FScriptedRenderTarget*
 #endif
 	// Pointers and maps in hand-written declarations (noexport classes and members, typedef'd structs).
 	{ TEXT("Core"),   TEXT("ComponentHandle"), TEXT("buffer"),         (INT)sizeof(void*), PH_Member, NULL },	// FComponentHandle: UComponent*

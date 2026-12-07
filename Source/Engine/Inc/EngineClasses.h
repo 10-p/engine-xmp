@@ -5120,7 +5120,7 @@ public:
 class ENGINE_API UScriptedTexture : public UBitmapMaterial
 {
 public:
-    INT RenderTarget;
+    PTRINT RenderTarget;
     class UViewport* RenderViewport;
     class AActor* Client;
     INT Revision;
