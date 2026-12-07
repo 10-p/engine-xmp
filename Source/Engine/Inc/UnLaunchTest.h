@@ -23,6 +23,7 @@
 		-TESTREALTIME					(native) each tick lasts at least 1/30 s of wall time, so a
 										test run keeps pace with a network game it joins
 		-TESTRANDTRACE=<file>			(Linux, Android; XMP's stock-layout build) every random number's callers, one line each
+										(the web: the scripts' notes and a line per number, with no callers)
 		-TESTCAMERA					with every shot: the camera PlayerCalcView gives, the FOV and the viewport's
 										frame count and size
 		-TESTRANDCHECK					every 10 ticks one random number is logged and the

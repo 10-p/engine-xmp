@@ -1206,17 +1206,11 @@ void UTriangleParticleTemplate::InitParticle( UParticle* &P )
 	Particle->P1->Location = FVector(0,appSin(InitialAng+P01Ang)*P1Dist,appCos(InitialAng+P01Ang)*P1Dist);
 	Particle->P2->Location = FVector(0,appSin(InitialAng-P20Ang)*P2Dist,appCos(InitialAng-P20Ang)*P2Dist);
 
-#if U2_RETAIL
 	// The stock code draws each speed before its direction (UTriangleParticleTemplate::InitParticle 0x1004e2f0,
 	// UTriParticleTemplate::InitParticle 0x1004e9c0): written in two steps, as clang would draw the direction first.
 	{ FLOAT Energy = InitialEnergy.GetRand(); Particle->Velocity     = VRand() * Energy; }
 	{ FLOAT Energy = InitialEnergy.GetRand(); Particle->P1->Velocity = VRand() * Energy; }
 	{ FLOAT Energy = InitialEnergy.GetRand(); Particle->P2->Velocity = VRand() * Energy; }
-#else
-	Particle->Velocity     = VRand() * InitialEnergy.GetRand();
-	Particle->P1->Velocity = VRand() * InitialEnergy.GetRand();
-	Particle->P2->Velocity = VRand() * InitialEnergy.GetRand();
-#endif
 
 	Particle->P1->LifeSpan = Particle->LifeSpan;
 	Particle->P2->LifeSpan = Particle->LifeSpan;
@@ -1372,17 +1366,11 @@ void UTriParticleTemplate::InitParticle( UParticle* &P )
 	Particle->P1      = AdditionalParticles->GetParticle();
 	Particle->P2      = AdditionalParticles->GetParticle();
 
-#if U2_RETAIL
 	// The stock code draws each speed before its direction (UTriangleParticleTemplate::InitParticle 0x1004e2f0,
 	// UTriParticleTemplate::InitParticle 0x1004e9c0): written in two steps, as clang would draw the direction first.
 	{ FLOAT Energy = InitialEnergy.GetRand(); Particle->Velocity     = VRand() * Energy; }
 	{ FLOAT Energy = InitialEnergy.GetRand(); Particle->P1->Velocity = VRand() * Energy; }
 	{ FLOAT Energy = InitialEnergy.GetRand(); Particle->P2->Velocity = VRand() * Energy; }
-#else
-	Particle->Velocity     = VRand() * InitialEnergy.GetRand();
-	Particle->P1->Velocity = VRand() * InitialEnergy.GetRand();
-	Particle->P2->Velocity = VRand() * InitialEnergy.GetRand();
-#endif
 
 	Particle->P1->LifeSpan = Particle->LifeSpan;
 	Particle->P2->LifeSpan = Particle->LifeSpan;

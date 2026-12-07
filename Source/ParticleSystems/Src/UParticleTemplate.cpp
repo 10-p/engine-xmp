@@ -109,7 +109,10 @@ void UParticleTemplate::InitParticle( UParticle* &Particle )
 	FLOAT Speed = PSRound( InitialSpeed.GetRand() );
 	Particle->Velocity    = VRand() * Speed;
 #else
-	Particle->Velocity    = VRand() * InitialSpeed.GetRand();
+	// The speed before the direction, as the stock code draws them: the operands of * have no order of their own, and
+	// wasm32 clang evaluates the direction (a loop drawing a varying number of random numbers) first.
+	FLOAT Speed = InitialSpeed.GetRand();
+	Particle->Velocity    = VRand() * Speed;
 #endif
 	Particle->LifeSpan    = InitialLifeSpan.GetRand();
 	Particle->StasisTimer = StasisTime.GetRand();

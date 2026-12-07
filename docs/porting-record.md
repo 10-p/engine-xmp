@@ -2040,6 +2040,16 @@ glue injected on `Module.UE` (the frontend's `docs/02`, `docs/05`, `docs/10`). R
   frontend's `server-browser-join` (a guest at the title screen opens PLAY ONLINE with the pointer; the Online tab lists
   the host with its map, ping and players, read by OCR; a double click on the row joins it and the host lets it in) and
   the touch tests' menu tap (a tap on PLAY ONLINE opens the browser). XMP: yes; retail: no change.
+- XMP's fixed-tick runs on the web drew another sequence of random numbers than the native 64-bit build's from the
+  first particle: `VRand() * InitialSpeed.GetRand()` (UParticleTemplate::InitParticle) has no order of its own, and
+  where x86-64 clang (FVector returned in registers) draws the speed first, as the stock code does, wasm32 clang (an
+  sret return) draws the direction first, whose loop draws a varying number of numbers. XMP's branch now draws the
+  speed first in two steps, as the retail branch did already, and the triangle templates' two-step form is both games'
+  (it was the retail branch's). The web's `-TESTRANDTRACE` writes the scripts' notes and a line per number (wasm has
+  no return address to name), which `tools/test/randtrace.py` compares with a native trace. Check: the frontend's
+  `xmp-wasm-determinism.spec.js` (XMP-Garden, 1800 ticks: the native run's number, 12854, and its four checkpoints).
+  Open: the bot game (XMP-GardenBotsB3 with XMPBots' game) parts at tick 1901, where a bot picks another path on the
+  web (its own state and its pawn's identical at tick 1900). XMP: yes; retail: no change.
 
 ## Validation: how each target was checked
 

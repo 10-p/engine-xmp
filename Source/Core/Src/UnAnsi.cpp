@@ -261,6 +261,28 @@ static inline void RandTrace()
 		fputc( '\n', GRandTraceFile );
 	}
 }
+#elif defined(__EMSCRIPTEN__)
+// The web: the notes, and a line per random number with no callers (wasm code has no return address to name), so two
+// traces still part at the first note whose run of numbers differs (tools/test/randtrace.py). Flushed at every note:
+// the page reads the file while the engine runs.
+static FILE* GRandTraceFile = NULL;
+CORE_API void appRandTrace( const ANSICHAR* Filename )
+{
+	GRandTraceFile = fopen( Filename, "w" );
+}
+CORE_API void appRandTraceNote( const ANSICHAR* Note )
+{
+	if( GRandTraceFile )
+	{
+		fprintf( GRandTraceFile, "# %s\n", Note );
+		fflush( GRandTraceFile );
+	}
+}
+static inline void RandTrace()
+{
+	if( GRandTraceFile )
+		fputs( "0\n", GRandTraceFile );
+}
 #else
 CORE_API void appRandTrace( const ANSICHAR* Filename ) {}
 CORE_API void appRandTraceNote( const ANSICHAR* Note ) {}
