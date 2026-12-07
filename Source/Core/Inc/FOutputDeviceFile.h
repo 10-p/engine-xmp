@@ -182,14 +182,14 @@ private:
 				if( Len == ARRAY_COUNT(Entry)-1 )
 				{
 					Entry[Len] = 0;
-					__android_log_write( ANDROID_LOG_INFO, "Unreal2", Entry );
+					__android_log_write( ANDROID_LOG_INFO, U2_GAME_NAME, Entry );
 					Len = 0;
 				}
 				Entry[Len++] = ToAnsi( *C );
 			}
 		}
 		Entry[Len] = 0;
-		__android_log_write( ANDROID_LOG_INFO, "Unreal2", Entry );
+		__android_log_write( ANDROID_LOG_INFO, U2_GAME_NAME, Entry );
 	}
 #endif
 };

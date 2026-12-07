@@ -39,8 +39,25 @@ if (abiOnly) {
 // -Parm64NoSimd: the emulator's arm64-v8a (below, the native build's arguments).
 def arm64NoSimd = project.hasProperty('arm64NoSimd')
 
-// What the APK installs into the game folder's System/ before each start (GameActivity): the Android Default.ini and
-// DefUser.ini (Engine/Config/android, BUILD.md "Android").
+// The game (the root CMakeLists' U2_GAME): the one the repository's CMakeLists names, or -Pu2Game=<xmp|retail>. Each
+// game's app: its application id (both install side by side), its label and title, its name (the game folder it
+// looks for and its log tag, as the engine's U2_GAME_NAME), the files "Copy settings and saves" writes back, and the
+// inis the APK installs.
+def cmakeGame = (file("${rootDir}/../CMakeLists.txt").text =~ /set\(U2_GAME "([a-z]+)"/)[0][1]
+def u2Game = (project.findProperty('u2Game') ?: cmakeGame).toString()
+def u2Games = [
+    retail: [id: 'com.unreal2.android', label: 'Unreal II', title: 'UNREAL II', name: 'Unreal2',
+             settings: ['System/Unreal2.ini', 'System/User.ini', 'Save'], config: 'Engine/Config/android'],
+    xmp:    [id: 'com.unreal2.xmp', label: 'Unreal II: XMP', title: 'UNREAL II: XMP', name: 'U2XMP',
+             settings: ['System/U2XMP.ini', 'System/User.ini', 'System/MyU2XMP.ini', 'System/MyUser.ini'],
+             config: 'Engine/Config/xmp/android'],
+]
+def game = u2Games[u2Game]
+if (!game)
+    throw new GradleException("u2Game=${u2Game}: the games are ${u2Games.keySet()}")
+
+// What the APK installs into the game folder's System/ before each start (GameActivity): the game's Android
+// Default.ini and DefUser.ini (Engine/Config/android, Engine/Config/xmp/android; BUILD.md "Android").
 abstract class U2SystemOverlay extends DefaultTask {
     @InputDirectory abstract DirectoryProperty getConfigDir()
     @OutputDirectory abstract DirectoryProperty getOutputDir()
@@ -54,7 +71,7 @@ abstract class U2SystemOverlay extends DefaultTask {
     }
 }
 def u2SystemOverlay = tasks.register('u2SystemOverlay', U2SystemOverlay) {
-    configDir.set(file("${rootDir}/../Engine/Config/android"))
+    configDir.set(file("${rootDir}/../${game.config}"))
     outputDir.set(layout.buildDirectory.dir('generated/unreal2/assets'))
 }
 
@@ -79,7 +96,12 @@ android {
     ndkVersion = '28.2.13676358'
 
     defaultConfig {
-        applicationId = 'com.unreal2.android'
+        applicationId = game.id
+        resValue 'string', 'app_name', game.label
+        buildConfigField 'String', 'GAME_LABEL', "\"${game.label}\""
+        buildConfigField 'String', 'GAME_TITLE', "\"${game.title}\""
+        buildConfigField 'String', 'GAME_NAME', "\"${game.name}\""
+        buildConfigField 'String[]', 'GAME_SETTINGS', '{' + game.settings.collect { "\"${it}\"" }.join(', ') + '}'
         // Android 7: All files access is asked for from Android 11, the storage permission before.
         minSdk = 24
         targetSdk = 34
@@ -92,6 +114,7 @@ android {
                 abiFilters.addAll(u2Abis)
                 def cmakeArgs = [
                     '-DANDROID_STL=c++_shared',
+                    "-DU2_GAME=${u2Game}".toString(),
                     "-DFETCHCONTENT_SOURCE_DIR_SDL2=${sdl2Dir}".toString(),
                 ]
                 // The engine optimised in every variant (the Gradle debug variant would build it at -O0);
@@ -150,6 +173,10 @@ android {
 
     // The libraries extracted to the file system at install, as dlopen of libopenal.so by name expects.
     packaging { jniLibs { useLegacyPackaging = true } }
+    buildFeatures {
+        buildConfig = true
+        resValues = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

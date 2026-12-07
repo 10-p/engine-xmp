@@ -3,9 +3,9 @@
 
     <uses-feature android:glEsVersion="0x00020000" android:required="true" />
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Only for running the game in place from shared storage outside the app's own folder (/sdcard/Unreal2,
-         an SD card's Unreal2): All files access, asked for then. A folder chosen with the folder picker and
-         copied into internal storage, or an Unreal2 folder in Android/data/com.unreal2.android/files, needs none. -->
+    <!-- Only for running the game in place from shared storage outside the app's own folder (/sdcard/<game>,
+         an SD card's <game>; the game's name, Unreal2 or U2XMP): All files access, asked for then. A folder chosen with the folder picker and
+         copied into internal storage, or the game folder in the app's own Android/data/<application id>/files, needs none. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <!-- The same on Android 10 and earlier (API <= 29), where MANAGE_EXTERNAL_STORAGE does not exist:
          these runtime permissions, asked for at the same point. Superseded on API 30+. -->
@@ -21,7 +21,7 @@
         android:extractNativeLibs="true">
 
         <!-- Launcher: where the game folder is (the internal copy, made from a folder chosen with the
-             folder picker, or an Unreal2 folder in place), copying and clearing the internal copy; starts the
+             folder picker, or the game folder in place), copying and clearing the internal copy; starts the
              game process. -->
         <activity
             android:name=".MainActivity"

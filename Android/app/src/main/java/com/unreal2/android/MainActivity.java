@@ -47,11 +47,11 @@ import java.util.Locale;
  * Launcher: which game folder the game runs from, and getting the game into it.
  *
  * The engine reads its game folder by path. Internal storage (app-private /data, {@code getFilesDir()},
- * fast, deleted with the app) needs no permission: "Choose the Unreal2 folder" opens Android's folder
+ * fast, deleted with the app) needs no permission: "Choose the <game> folder" opens Android's folder
  * picker, which gives the app that folder only, and "Copy to internal storage" copies it in (only what is
- * new or changed; with no folder chosen yet it opens the picker first). A Unreal2 folder in the app's own
- * folder on a volume (Android/data/com.unreal2.android/files/Unreal2) is read in place without permission
- * too; running in place from anywhere else on shared storage (/sdcard/Unreal2, an SD card's Unreal2) needs
+ * new or changed; with no folder chosen yet it opens the picker first). The game folder in the app's own
+ * folder on a volume (Android/data/<application id>/files/<game>) is read in place without permission
+ * too; running in place from anywhere else on shared storage (/sdcard/<game>, an SD card's <game>) needs
  * All files access (Android 11 and later; the storage permission before that): starting from there
  * without it asks to allow it or to copy the game to internal storage instead. "Clear internal storage"
  * deletes the internal copy; "Copy settings and saves" writes the internal copy's inis and saves back to
@@ -67,7 +67,7 @@ import java.util.Locale;
  * the same pattern as GameActivity's touch overlay.
  */
 public class MainActivity extends Activity {
-    private static final String TAG = "Unreal2";
+    private static final String TAG = BuildConfig.GAME_NAME;
     private static final int COUNTDOWN_SECS = 10;
     private static final int REQ_STORAGE_PERMISSION = 1;
     private static final int REQ_PICK_FOLDER = 2;
@@ -80,7 +80,7 @@ public class MainActivity extends Activity {
     private static final String PREF_GYRO_YAW = "gyroYawScale";
     private static final String PREF_GYRO_PITCH = "gyroPitchScale";
     // The game's own settings and saves, relative to the game folder.
-    private static final String[] SETTINGS_AND_SAVES = { "System/Unreal2.ini", "System/User.ini", "Save" };
+    private static final String[] SETTINGS_AND_SAVES = BuildConfig.GAME_SETTINGS;
 
     private boolean launcherShown = false;
     private boolean opRunning = false;
@@ -158,7 +158,7 @@ public class MainActivity extends Activity {
         scroll.addView(col);
 
         TextView title = new TextView(this);
-        title.setText("UNREAL II");
+        title.setText(BuildConfig.GAME_TITLE);
         title.setTextColor(0xFFE8B34A);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f);
         title.setGravity(Gravity.CENTER);
@@ -174,7 +174,7 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { launchGame(); }
         });
 
-        // Storage picker: unchecked (left) = internal storage, checked (right) = the Unreal2 folder in place.
+        // Storage picker: unchecked (left) = internal storage, checked (right) = the game folder in place.
         TextView pick = new TextView(this);
         pick.setText("Run the game from:");
         pick.setTextColor(0xFFB8BCC2);
@@ -214,7 +214,7 @@ public class MainActivity extends Activity {
         progressBar.setVisibility(View.GONE);
         col.addView(progressBar, wide(dp(12)));
 
-        pickButton = mkButton(col, "Choose the Unreal2 folder…");
+        pickButton = mkButton(col, "Choose the " + BuildConfig.GAME_NAME + " folder…");
         pickButton.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { pickFolder(); }
         });
@@ -229,7 +229,7 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { doClearInternal(); }
         });
 
-        exportButton = mkButton(col, "Copy settings and saves to the Unreal2 folder");
+        exportButton = mkButton(col, "Copy settings and saves to the " + BuildConfig.GAME_NAME + " folder");
         exportButton.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { doExportSettings(); }
         });
@@ -242,8 +242,9 @@ public class MainActivity extends Activity {
         hint.setTextColor(0xFF6E747C);
         hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
         hint.setPadding(0, dp(26), 0, 0);
-        hint.setText("Choose the Unreal2 folder (on the device or an SD card) and copy it to internal storage for the "
-                + "fastest loading. Playing from the Unreal2 folder directly needs access to all files.");
+        hint.setText("Choose the " + BuildConfig.GAME_NAME + " folder (on the device or an SD card) and copy it to internal "
+                + "storage for the fastest loading. Playing from the " + BuildConfig.GAME_NAME + " folder directly needs "
+                + "access to all files.");
         col.addView(hint);
 
         setContentView(scroll);
@@ -279,7 +280,7 @@ public class MainActivity extends Activity {
     }
 
     private void applyStorageSwitchText() {
-        storageSwitch.setText(storageSwitch.isChecked() ? "Unreal2 folder (slower)" : "Internal storage (fast)");
+        storageSwitch.setText(storageSwitch.isChecked() ? BuildConfig.GAME_NAME + " folder (slower)" : "Internal storage (fast)");
     }
 
     // ---- the touch move stick -------------------------------------------------------------------
@@ -486,11 +487,11 @@ public class MainActivity extends Activity {
         if (opRunning || gameLaunched) return; // don't launch mid-copy, and never twice (countdown+tap race)
         String mode = storageSwitch.isChecked() ? GameActivity.MODE_EXTERNAL : GameActivity.MODE_INTERNAL;
         if (GameActivity.MODE_INTERNAL.equals(mode)) {
-            // Internal selected but no local copy: tell the user rather than silently booting the Unreal2
+            // Internal selected but no local copy: tell the user rather than silently booting the game
             // folder (resolveDataRoot still has that fallback as a defensive net for a cold recents relaunch).
             if (!GameActivity.hasGameTree(GameActivity.internalRoot(this))) {
                 cancelCountdown(true);
-                showMessage("There's no game in internal storage yet. Copy it from the Unreal2 folder first.");
+                showMessage("There's no game in internal storage yet. Copy it from the " + BuildConfig.GAME_NAME + " folder first.");
                 return;
             }
         } else {
@@ -529,7 +530,7 @@ public class MainActivity extends Activity {
         // Deliberately not finish() -- Back from the game returns to this launcher.
     }
 
-    // ---- access to the Unreal2 folder in place ---------------------------------------------------
+    // ---- access to the game folder in place -----------------------------------------------------
 
     /** All files access (Android 11 and later); the storage permission before that. */
     private boolean hasAllFilesAccess() {
@@ -538,14 +539,14 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * Playing in place from the Unreal2 folder needs All files access; copying the game to internal storage
+     * Playing in place from the game folder needs All files access; copying the game to internal storage
      * does not. Allow access opens the system's page for it (the permission dialog before Android 11), and
      * the game starts when the player comes back with it on.
      */
     private void askAllFilesAccess() {
         new AlertDialog.Builder(this)
                 .setTitle("Allow access to all files?")
-                .setMessage("To play from the Unreal2 folder, Unreal II needs access to all files. Or copy the game to "
+                .setMessage("To play from the " + BuildConfig.GAME_NAME + " folder, " + BuildConfig.GAME_LABEL + " needs access to all files. Or copy the game to "
                         + "internal storage — no access needed.")
                 .setNeutralButton("Copy to internal storage", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) { doCopyToInternal(); }
@@ -597,10 +598,10 @@ public class MainActivity extends Activity {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-        // Opens at /sdcard/Unreal2 when it exists.
+        // Opens at /sdcard/<game> when it exists.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             i.putExtra(DocumentsContract.EXTRA_INITIAL_URI,
-                    DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Unreal2"));
+                    DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:" + BuildConfig.GAME_NAME));
         }
         try {
             startActivityForResult(i, REQ_PICK_FOLDER);
@@ -630,16 +631,16 @@ public class MainActivity extends Activity {
             @Override public void run() {
                 final boolean ok = Storage.isGameTree(getContentResolver(), tree);
                 ui.post(new Runnable() { @Override public void run() {
-                    if (!ok) showMessage("That folder doesn't contain the game (no System/Core.u). Choose the Unreal2 folder.");
+                    if (!ok) showMessage("That folder doesn't contain the game (no System/Core.u). Choose the " + BuildConfig.GAME_NAME + " folder.");
                     else if (copy) doCopyToInternal();
-                    else showMessage("Unreal2 folder chosen: " + folderName(tree));
+                    else showMessage(BuildConfig.GAME_NAME + " folder chosen: " + folderName(tree));
                     refreshStatusAsync();
                 } });
             }
         }, "unreal2-check").start();
     }
 
-    /** "Unreal2 (shared storage)", "Unreal2 (SD card 3434-D61F)": a tree's document id is volume:path. */
+    /** "U2XMP (shared storage)", "U2XMP (SD card 3434-D61F)": a tree's document id is volume:path. */
     private static String folderName(Uri tree) {
         String id = DocumentsContract.getTreeDocumentId(tree);
         int colon = id.indexOf(':');
@@ -670,7 +671,7 @@ public class MainActivity extends Activity {
                 if (tree != null) {
                     err = Storage.isGameTree(getContentResolver(), tree)
                             ? Storage.syncFromTree(getContentResolver(), tree, dst, throttledListener())
-                            : "Unreal II can't read the chosen folder anymore. Choose the Unreal2 folder again.";
+                            : BuildConfig.GAME_LABEL + " can't read the chosen folder anymore. Choose the " + BuildConfig.GAME_NAME + " folder again.";
                 } else {
                     err = Storage.syncTree(src, dst, throttledListener());
                 }
@@ -720,7 +721,7 @@ public class MainActivity extends Activity {
             return;
         }
         if (tree == null && !GameActivity.hasGameTree(external)) {
-            showMessage("Choose the Unreal2 folder first.");
+            showMessage("Choose the " + BuildConfig.GAME_NAME + " folder first.");
             return;
         }
         startOp("Copying settings and saves…");
@@ -817,8 +818,8 @@ public class MainActivity extends Activity {
                         : "needs access to all files";
                 final String s = "Internal storage free: " + Storage.human(free) + '\n'
                         + "Internal copy: " + (intReady ? Storage.human(Storage.dirSize(internal)) + "  " + internal : "none") + '\n'
-                        + "Chosen Unreal2 folder: " + chosen + '\n'
-                        + "Unreal2 folder, in place: " + inPlace;
+                        + "Chosen " + BuildConfig.GAME_NAME + " folder: " + chosen + '\n'
+                        + BuildConfig.GAME_NAME + " folder, in place: " + inPlace;
                 ui.post(new Runnable() { @Override public void run() { statusText.setText(s); } });
             }
         }, "unreal2-status").start();

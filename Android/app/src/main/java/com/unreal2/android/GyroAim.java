@@ -27,7 +27,7 @@ import java.util.Locale;
  * combined turn and twist.
  */
 final class GyroAim implements SensorEventListener {
-    private static final String TAG = "Unreal2";
+    private static final String TAG = BuildConfig.GAME_NAME;
 
     /** The launcher's settings: whether gyro aiming is on, and the two sensitivities. Absent: off, 1 and 1. */
     static final String EXTRA_GYRO_AIM = "com.unreal2.android.GYRO_AIM";

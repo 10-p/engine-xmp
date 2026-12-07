@@ -27,7 +27,7 @@ static void* AndroidStdioLogThread( void* )
 			Count--;
 		Buffer[Count] = 0;
 		if( Count > 0 )
-			__android_log_write( ANDROID_LOG_INFO, "Unreal2-stdio", Buffer );
+			__android_log_write( ANDROID_LOG_INFO, U2_GAME_NAME "-stdio", Buffer );
 	}
 	return NULL;
 }
@@ -53,9 +53,9 @@ extern "C" __attribute__((visibility("default"))) int SDL_main( int argc, char* 
 {
 	AndroidRedirectStdioToLogcat();
 	// SDLActivity names the program "app_process"; the launcher names the game's ini and log after the program
-	// (appPackage), so the game's name stands in: Unreal2.ini, Unreal2.log. A copy of the list: SDL frees its
-	// own strings after the return.
-	static char Program[] = "Unreal2";
+	// (appPackage), so the game's name stands in: Unreal2.ini, Unreal2.log (U2XMP.ini, U2XMP.log). A copy of the
+	// list: SDL frees its own strings after the return.
+	static char Program[] = U2_GAME_NAME;
 	char** Args = (char**)malloc( (argc + 1) * sizeof(char*) );
 	if( !Args )
 		return 1;

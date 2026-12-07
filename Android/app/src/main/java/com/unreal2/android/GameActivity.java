@@ -27,10 +27,10 @@ import java.util.Locale;
 import org.libsdl.app.SDLActivity;
 
 /**
- * Unreal II game process (SDL), launched by MainActivity in the ":game" process, which ends with the game
+ * The game process (SDL), launched by MainActivity in the ":game" process, which ends with the game
  * ({@link #onDestroy}: the engine starts once per process). Before SDL starts
  * SDL_main we set the engine's basedir env + cwd so it reads the game folder the launcher chose: the
- * app's internal copy, or an Unreal2 folder on shared storage read in place.
+ * app's internal copy, or the game folder (BuildConfig.GAME_NAME: Unreal2, U2XMP) on shared storage read in place.
  *
  * Touch input: after SDL builds its surface a full-screen {@link TouchOverlayView} is laid
  * on top. It draws the on-screen controls and, during gameplay, feeds the engine through the JNI
@@ -39,13 +39,13 @@ import org.libsdl.app.SDLActivity;
  * state (a paused level), published via {@link #nativeIsMenuVisible()}.
  */
 public class GameActivity extends SDLActivity {
-    private static final String TAG = "Unreal2";
+    private static final String TAG = BuildConfig.GAME_NAME;
     private static boolean bridgeLoaded = false;
 
     // Storage-mode selection. MainActivity's launcher puts one of these on the launch Intent;
     // resolveDataRoot() reads it (before super.onCreate) to pick which tree to boot.
-    //   internal = app-private /data (getFilesDir()/Unreal2) -- fast, non-FUSE, but wiped on uninstall.
-    //   external = the slow FUSE tree (/sdcard/Unreal2 or a physical SD card) -- the complete game.
+    //   internal = app-private /data (getFilesDir()/<game>) -- fast, non-FUSE, but wiped on uninstall.
+    //   external = the slow FUSE tree (/sdcard/<game> or a physical SD card) -- the complete game.
     static final String EXTRA_STORAGE_MODE = "com.unreal2.android.STORAGE_MODE";
     static final String MODE_INTERNAL = "internal";
     static final String MODE_EXTERNAL = "external";
@@ -82,8 +82,8 @@ public class GameActivity extends SDLActivity {
         return Math.max(0f, Math.min(Math.min(MOVE_DEAD_ZONE_MAX_DP, fullTiltDp - 1f), dp));
     }
 
-    /** App-private fast game root: {@code getFilesDir()/Unreal2} (same path in both processes). */
-    static File internalRoot(Context ctx) { return new File(ctx.getFilesDir(), "Unreal2"); }
+    /** App-private fast game root: {@code getFilesDir()/<game>} (same path in both processes). */
+    static File internalRoot(Context ctx) { return new File(ctx.getFilesDir(), BuildConfig.GAME_NAME); }
 
     /**
      * A dir is a usable game root iff its {@code System/} holds the engine's first package. A file, not
@@ -225,7 +225,7 @@ public class GameActivity extends SDLActivity {
     }
 
     /**
-     * Locate the Unreal II game tree, honoring the storage choice on the launch Intent
+     * Locate the game tree, honoring the storage choice on the launch Intent
      * ({@link #EXTRA_STORAGE_MODE}, read before super.onCreate):
      *   - {@code internal} -> app-private {@link #internalRoot} if it holds a game tree, else fall
      *     through to the external auto-detect (graceful: an empty internal copy still boots off the card).
@@ -257,14 +257,14 @@ public class GameActivity extends SDLActivity {
     }
 
     /**
-     * The external (slow FUSE) game tree. Prefer internal primary storage (/sdcard/Unreal2 -- emulator
+     * The external (slow FUSE) game tree. Prefer internal primary storage (/sdcard/<game> -- emulator
      * + phones with room), else scan secondary volumes (a physical SD card): derive each volume root from
-     * the app's external-files dirs and look for &lt;volume&gt;/Unreal2, then the app-specific
-     * &lt;...&gt;/files/Unreal2 (the one place that needs no permission). Static so MainActivity's
+     * the app's external-files dirs and look for &lt;volume&gt;/&lt;game&gt;, then the app-specific
+     * &lt;...&gt;/files/&lt;game&gt; (the one place that needs no permission). Static so MainActivity's
      * launcher uses the exact same source for copy-to-internal and the external-size readout.
      */
     static File resolveExternalRoot(Context ctx) {
-        File primary = new File(Environment.getExternalStorageDirectory(), "Unreal2");
+        File primary = new File(Environment.getExternalStorageDirectory(), BuildConfig.GAME_NAME);
         if (hasGameTree(primary)) {
             Log.i(TAG, "external root (internal primary): " + primary);
             return primary;
@@ -276,13 +276,13 @@ public class GameActivity extends SDLActivity {
                 File vol = appDir;
                 for (int i = 0; i < 4 && vol != null; i++) vol = vol.getParentFile();
                 if (vol != null) {
-                    File atRoot = new File(vol, "Unreal2");
+                    File atRoot = new File(vol, BuildConfig.GAME_NAME);
                     if (hasGameTree(atRoot)) {
                         Log.i(TAG, "external root (secondary volume): " + atRoot);
                         return atRoot;
                     }
                 }
-                File inApp = new File(appDir, "Unreal2");
+                File inApp = new File(appDir, BuildConfig.GAME_NAME);
                 if (hasGameTree(inApp)) {
                     Log.i(TAG, "external root (app-specific dir): " + inApp);
                     return inApp;
@@ -291,7 +291,7 @@ public class GameActivity extends SDLActivity {
         } catch (Throwable t) {
             Log.w(TAG, "secondary-volume data-root scan failed", t);
         }
-        Log.w(TAG, "no Unreal2/System found on any volume; defaulting to " + primary);
+        Log.w(TAG, "no " + BuildConfig.GAME_NAME + "/System found on any volume; defaulting to " + primary);
         return primary;
     }
 
@@ -305,7 +305,7 @@ public class GameActivity extends SDLActivity {
 
     @Override
     protected String[] getArguments() {
-        // Engine writes (Unreal2.log, Unreal2.ini, User.ini, config flush) land in the cwd
+        // Engine writes (the game's log and inis, config flush) land in the cwd
         // (<dataRoot>/System), the engine's default; "-usehomedir" would redirect them to $HOME (the
         // app's, set in the JNI bridge), which nothing on Android wants.
         //

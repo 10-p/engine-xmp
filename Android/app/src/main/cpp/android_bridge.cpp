@@ -14,7 +14,11 @@
 #include <cstdio>
 #include <cstring>
 
+#if U2_RETAIL
 #define LOG_TAG "Unreal2Bridge"
+#else
+#define LOG_TAG "U2XMPBridge"
+#endif
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 

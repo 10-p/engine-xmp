@@ -110,6 +110,13 @@
 	#define RETAIL_LAYOUT(x)
 #endif
 
+// The game's own name for its program, ini and log (Unreal2.ini, U2XMP.ini), and its Android log tag.
+#if U2_RETAIL
+	#define U2_GAME_NAME "Unreal2"
+#else
+	#define U2_GAME_NAME "U2XMP"
+#endif
+
 /*-----------------------------------------------------------------------------
 	The End.
 -----------------------------------------------------------------------------*/
