@@ -76,7 +76,11 @@ void FArchiveUI::Fixup()
 	*this << Pairs;
 	if( IsLoading() )
 	{
+#if U2_RETAIL
 		GetEventScopeTable().Empty();
+#else
+		// (CE UI.dll 0x1007c6d0) The file's event scopes are added to the ones other files registered.
+#endif
 		for(INT i=0;i<Pairs.Num();i++)
 		{
 			UComponent* C = GetGConsole()->Root->GetComponent(Pairs(i).Value);

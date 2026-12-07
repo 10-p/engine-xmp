@@ -119,6 +119,7 @@ void							DeVar( FString &S, SectionData Section );
 #define DECLARE_NEXT_TOKEN_LOCALIZED_OPTX(name,def)			FString      name = def; if( *ParseText!=TEXT("") ) name = NEXT_TOKEN_LOCALIZED;
 #define DECLARE_NEXT_TOKEN_IMAGE_OPTX(name,def)				FImage*      name = def; if( *ParseText!=TEXT("") ) name = NEXT_TOKEN_IMAGE;
 
+#if U2_RETAIL
 #define DECLARE_NEXT_TOKEN_SCOPED_EVENT \
 	FString ScopedEvent = NEXT_TOKEN; \
 	FString ScopeStr = FString(TEXT("Root")); \
@@ -127,6 +128,19 @@ void							DeVar( FString &S, SectionData Section );
 	NOTE(GetEventScopeTable().Dump(*GLog)); \
 	UComponent* Scope = GetEventScopeTable().FindRef(ScopeStr); \
 	uiEvent Event = GetEvent(EventStr);
+#else
+// (CE UI.dll 0x10059a60) An event's scope must be registered: a missing one stops the game, naming the rest of the line.
+#define DECLARE_NEXT_TOKEN_SCOPED_EVENT \
+	FString ScopedEvent = NEXT_TOKEN; \
+	FString ScopeStr = FString(TEXT("Root")); \
+	FString EventStr = ScopedEvent; \
+	ScopedEvent.Split(TEXT("."),&ScopeStr,&EventStr); \
+	NOTE(GetEventScopeTable().Dump(*GLog)); \
+	UComponent* Scope = GetEventScopeTable().FindRef(ScopeStr); \
+	uiEvent Event = GetEvent(EventStr); \
+	if( !Scope ) \
+		appErrorf( TEXT("Cannot find scope for Event!  (%s)"), **ParseText );
+#endif
 
 static inline void SplitNewline( FString &Text, FString &Main, FString &Overrides )
 {

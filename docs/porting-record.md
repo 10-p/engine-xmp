@@ -2481,3 +2481,10 @@ glue injected on `Module.UE` (the frontend's `docs/02`, `docs/05`, `docs/10`). R
   the menus). The other 57 are 3239's code built against the ported headers (accessor and lock bits, the
   serializer's checks, the renderer's extra arguments, default properties). Check: the UI.dll swapped into CE under
   wine exports XMP-Garden as CE's and draws the same HUD. XMP: yes; retail: no change.
+- The four UI functions the internal comparison left unread: `FArchiveUI::Fixup` (CE UI.dll 0x1007c6d0) adds a
+  loaded UI file's event scopes to the ones other files registered (3239's emptied the table first); a scoped
+  event whose scope is not registered stops the game, naming the rest of its line (`ImportUI.h`, CE 0x10059a60:
+  "Cannot find scope for Event!"); UMoveHandle's class factory (CE 0x100a9d70) is CE's compiler not inlining the
+  same `CreateComponent`; the expression evaluators' "Unknown node type" warning (nine handlers in CE's UI.dll) is
+  a log line of FEAST's grammar code, not ported. Check: CE's menus and HUD load natively without the error, and
+  the Raptor drive ends where it did. XMP: yes; retail: no change.
