@@ -1564,6 +1564,9 @@ ALAudio (our `ALAudioSubsystem.cpp`) is a later Epic version of the same code.
   camera line to the end, and in the random state up to tick 2100, where two runs of the 32-bit SSE build already
   part from each other (something tied to the wall clock draws numbers there).
   XMP: yes; retail: its views of the changed files are the same but for the natively shared packing and allocator.
+- With the test runs' viewport clock fixed ("Validation": the coronas' random numbers), the Raptor drive on
+  XMP-Garden agrees between the 32-bit SSE build and the 64-bit build to the last tick: every test line (pawn,
+  random state, use) and the final random number, 11510 on both. XMP: yes.
 
 ## Android (Gradle project, JNI bridge, emulator)
 
