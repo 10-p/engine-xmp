@@ -189,7 +189,8 @@ game as a tap. Natively, `VIRTUALPAD ATTACH | DETACH | BUTTON <name> <0|1> | AXI
 virtual pad (SDL's button and axis names; axes -32768 to 32767, triggers 0 to 32767), so a test run checks the pad
 with `-TESTEXEC=`. A user ini keeps the `Joy` keys it has (the launcher adds only those it lacks): the Community
 Edition's own `User.ini` has every one of them, bound for DirectInput's joystick (`JoyY` inverted, `JoyV` turning,
-`JoyU` empty), which the pad's sticks do not follow.
+`JoyU` empty), which the pad's sticks do not follow: native run trees (`tools/dev/mkrun-xmp.sh`) take XMP's
+`DefUser.ini` as their `User.ini`, and the web and Android make `User.ini` from it.
 
 ### Run trees
 

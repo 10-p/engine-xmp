@@ -11,7 +11,8 @@
 #           links them); U2XMP.ini names the OpenGL renderer (the programs put the SDL2 client in the Windows
 #           client's place at start, with its section's settings), with the renderer's options as the
 #           shipped ini sets D3DDrv's (the driver's own defaults are antialiasing, 16x anisotropy and cubic lightmap
-#           filtering), and StartupFullscreen=False: the game opens its window
+#           filtering), and StartupFullscreen=False: the game opens its window; User.ini is XMP's DefUser.ini (the
+#           game pad's bindings)
 # msvcabi:  U2XMP.exe, UCC.exe and the fourteen DLLs of the stock-layout build (<repo>/build-msvcabi), with the
 #           libraries the game folder has that have no source (OpenAL, expat, the force feedback runtime)
 # prebuilt: the game folder's own Windows binaries, the reference to compare against
@@ -21,7 +22,7 @@
 # bot package (<work>/XMPBots-Beta3-2/XMPBots-Beta3-2, which needs the Community Edition); their script packages
 # are offered to clients ([Engine.GameEngine] ServerPackages).
 set -eu
-[ $# -ge 2 ] || { sed -n 2,17p "$0"; exit 2; }
+[ $# -ge 2 ] || { sed -n 2,23p "$0"; exit 2; }
 name=$1; kind=$2; shift 2
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 work=$(cd "$repo/.." && pwd)
@@ -105,6 +106,9 @@ DetailTexMipBias=0.800000
 NumAASamples=0
 UseBicubicLightmaps=False
 INI
+    # The player's settings as XMP's defaults have them: the Community Edition's User.ini with the game pad's
+    # bindings in place of its DirectInput joystick's (Engine/Config/xmp/DefUser.ini).
+    cp --remove-destination "$repo/Engine/Config/xmp/DefUser.ini" User.ini
     for f in u2xmp-bin ucc-bin libopenal.so libopenal.so.1; do
       rm -f "$f"
       [ -e "$build/$f" ] || continue
