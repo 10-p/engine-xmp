@@ -4138,16 +4138,14 @@ FScopeCriticalSection::~FScopeCriticalSection()
 }
 
 /*-----------------------------------------------------------------------------
-	File Streaming (UnVcWin32.cpp's PC version on stdio). The retail game streams its music and speech as Ogg
-	(ALAudio: ST_Ogg, ST_OggLooping; the stock Core.dll imports vorbisfile), so U2_RETAIL has those cases too.
+	File Streaming (UnVcWin32.cpp's PC version on stdio). The games stream their music and speech as Ogg
+	(ALAudio: ST_Ogg, ST_OggLooping; the stock Core.dll imports vorbisfile), and these streams do too.
 -----------------------------------------------------------------------------*/
 
-#if U2_RETAIL
 #pragma pack (push,8)
 #include "vorbis/codec.h"
 #include "vorbis/vorbisfile.h"
 #pragma pack (pop)
-#endif
 
 #if !defined(__EMSCRIPTEN__)
 static pthread_t FileStreamingThreadId;
@@ -4250,7 +4248,6 @@ UBOOL FFileStream::Read( INT StreamId, INT Bytes )
 					Streams[StreamId].EndOfFile = 1;
 				return RetVal;
 			}
-#if U2_RETAIL
 			case ST_Ogg:
 			case ST_OggLooping:
 			{
@@ -4282,7 +4279,6 @@ UBOOL FFileStream::Read( INT StreamId, INT Bytes )
 				}
 				return true;
 			}
-#endif
 			default:
 				return false;
 		}
@@ -4311,7 +4307,6 @@ UBOOL FFileStream::Create( INT StreamId, const TCHAR* Filename )
 				return true;
 			}
 		}
-#if U2_RETAIL
 		case ST_Ogg:
 		case ST_OggLooping:
 		{
@@ -4326,7 +4321,6 @@ UBOOL FFileStream::Create( INT StreamId, const TCHAR* Filename )
 			Streams[StreamId].Handle = Handle;
 			return true;
 		}
-#endif
 		default:
 			return false;
 	}
@@ -4345,7 +4339,6 @@ UBOOL FFileStream::Destroy( INT StreamId )
 			Streams[StreamId].Used		= 0;
 			return true;
 		}
-#if U2_RETAIL
 		case ST_Ogg:
 		case ST_OggLooping:
 		{
@@ -4357,7 +4350,6 @@ UBOOL FFileStream::Destroy( INT StreamId )
 			Streams[StreamId].Used		= 0;
 			return true;
 		}
-#endif
 		default:
 			return false;
 	}

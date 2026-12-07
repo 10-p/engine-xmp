@@ -1359,6 +1359,12 @@ ALAudio (our `ALAudioSubsystem.cpp`) is a later Epic version of the same code.
   one's), is asked of OpenAL Soft on or off where the library has `ALC_SOFT_HRTF`, with `ALC_STEREO_HRTF_SOFT` when
   on; for the frontend's "Headphone audio" switch, as engine-ut2004's. Check, native64 m01a with the null backend:
   `UseHRTF=True` logs "HRTF requested" and "HRTF is ACTIVE", without it "off" and "inactive". XMP: no.
+- XMP's music: its ALAudio streams every `.ogg` (the songs, `SF_Streaming` sounds) through `GFileStream` as
+  ST_Ogg/ST_OggLooping, and UnVcWin32.cpp has those cases for both games, but `UnUnix.cpp` had them for the retail
+  game only (S4b), so natively XMP's songs could not be streamed. The Ogg cases (and the vorbis includes) are now
+  the native streams' for both games (Core already links ogg and vorbis for both). Check, native64: the main menu
+  opens `../Music/Resolution.ogg` and OpenAL Soft's wave backend records 30 s of the song in a real-time run.
+  XMP: yes; retail: the same code.
 
 ## 64-bit (LP64)
 
