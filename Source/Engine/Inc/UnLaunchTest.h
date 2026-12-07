@@ -14,9 +14,12 @@
 										"KEYUP <n>", "AXIS <n> <delta>" moves axis n
 										(IK_MouseX...) by delta, "USE <Class>" makes the
 										player use the nearest actor of that class as if
-										looking at it ("USE" alone is the console's) (the
-										last switch: it runs to the end of the command line)
+										looking at it (a network client turns to it and uses
+										it three ticks later; "USE" alone is the console's)
+										(the last switch: it runs to the end of the command line)
 		-TESTEXIT=<frame>				leave the game at that tick
+		-TESTREALTIME					(native) each tick lasts at least 1/30 s of wall time, so a
+										test run keeps pace with a network game it joins
 		-TESTRANDTRACE=<file>			(Linux, Android; XMP's stock-layout build) every random number's callers, one line each
 		-TESTCAMERA					with every shot: the camera PlayerCalcView gives, the FOV and the viewport's
 										frame count and size
@@ -100,6 +103,8 @@ struct FLaunchTestRun
 	TArray<INT>		ReleaseKeys;
 	UBOOL			RandCheck;
 	UBOOL			CameraLog;
+	UBOOL			RealTime;
+	INT				UseFrame;
 	INT				PawnTicks;
 	INT				RandTickFirst, RandTickLast;
 	UBOOL			PawnTerrainDone;
@@ -114,7 +119,7 @@ struct FLaunchTestRun
 	DWORD			TraceStart[3];
 
 	FLaunchTestRun()
-	:	Enabled(0), Frame(0), ExitFrame(0), RandCheck(0), CameraLog(0), PawnTicks(0), PawnTerrainDone(0), ProbeFirst(0), ProbeLast(-1), ProbeState(0), RandTickFirst(0), RandTickLast(-1),
+	:	Enabled(0), Frame(0), ExitFrame(0), RandCheck(0), CameraLog(0), RealTime(0), UseFrame(0), PawnTicks(0), PawnTerrainDone(0), ProbeFirst(0), ProbeLast(-1), ProbeState(0), RandTickFirst(0), RandTickLast(-1),
 		TraceFirst(0), TraceLast(-1), TraceDelta(0,0,0), TraceHasStart(0)
 	{}
 
@@ -277,6 +282,7 @@ struct FLaunchTestRun
 #endif
 		RandCheck = ParseParam( appCmdLine(), TEXT("TESTRANDCHECK") );
 		CameraLog = ParseParam( appCmdLine(), TEXT("TESTCAMERA") );
+		RealTime = ParseParam( appCmdLine(), TEXT("TESTREALTIME") );
 		Parse( appCmdLine(), TEXT("TESTPAWN="), PawnTicks );
 		const TCHAR* RT = appStrfind( appCmdLine(), TEXT("TESTRANDTICKS=") );
 		if( RT )
@@ -475,6 +481,15 @@ struct FLaunchTestRun
 		debugf( TEXT("TestRun: tick %i use %s"), Frame, Target ? Target->GetName() : TEXT("none") );
 		if( !Target )
 			return;
+		// A network client: the server uses what it sees the player look at, so the player turns to the actor and,
+		// once the server has had the turn, uses as the console does.
+		if( PC->Role < ROLE_Authority )
+		{
+			FVector Eye = PC->Pawn ? PC->Pawn->Location + FVector(0,0,PC->Pawn->BaseEyeHeight) : PC->Location;
+			PC->Rotation = (Target->Location - Eye).Rotation();
+			UseFrame = Frame + 3;
+			return;
+		}
 		FName NotifyUse( TEXT("NotifyUse"), FNAME_Find ), OnUse( TEXT("OnUse"), FNAME_Find );
 		UFunction* Notify = PC->Pawn && NotifyUse!=NAME_None ? PC->Pawn->FindFunction( NotifyUse ) : NULL;
 		if( Notify )
@@ -517,6 +532,11 @@ struct FLaunchTestRun
 		for( INT i=0; i<ReleaseKeys.Num() && Viewport; i++ )
 			Engine->InputEvent( Viewport, (EInputKey)ReleaseKeys(i), IST_Release );
 		ReleaseKeys.Empty();
+		if( UseFrame && Frame>=UseFrame && Viewport )
+		{
+			UseFrame = 0;
+			Viewport->Exec( TEXT("use"), *GLog );
+		}
 		for( INT i=0; i<ExecFrames.Num(); i++ )
 		{
 			if( ExecFrames(i)!=Frame || !Viewport )

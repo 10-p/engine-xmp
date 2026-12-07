@@ -509,6 +509,9 @@ static void MainLoop( UEngine* Engine )
 				appSleep( Max(0.f,Delta) );
 			}
 		}
+		// -TESTREALTIME: a test run's fixed ticks at the wall clock's pace.
+		else if( GTestRun.Enabled && GTestRun.RealTime )
+			appSleep( Max(0.f,(FLOAT)(1.0/30.0 - (appSeconds()-OldTime))) );
 #endif
 		unguard;
 

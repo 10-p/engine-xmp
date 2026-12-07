@@ -152,7 +152,8 @@ sets a config value at start (`[Engine.Engine] Language` too: the log's `Languag
 frontend engines' set): `WHEREAMI`, `TELEPORT <x> <y> <z> [<yaw> [<pitch>]]` (the local player of a standalone game)
 and `FPSLOG [<seconds>]` (`[Engine.GameEngine] FpsLogSeconds`: the frame rate in the log), and on the web `FLUSHCONFIG` (the inis written out now), from the page or typed on the game's console (Tab, or `~`; SDL2Drv's viewport asks the launcher first, `GSDL2ProgramExec`): `WHEREAMI` prints the position and view that `TELEPORT` takes back. The test run of `Source/Engine/Inc/UnLaunchTest.h`
 (`-TESTRUN` with `-TESTSHOTS=`, `-TESTEXEC=`, `-TESTEXIT=`, `-TESTCAMERA`, `-TESTPAWN=`, `-TESTPROBE=`, `-TESTTRACE=`,
-`-TESTRANDCHECK`, `-TESTRANDTICKS=`, `-TESTRANDTRACE=`; the header describes each) runs the same in both launchers. The default inis the engine starts from are in `Engine/Config`
+`-TESTRANDCHECK`, `-TESTRANDTICKS=`, `-TESTRANDTRACE=`; the header describes each) runs the same in both launchers
+(`-TESTREALTIME`, natively only, keeps the fixed ticks to the wall clock's pace for a network game). The default inis the engine starts from are in `Engine/Config`
 ([Engine/Config/README.md](Engine/Config/README.md)); a `User.ini` without the game pad's bindings gets the `Joy` keys
 of `DefUser.ini`'s `[Engine.Input]` it lacks at the start.
 

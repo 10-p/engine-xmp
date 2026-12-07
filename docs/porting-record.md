@@ -2360,3 +2360,9 @@ glue injected on `Module.UE` (the frontend's `docs/02`, `docs/05`, `docs/10`). R
   happened. Found with them: the Community Edition's own DLLs (`mkrun-xmp.sh <tree> swap U2XMP.exe`) and ours agree
   on a Raptor's drive to 1e-4 until it meets a wall at 1,500 u/s, where CE's stops and ours (native and the
   stock-layout build with MathEngine's libraries alike) is thrown upwards: the engine's code, not Karma's. XMP: yes.
+- Test runs in a network game: `-TESTREALTIME` (native) keeps a test run's fixed ticks to the wall clock's pace, so
+  scripted clients play on a real-time server, and `USE <Class>` from a network client turns the player to the
+  actor and uses it as the console does (the server uses what it sees the player look at). Found with them: in a
+  network game a player deploys only with a deploy point locked (FIRE on the deploy screen), and a client entering
+  the bay's Raptor through a native dedicated server drives it into the wall and stops as in a standalone game.
+  XMP: yes.
