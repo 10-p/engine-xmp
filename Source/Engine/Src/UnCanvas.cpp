@@ -1107,6 +1107,8 @@ void UCanvas::DrawActor( AActor* Actor, UBOOL WireFrame, UBOOL ClearZ, FLOAT Dis
 		Viewport->Actor->RendMap = REN_Wire;
 	if( ClearZ )
 		Viewport->RI->Clear(0,FColor(0,0,0),1,1.0f,0);
+	// AutoFOV: widened like the world's view, so the first-person weapon keeps its proportions to the world.
+	DisplayFOV = ufrontActorFov( DisplayFOV, Viewport );
     FActorSceneNode(Viewport,&Viewport->RenderTarget,Actor,CameraActor,CameraLocation,CameraRotation,DisplayFOV).Render(Viewport->RI);
 	Viewport->Actor->RendMap = OldRendMap;
 //	unclock(GStats.DWORDStats(GEngineStats.STATS_Game_CanvasCycles));
@@ -1142,10 +1144,8 @@ void UCanvas::execDrawActor( FFrame& Stack, RESULT_DECL )
 	if( ClearZ )
 		Viewport->RI->Clear(0,FColor(0,0,0),1,1.0f,0,0);
 
-#if U2_RETAIL
 	// AutoFOV: widened like the world's view (an actor with its own FOV takes the same in FDynamicActor::Render).
 	DisplayFOV = ufrontActorFov( DisplayFOV, Viewport );
-#endif
 	FActorSceneNode(Viewport,Actor,CameraActor,CameraLocation,CameraRotation,DisplayFOV).Render(Viewport->RI);
 
 	Viewport->Actor->RendMap = SavedRendMap;
@@ -1766,16 +1766,12 @@ void UCanvas::execProject(FFrame& Stack,RESULT_DECL)
 
 	CameraActor->eventPlayerCalcView(ViewActor,CameraLocation,CameraRotation);
 
-#if U2_RETAIL
-#if U2_RETAIL
 	// AutoFOV: projected as the view is drawn, so a mark lands on what it marks.
+#if U2_RETAIL
 	FCameraSceneNode	SceneNode(Viewport, ViewActor, CameraLocation, CameraRotation,ufrontEffectiveFov(CameraActor->FovAngle,Viewport->SizeX,Viewport->SizeY));
-#else
-	FCameraSceneNode	SceneNode(Viewport, ViewActor, CameraLocation, CameraRotation,CameraActor->FovAngle);
-#endif
 	FCanvasUtil			CanvasUtil(Viewport, Viewport->RI);
 #else
-	FCameraSceneNode	SceneNode(Viewport, &Viewport->RenderTarget, ViewActor, CameraLocation, CameraRotation,CameraActor->FovAngle);
+	FCameraSceneNode	SceneNode(Viewport, &Viewport->RenderTarget, ViewActor, CameraLocation, CameraRotation,ufrontEffectiveFov(CameraActor->FovAngle,Viewport->SizeX,Viewport->SizeY));
 	FCanvasUtil			CanvasUtil(&Viewport->RenderTarget, Viewport->RI);
 #endif
 
@@ -1825,14 +1821,10 @@ void UCanvas::execDeProject(FFrame& Stack,RESULT_DECL)
 	CameraActor->eventPlayerCalcView(ViewActor,CameraLocation,CameraRotation);
 
 #if U2_RETAIL
-#if U2_RETAIL
 	FCameraSceneNode	SceneNode(Viewport, ViewActor, CameraLocation, CameraRotation,ufrontEffectiveFov(CameraActor->FovAngle,Viewport->SizeX,Viewport->SizeY));
-#else
-	FCameraSceneNode	SceneNode(Viewport, ViewActor, CameraLocation, CameraRotation,CameraActor->FovAngle);
-#endif
 	FCanvasUtil			CanvasUtil(Viewport, Viewport->RI);
 #else
-	FCameraSceneNode	SceneNode(Viewport, &Viewport->RenderTarget, ViewActor, CameraLocation, CameraRotation,CameraActor->FovAngle);
+	FCameraSceneNode	SceneNode(Viewport, &Viewport->RenderTarget, ViewActor, CameraLocation, CameraRotation,ufrontEffectiveFov(CameraActor->FovAngle,Viewport->SizeX,Viewport->SizeY));
 	FCanvasUtil			CanvasUtil(&Viewport->RenderTarget, Viewport->RI);
 #endif
 

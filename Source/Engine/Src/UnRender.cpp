@@ -1572,7 +1572,6 @@ void FLevelSceneNode::Render(FRenderInterface* RI)
 	unguard;
 }
 
-#if U2_RETAIL
 /*-----------------------------------------------------------------------------
 	AutoFOV.
 -----------------------------------------------------------------------------*/
@@ -1661,7 +1660,6 @@ FLOAT ufrontActorFov( FLOAT ActorFov, UViewport* Viewport )
 	return Drawn;
 	unguard;
 }
-#endif
 
 //
 //	FCameraSceneNode::FCameraSceneNode

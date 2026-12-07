@@ -2311,7 +2311,7 @@ void UGameEngine::Draw( UViewport* Viewport, UBOOL Blit, BYTE* HitData, INT* Hit
 #if U2_RETAIL
 				FPlayerSceneNode	SceneNode(Viewport,CameraActor,CameraLocation,CameraRotation,ufrontEffectiveFov(Viewport->Actor->FovAngle,Viewport->SizeX,Viewport->SizeY));
 #else
-			FPlayerSceneNode	SceneNode(Viewport,&Viewport->RenderTarget,CameraActor,CameraLocation,CameraRotation,Viewport->Actor->FovAngle);
+			FPlayerSceneNode	SceneNode(Viewport,&Viewport->RenderTarget,CameraActor,CameraLocation,CameraRotation,ufrontEffectiveFov(Viewport->Actor->FovAngle,Viewport->SizeX,Viewport->SizeY));
 
 			Viewport->LodSceneNode = &SceneNode;
 #endif
@@ -2378,7 +2378,7 @@ void UGameEngine::Draw( UViewport* Viewport, UBOOL Blit, BYTE* HitData, INT* Hit
 					if( !It->IsIn(UObject::GetTransientPackage()) )
 						FCanvasUtil(Viewport,Viewport->RI).DrawTile(0,0,1,1,0,0,1,1,1,*It,FColor(255,255,255,255));
 #else
-			FPlayerSceneNode SceneNode(Viewport,&Viewport->RenderTarget,CameraActor,CameraLocation,CameraRotation,Viewport->Actor->FovAngle);
+			FPlayerSceneNode SceneNode(Viewport,&Viewport->RenderTarget,CameraActor,CameraLocation,CameraRotation,ufrontEffectiveFov(Viewport->Actor->FovAngle,Viewport->SizeX,Viewport->SizeY));
 
 			Viewport->LodSceneNode = &SceneNode;
 			Viewport->RI->SetPrecacheMode( PRECACHE_All );
@@ -2453,7 +2453,8 @@ void UGameEngine::Draw( UViewport* Viewport, UBOOL Blit, BYTE* HitData, INT* Hit
 			Viewport->RI->Clear();
 		}
 
-		FPlayerSceneNode	SceneNode(Viewport,&Viewport->RenderTarget,CameraActor,CameraLocation,CameraRotation,Viewport->Actor->FovAngle);
+		// AutoFOV: the view is drawn with the FOV widened for the viewport's aspect; the player's FovAngle stays.
+		FPlayerSceneNode	SceneNode(Viewport,&Viewport->RenderTarget,CameraActor,CameraLocation,CameraRotation,ufrontEffectiveFov(Viewport->Actor->FovAngle,Viewport->SizeX,Viewport->SizeY,1));
 	
 		Viewport->LodSceneNode = &SceneNode;
 #endif

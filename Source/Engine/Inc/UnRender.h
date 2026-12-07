@@ -655,7 +655,6 @@ struct ENGINE_API HMaterialTree : public HHitProxy
 	HMaterialTree( UMaterial* InMaterial, DWORD InHwnd ) : Material(InMaterial), hWnd(InHwnd) {}
 };
 
-#if U2_RETAIL
 /*------------------------------------------------------------------------------------
 	AutoFOV: the field of view widened with the viewport's aspect.
 ------------------------------------------------------------------------------------*/
@@ -677,7 +676,6 @@ FLOAT ufrontEffectiveFov( FLOAT BaseFov, INT SizeX, INT SizeY, UBOOL bLog=0 );
 
 // The FOV an actor with its own FOV (the first-person weapon and its effects) is drawn with in Viewport.
 FLOAT ufrontActorFov( FLOAT ActorFov, UViewport* Viewport );
-#endif
 
 #endif
 

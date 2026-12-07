@@ -491,6 +491,15 @@ section of their area as they go; the newest entry of a section goes last.
   a native dedicated server crashed at the first tick a client was in. The increment is its own statement now (as
   the retail branch has it); a syntax-only GCC pass with `-Wsequence-point` over every source finds no other such
   expression. Checked: two native clients join a native server and stay. XMP: this is XMP.
+- XMP: AutoFOV on XMP's paths (the AUTOFOV entry above). The implementation and `[ufront.AutoFOV]` are shared; XMP's
+  own projections widen alike: the view's scene node and the two precache passes' (`UGameEngine::Draw`),
+  `Canvas.DrawActor`, through which XMP draws the first-person weapon with the weapon's `DisplayFOV` (XMP has no
+  `ActorFOV`), and `Canvas.Project` and `DeProject`. `UPlayerID` (the player tags), particles and coronas take the
+  scene node's matrices; the mesh LOD, the shadow projectors and the visibility radius keep the player's FOV, as in
+  the retail game. XMP's `Default.ini` carries the section as the retail one does. Results (native 64-bit,
+  XMP-Garden, fixed ticks, the pawn deployed): at 1024x768 the base 85 is drawn at 85 and the weapon's 60 at 60; at
+  1440x540 at 122.76 and 98.21, the weapon in its 4:3 place relative to the view's centre; both runs end on random
+  number 22563 at tick 905.
 
 ## Golem (GlmLib) and FEAST
 
