@@ -2050,6 +2050,12 @@ glue injected on `Module.UE` (the frontend's `docs/02`, `docs/05`, `docs/10`). R
   `xmp-wasm-determinism.spec.js` (XMP-Garden, 1800 ticks: the native run's number, 12854, and its four checkpoints).
   Open: the bot game (XMP-GardenBotsB3 with XMPBots' game) parts at tick 1901, where a bot picks another path on the
   web (its own state and its pawn's identical at tick 1900). XMP: yes; retail: no change.
+- On the entry above: the native 64-bit build is GCC's (the preset's `cc`), not clang's. GCC draws the speed first, as
+  the stock MSVC code does; clang, the web's and the Android NDK's, draws the direction first, on every target. The bot
+  game's split at tick 1901 (a bot's latent MoveToward ends there natively, `Roaming` to `RestFormation`, and goes on
+  on the web, the bot turning back to its path node) may be another difference between the two compilers (an order of
+  evaluation, or undefined behaviour) rather than wasm's: a clang build of the native preset would show it natively. A
+  scripted drive of Garden's Raptor (Karma) ends on the native number in the browser (the frontend's determinism spec).
 
 ## Validation: how each target was checked
 
