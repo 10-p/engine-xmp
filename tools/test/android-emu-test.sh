@@ -61,7 +61,7 @@ if ! adb shell test -f "/sdcard/$FOLDER/System/Core.u"; then
   need=0
   for e in "$SRC"/*; do
     [ "$(basename "$e")" = directx9c ] && continue
-    need=$(( need + $(du -sk "$e" | cut -f1) ))
+    need=$(( need + $(du -skL "$e" | cut -f1) ))
   done
   free=$(adb shell df -k /sdcard | tail -1 | awk '{print $4}' | tr -d '\r')
   if [ -n "$free" ] && [ "$free" -lt $(( need + 512 * 1024 )) ]; then
@@ -69,10 +69,10 @@ if ! adb shell test -f "/sdcard/$FOLDER/System/Core.u"; then
   fi
   echo "pushing $SRC to /sdcard/$FOLDER (once, $(( need / 1024 )) MB)"
   adb shell mkdir -p "/sdcard/$FOLDER"
-  for e in "$SRC"/*; do
-    [ "$(basename "$e")" = directx9c ] && continue
-    adb push "$e" "/sdcard/$FOLDER/" >/dev/null || { echo "FAIL $ABI: push of $e"; exit 1; }
-  done
+  # One tar of the folder with its links followed (adb push makes a folder's links links, which shared storage
+  # refuses: a game folder of links, as the web's stage is, goes over as files).
+  tar -chf - --exclude=./directx9c -C "$SRC" . | adb exec-in "tar -xf - -C /sdcard/$FOLDER" \
+    || { echo "FAIL $ABI: push of $SRC"; exit 1; }
   for i in $U2_EMU_INIS; do adb shell rm -f "/sdcard/$FOLDER/System/$i"; done
 fi
 adb shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow
