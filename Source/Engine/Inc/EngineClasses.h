@@ -694,13 +694,13 @@ public:
     FName InitialState;
     FName Group;
     TArrayNoInit<class AActor*> Touching;
-    TArrayNoInit<INT> OctreeNodes;
+    TArrayNoInit<PTRINT> OctreeNodes;
     FBox OctreeBox;
     FVector OctreeBoxCenter;
     FVector OctreeBoxRadii;
     class AActor* Deleted;
     FLOAT LatentFloat;
-    INT CollisionTag;
+    PTRINT CollisionTag;
     INT JoinedTag;
     class APhysicsVolume* PhysicsVolume;
     FVector Location;
@@ -2890,7 +2890,7 @@ public:
 class ENGINE_API AFileLog : public AInfo
 {
 public:
-    INT LogAr;
+    PTRINT LogAr;
     FStringNoInit LogFileName;
     DECLARE_FUNCTION(execLogf);
     DECLARE_FUNCTION(execCloseLog);
@@ -4863,7 +4863,7 @@ public:
     FLOAT CheckDist;
     FLOAT Softness;
     FLOAT PenScale;
-    INT KContact;
+    PTRINT KContact;
     DECLARE_CLASS(AKRepulsor,AActor,0,Engine)
     NO_DEFAULT_CONSTRUCTOR(AKRepulsor)
 };
@@ -4919,7 +4919,7 @@ struct AKConstraint_eventKForceExceed_Parms
 class ENGINE_API AKConstraint : public AKActor
 {
 public:
-    INT KConstraintData;
+    PTRINT KConstraintData;
     class AActor* KConstraintActor1;
     class AActor* KConstraintActor2;
     FName KConstraintBone1;
@@ -5098,7 +5098,7 @@ public:
 class ENGINE_API UShadowBitmapMaterial : public UBitmapMaterial
 {
 public:
-    INT TextureInterfaces[2];
+    PTRINT TextureInterfaces[2];
     class AActor* ShadowActor;
     FVector LightDirection;
     FLOAT LightDistance;
@@ -5970,7 +5970,7 @@ public:
     FLOAT SlipVel;
     FLOAT SuspensionPosition;
     FLOAT CurrentRotation;
-    INT KContact;
+    PTRINT KContact;
     DECLARE_CLASS(USVehicleWheel,UObject,0,Engine)
     NO_DEFAULT_CONSTRUCTOR(USVehicleWheel)
 };
@@ -6116,7 +6116,7 @@ public:
 class ENGINE_API UKarmaParamsCollision : public UObject
 {
 public:
-    INT KarmaData;
+    PTRINT KarmaData;
     FLOAT KScale;
     FVector KScale3D;
     FLOAT KFriction;
@@ -6138,8 +6138,8 @@ enum ESafeTimeMode
 class ENGINE_API UKarmaParams : public UKarmaParamsCollision
 {
 public:
-    INT KAng3;
-    INT KTriList;
+    PTRINT KAng3;
+    PTRINT KTriList;
     FLOAT KLastVel;
     FLOAT KMass;
     FLOAT KLinearDamping;

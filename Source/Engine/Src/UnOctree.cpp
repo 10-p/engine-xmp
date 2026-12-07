@@ -1968,7 +1968,7 @@ void FCollisionOctree::CheckIsEmpty()
 
 // Comapares the two arrays to see if they contain the same nodes,
 // but not necessarily in the same order. Returns true if they are the same.
-static UBOOL CompareArray(TArray<FOctreeNode*> *Array1, TArray<INT> *Array2)
+static UBOOL CompareArray(TArray<FOctreeNode*> *Array1, TArray<PTRINT> *Array2)
 {
 	UBOOL isDifferent = 0;
 	for(INT i=0; i<Array1->Num() && !isDifferent; i++)

@@ -2323,15 +2323,28 @@ static const FNativePlaceholder GNativePlaceholders[] =
 	{ TEXT("Engine"), TEXT("Console"),   TEXT("vtblOut"),        (INT)sizeof(FOutputDevice), PH_Member, NULL },
 	// Pointers kept in members of the generated headers.
 	{ TEXT("Engine"), TEXT("Actor"),          TEXT("CollisionTag"),    (INT)sizeof(void*), PH_Member, TEXT("PTRINT") },
+#if U2_RETAIL
 	{ TEXT("Engine"), TEXT("Actor"),          TEXT("LightingTag"),     (INT)sizeof(void*), PH_Member, TEXT("PTRINT") },	// appMalloc'd block
 	{ TEXT("Engine"), TEXT("Actor"),          TEXT("ActorTag"),        (INT)sizeof(void*), PH_Member, TEXT("PTRINT") },	// appMalloc'd block
 	{ TEXT("Engine"), TEXT("KarmaParams"),    TEXT("KarmaData"),       (INT)sizeof(void*), PH_Member, TEXT("PTRINT") },	// McdModelID
+#endif
 	{ TEXT("Engine"), TEXT("KarmaParams"),    TEXT("KAng3"),           (INT)sizeof(void*), PH_Member, TEXT("PTRINT") },	// MdtConstraintID
 	{ TEXT("Engine"), TEXT("KConstraint"),    TEXT("KConstraintData"), (INT)sizeof(void*), PH_Member, TEXT("PTRINT") },	// MdtConstraintID
+#if U2_RETAIL
 	{ TEXT("Engine"), TEXT("StatLog"),        TEXT("Context"),         (INT)sizeof(void*), PH_Member, TEXT("PTRINT") },	// FMD5Context*
 	{ TEXT("Engine"), TEXT("StatLogFile"),    TEXT("LogAr"),           (INT)sizeof(void*), PH_Member, TEXT("PTRINT") },	// FArchive*
+#endif
 	{ TEXT("Engine"), TEXT("ShadowBitmapMaterial"), TEXT("TextureInterfaces"), (INT)(2*sizeof(void*)), PH_Member, TEXT("PTRINT") },	// FAuxRenderTarget*[2]
 	{ TEXT("IpDrv"),  TEXT("InternetLink"),   TEXT("PrivateResolveInfo"), (INT)sizeof(void*), PH_Member, TEXT("PTRINT") },	// FResolveInfo*
+#if !U2_RETAIL
+	// XMP's, as UT2004's headers have them.
+	{ TEXT("Engine"), TEXT("KarmaParamsCollision"), TEXT("KarmaData"), (INT)sizeof(void*), PH_Member, TEXT("PTRINT") },	// McdModelID
+	{ TEXT("Engine"), TEXT("Actor"),          TEXT("OctreeNodes"),     (INT)sizeof(void*), PH_ArrayElement, TEXT("PTRINT") },	// TArray<FOctreeNode*>
+	{ TEXT("Engine"), TEXT("FileLog"),        TEXT("LogAr"),           (INT)sizeof(void*), PH_Member, TEXT("PTRINT") },	// FArchive*
+	{ TEXT("Engine"), TEXT("KarmaParams"),    TEXT("KTriList"),        (INT)sizeof(void*), PH_Member, TEXT("PTRINT") },	// KarmaTriListData*
+	{ TEXT("Engine"), TEXT("KRepulsor"),      TEXT("KContact"),        (INT)sizeof(void*), PH_Member, TEXT("PTRINT") },	// MdtContactGroupID
+	{ TEXT("Engine"), TEXT("SVehicleWheel"),  TEXT("KContact"),        (INT)sizeof(void*), PH_Member, TEXT("PTRINT") },	// MdtContactGroupID
+#endif
 	// Pointers and maps in hand-written declarations (noexport classes and members, typedef'd structs).
 	{ TEXT("Core"),   TEXT("ComponentHandle"), TEXT("buffer"),         (INT)sizeof(void*), PH_Member, NULL },	// FComponentHandle: UComponent*
 	{ TEXT("Core"),   TEXT("ParticleHandle"),  TEXT("buffer"),         (INT)sizeof(void*), PH_Member, NULL },	// FParticleHandle: UParticle*

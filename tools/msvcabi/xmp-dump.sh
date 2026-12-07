@@ -7,7 +7,8 @@
 #   Source/<Package>/Inc/<Package>Classes.h
 #                                          the C++ headers of the native classes, written by the game's own Editor
 #                                          DLL as "ucc make" would (ucc headerdump), with GCC_PACK(4) on narrow
-#                                          first members (retail-gccpack.py). A class gets its '#include
+#                                          first members (retail-gccpack.py) and PTRINT for the ints that hold
+#                                          pointers (retail-ptrint.py --xmp). A class gets its '#include
 #                                          "AActor.h"' when Source/<Package>/Inc has that file.
 #   xmp-dump.sh [layout] [scripts] [headers]      (all three when none is named)
 set -u
@@ -56,6 +57,7 @@ for what in "$@"; do
         # from the layout; then GCC_PACK on narrow first members.
         [ -f "$work/analysis/layout/layout-ce.txt" ] && python3 "$repo/tools/msvcabi/retail-structs.py" --xmp "$work/analysis/layout/layout-ce.txt" "$repo/Source/$p/Inc/${p}Classes.h" "$repo/Source"
         python3 "$repo/tools/msvcabi/retail-gccpack.py" "$repo/Source/$p/Inc/${p}Classes.h"
+        python3 "$repo/tools/msvcabi/retail-ptrint.py" --xmp "$repo/Source/$p/Inc/${p}Classes.h"
       done ;;
     *) echo "unknown: $what"; exit 2 ;;
   esac

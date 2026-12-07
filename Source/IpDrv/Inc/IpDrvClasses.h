@@ -67,7 +67,7 @@ public:
     INT Socket GCC_PACK(4);
     INT Port;
     INT RemoteSocket;
-    INT PrivateResolveInfo;
+    PTRINT PrivateResolveInfo;
     INT DataPending;
     BYTE ReceiveMode;
     DECLARE_FUNCTION(execGetLocalIP);

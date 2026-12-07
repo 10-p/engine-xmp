@@ -1479,6 +1479,14 @@ ALAudio (our `ALAudioSubsystem.cpp`) is a later Epic version of the same code.
   super structs; in the stock-ABI build the macro is empty. Not changed: `UStructProperty::Identical` still compares
   the low 4 bytes (two handles 4 GB apart would compare equal), and `SerializeItem` writes 4 bytes (pointers in a save
   mean nothing, and the file stays the same at both widths). XMP: yes, for its own structs that hold pointers.
+- XMP at 64 bits, first part: its bytecode object slots take the shared index scheme (UnClass.cpp kept the drop's own
+  table of serialised pointers); the placeholder table gains XMP's pointer-holding script ints, as UT2004's headers
+  declare them (Actor.OctreeNodes elements, FileLog.LogAr, KarmaParamsCollision.KarmaData, KarmaParams.KTriList,
+  KRepulsor.KContact, SVehicleWheel.KContact), with each game's own entries inside its `U2_RETAIL` block;
+  `retail-ptrint.py --xmp` reads the table as XMP sees it and `xmp-dump.sh` runs it, so XMP's generated headers say
+  `PTRINT` for them (and for the shared entries: CollisionTag, KAng3, KConstraintData, TextureInterfaces,
+  PrivateResolveInfo). Core and Engine compile at 64 bits; IpDrv, UI, ParticleSystems and Editor still have casts.
+  XMP: in progress; retail: no change (its table view and headers are the same).
 
 ## Android (Gradle project, JNI bridge, emulator)
 

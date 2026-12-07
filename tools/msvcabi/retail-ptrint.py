@@ -8,11 +8,15 @@ spelling in place of `INT` in the declaration of the member (`INT X;`, `INT X[N]
 array (`TArrayNoInit<INT> X;`) in the header of the entry's package (<Package>Classes.h). In the stock-ABI build
 PTRINT is INT (Core/Inc/UnVcWin32.h), so that build compiles the same.
 
-    retail-ptrint.py <header>...            rewrites the headers in place; prints each member it changed
-    retail-ptrint.py --check <header>...    exit 1 when a header still needs it, or an entry names no member
+    retail-ptrint.py [--xmp] <header>...            rewrites the headers in place; prints each member it changed
+    retail-ptrint.py [--xmp] --check <header>...    exit 1 when a header still needs it, or an entry names no member of
+                                                    its class
+--xmp: XMP's headers (Source/<Package>/Inc/<Package>Classes.h), with the table as XMP sees it (its #if U2_RETAIL
+blocks); without it the retail game's (Inc/Retail/).
 """
 import os
 import re
+import subprocess
 import sys
 
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
@@ -22,9 +26,12 @@ ENTRY = re.compile(r'\{\s*TEXT\("(\w+)"\)\s*,\s*TEXT\("(\w+)"\)\s*,\s*TEXT\("(\w
 CLASS = re.compile(r'^(?:class|struct)\s+(?:\w+_API\s+)?([AUF])(\w+)\b')
 
 
-def placeholders():
-    """(package, struct, property, kind, cpp type) of every table entry that has a C++ spelling."""
-    text = open(TABLE).read()
+def placeholders(game):
+    """(package, struct, property, kind, cpp type) of every table entry that has a C++ spelling, in the game's view of
+    the table (its U2_RETAIL blocks: tools/dev/xmp-restore.py)."""
+    view = subprocess.run([sys.executable, os.path.join(REPO, 'tools', 'dev', 'xmp-restore.py'), '--view', game, TABLE],
+                          capture_output=True, text=True, check=True)
+    text = view.stdout
     start = text.index('GNativePlaceholders[]')
     body = text[start:text.index('};', start)]
     out = []
@@ -81,10 +88,11 @@ def process(path, entries, check):
 def main():
     args = sys.argv[1:]
     check = '--check' in args
-    args = [a for a in args if a != '--check']
+    game = 'xmp' if '--xmp' in args else 'retail'
+    args = [a for a in args if a not in ('--check', '--xmp')]
     if not args:
         sys.exit(__doc__)
-    entries = placeholders()
+    entries = placeholders(game)
     changed, missing = [], []
     for path in args:
         c, m = process(path, entries, check)
