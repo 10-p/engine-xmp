@@ -211,7 +211,8 @@ Community Edition's installer writes), writes one with `ucc-bin mastermd5 -c '*.
 `$U2_XMP_UCC` or the first native build's: every kind of tree gets one); `msvcabi`, `prebuilt`
 and `swap <Dll>...` make trees of the stock-layout build, of the game's own binaries, and of the game's binaries with
 some of ours (its header). `$U2_XMP_ADDONS` names folders laid out as a game folder whose files go over the game's,
-such as the bot package (its script packages are offered to clients as `ServerPackages`). A run tree is for tests: its
+such as the bot package and BSE RaptorRace 2004 (`<work>/XMPBots-Beta3-2/XMPBots-Beta3-2`,
+`<work>/extra-content/raptor-race-2004`; their script packages are offered to clients as `ServerPackages`). A run tree is for tests: its
 servers do not announce themselves to the internet master servers (`DoUplink=False`; `$U2_XMP_UPLINK=1` keeps the
 game's own setting), and the game's first-run prompt (update the list of master servers), which no scripted input
 answers, is answered in the tree's own settings (`MyU2XMP.ini`: `[Intro.MegaMonkey] RunOnce=True`).
@@ -459,7 +460,8 @@ tools/web/page-serve.sh         # serves it: http://localhost:24781/
   the frontend's file and dependency manifests, its bundles and app, and assembles `serve-web-unreal2` in the
   frontend (`U2_RETAIL_GAME`, `U2_FRONTEND`, `U2_ARTIFACT`, `U2_DEBUG_ARTIFACT` name other folders); with
   `U2_TARGET=xmp` it does the same for XMP (target `xmp`: the Community Edition's game folder with the folders of
-  `$U2_XMP_ADDONS` over it, such as the bot package, and a `Packages.md5` made by a native `ucc-bin`, `U2_XMP_UCC`);
+  `$U2_XMP_ADDONS` over it, such as the bot package and RaptorRace, and a `Packages.md5` made by a native `ucc-bin`,
+  `U2_XMP_UCC`);
   `page-serve.sh [port] [--tls]` serves it; `page-boot.cjs` boots it in headless Chromium on the GPU, presses Start
   and runs scripted steps (keys, the mouse, console commands, pictures), its header lists them. The frontend's own
   E2E (`packages/e2e/unreal2-wasm-*.spec.js`) is the check of a build.
