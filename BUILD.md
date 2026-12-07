@@ -440,6 +440,13 @@ tools/web/page-serve.sh         # serves it: http://localhost:24781/
   files that catch as part of their work (root `CMakeLists.txt`, `_u2_web_eh`: the package loader and linker, the map
   load, the sound table, FEAST, Golem's agent compiler, the renderer's draw guard); the rest of the engine has no
   landing pads.
+- **Multiplayer (XMP).** XMP's web build links `Source/WebRTCDrv` (engine-ut2004's driver; `build.py` `NATIVE`):
+  `WebRTCDrv.WebRTCNetDriver` carries the game's packets over the page's WebRTC data channels through the
+  `ue_net_*` imports of `vendor/glue/ue_abi.h`. XMP's web `Default.ini` names it, and the launcher switches an ini
+  that names `IpDrv.TcpNetDriver` to it (`SDLLaunch.cpp` `ReplaceNetworkDevice`). A listen server
+  (`<map>?listen?room=<room>`) registers `xmp-<room>_<slug of its ServerName>-srv` with the page's signalling server;
+  a guest's startup URL `<room>_<slug>?connect` is browsed as a network URL with that host (`UnGame.cpp` `Browse`).
+  The master server's uplink is skipped on the web (`MasterServerUplink.cpp`).
 - **One thread reads files.** The page's file layer serves the engine thread alone (one read at a time), so the web
   runs no file streaming thread: ALAudio's `Update` reads the chunks of streamed music and speech
   (`appServiceFileStreams`, `Core/Src/UnUnix.cpp`), and no other thread opens a file.
@@ -457,7 +464,7 @@ tools/web/page-serve.sh         # serves it: http://localhost:24781/
 
 | Dir | What |
 |---|---|
-| `Source/` | the engine C++: the source drop's packages, the retail parts written from the stock DLLs (U2AI, U2Dialog, `GlmLib` = Golem, `Feast`), the native client (SDL2Drv, OpenGLDrv, GL4ESDrv, ALAudio), the launchers (`SDLLaunch`, `UCC`, the Windows `Launch`), `MsvcRt` (what the stock-ABI build brings of Visual C++'s runtime), `Libm` (the native and web builds' math functions on CORE-MATH); XMP's Windows client, editor and game packages are kept, not built |
+| `Source/` | the engine C++: the source drop's packages, the retail parts written from the stock DLLs (U2AI, U2Dialog, `GlmLib` = Golem, `Feast`), the native client (SDL2Drv, OpenGLDrv, GL4ESDrv, ALAudio), XMP's web network driver (WebRTCDrv), the launchers (`SDLLaunch`, `UCC`, the Windows `Launch`), `MsvcRt` (what the stock-ABI build brings of Visual C++'s runtime), `Libm` (the native and web builds' math functions on CORE-MATH); XMP's Windows client, editor and game packages are kept, not built |
 | `Thirdparty/` | zlib, Vorbis, the OpenAL headers, U2Music, FEAST's headers, and the source drop's SDKs and Visual C++ libraries the stock-ABI build links (`metoolkit`, `RoQ`, `IFC`, `nvTriStrip`, `nvDXT`, `DirectX8`, `expat`) |
 | `Engine/Config/` | the default inis: the native set, `android/` and `web/` ([Engine/Config/README.md](Engine/Config/README.md)) |
 | `Engine/UIScripts/` | the source drop's UI scripts |

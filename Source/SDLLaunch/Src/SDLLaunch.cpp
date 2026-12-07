@@ -255,6 +255,24 @@ static void ReplaceWindowsDevices()
 	unguard;
 }
 
+#if defined(__EMSCRIPTEN__) && !U2_RETAIL
+//
+// A browser has no sockets: the WebRTC driver carries the game's packets over the page's data channels. An ini that
+// names the TCP/IP driver (a U2XMP.ini made before the web Default.ini named WebRTCDrv) is switched to it.
+//
+static void ReplaceNetworkDevice()
+{
+	guard(ReplaceNetworkDevice);
+	FString Device = GConfig->GetStr( TEXT("Engine.Engine"), TEXT("NetworkDevice"), TEXT("System") );
+	if( Device==TEXT("IpDrv.TcpNetDriver") )
+	{
+		debugf( NAME_Init, TEXT("NetworkDevice=%s has no sockets in a browser -> WebRTCDrv.WebRTCNetDriver"), *Device );
+		GConfig->SetString( TEXT("Engine.Engine"), TEXT("NetworkDevice"), TEXT("WebRTCDrv.WebRTCNetDriver"), TEXT("System") );
+	}
+	unguard;
+}
+#endif
+
 //
 // A User.ini made before the game pad had bindings: the pad's keys (the Joy ones) that DefUser.ini's [Engine.Input]
 // binds and User.ini's does not have at all are added to it, so that the pad does what DefUser.ini says. A key the
@@ -331,6 +349,9 @@ static UEngine* InitEngine()
 #endif
 
 	ReplaceWindowsDevices();
+#if defined(__EMSCRIPTEN__) && !U2_RETAIL
+	ReplaceNetworkDevice();
+#endif
 	AddPadBindings();
 
 	// Update first-run.
@@ -355,7 +376,8 @@ static UEngine* InitEngine()
 -----------------------------------------------------------------------------*/
 
 #if defined(__EMSCRIPTEN__)
-static UEngine* GEngineForExec = NULL;
+// The engine behind ue_exec_command and the WebRTC listen server's status (WebRTCNetDriver.cpp).
+UEngine* GEngineForExec = NULL;
 
 // ue_exec_command (vendor/glue/ue_abi.h): runs a console command and returns its captured output, valid until the next
 // call; before the engine exists an empty string, never NULL. TCHAR is ANSICHAR here. The launcher's own commands

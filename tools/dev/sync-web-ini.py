@@ -33,12 +33,25 @@ DELTAS = [
     # The page's canvas is the window: a browser grants fullscreen to a player's gesture only (the page's own
     # fullscreen control), so the game starts in the canvas.
     ('Default.ini', 'SDL2Drv.SDL2Client', 'StartupFullscreen', 'True', 'False'),
-]
+] + ([
+    # A browser has no sockets: XMP's packets go over the page's WebRTC data channels (Source/WebRTCDrv).
+    ('Default.ini', 'Engine.Engine', 'NetworkDevice', 'IpDrv.TcpNetDriver', 'WebRTCDrv.WebRTCNetDriver'),
+] if xmp else [])
 
-# (file, section, key, web value): sections the native file does not have, added at its end.
+# (file, section, key, web value): sections the native file does not have, added at its end; consecutive entries of
+# one section are one section.
 ADDITIONS = [
     # XMP's first start asks to update the list of master servers, which a browser cannot reach: answered.
     ('Default.ini', 'Intro.MegaMonkey', 'RunOnce', 'True'),
+    # The WebRTC driver's own section, engine-ut2004's: no rate limit on a data channel, and downloads allowed. What
+    # it does not set the driver takes from the game's [IpDrv.TcpNetDriver] values (WebRTCNetDriver.cpp
+    # NormalizeConfigDefaults).
+    ('Default.ini', 'WebRTCDrv.WebRTCNetDriver', 'AllowDownloads', 'True'),
+    ('Default.ini', 'WebRTCDrv.WebRTCNetDriver', 'MaxClientRate', '1000000'),
+    ('Default.ini', 'WebRTCDrv.WebRTCNetDriver', 'MaxInternetClientRate', '1000000'),
+    ('Default.ini', 'WebRTCDrv.WebRTCNetDriver', 'MaxDownloadSize', '268435456'),
+    ('Default.ini', 'WebRTCDrv.WebRTCNetDriver', 'NetServerMaxTickRate', '120'),
+    ('Default.ini', 'WebRTCDrv.WebRTCNetDriver', 'LanServerMaxTickRate', '120'),
 ] if xmp else []
 
 def build(name):
@@ -62,14 +75,20 @@ def build(name):
                 break
         if not done:
             sys.exit('%s: [%s] %s not found' % (name, section, key))
+    added = None
     for f, section, key, web in ADDITIONS:
         if f != name:
             continue
-        if '[%s]' % section in lines:
-            sys.exit('%s: [%s] is in the native file: make it a DELTAS entry' % (name, section))
         while lines and lines[-1] == '':
             lines.pop()
-        lines += ['', '[%s]' % section, '%s=%s' % (key, web), '']
+        if section != added:
+            if '[%s]' % section in lines:
+                sys.exit('%s: [%s] is in the native file: make it a DELTAS entry' % (name, section))
+            lines += ['', '[%s]' % section]
+            added = section
+        lines += ['%s=%s' % (key, web)]
+    if added:
+        lines += ['']
     return '\n'.join(lines).encode('latin-1')
 
 def main():

@@ -30,7 +30,10 @@ from the game's `System/` (`Source/Core/Src/UnMisc.cpp`). So:
 XMP (`U2_GAME=xmp`) keeps a player's changes in `MyU2XMP.ini` and `MyUser.ini` beside the game's own inis, which
 the Community Edition ships as its defaults; a game folder without `U2XMP.ini` or `User.ini` (the web's, a fresh
 Android one) gets them made from `Default.ini` and `DefUser.ini` on a first start (`Source/Core/Src/UnMisc.cpp`).
-The web link preloads `xmp/web/` for XMP. `xmp/Default.ini` differs from the Community Edition's `U2XMP.ini` in
+The web link preloads `xmp/web/` for XMP, whose `Default.ini` names the WebRTC driver
+(`[Engine.Engine] NetworkDevice=WebRTCDrv.WebRTCNetDriver`, and its section `[WebRTCDrv.WebRTCNetDriver]`: no rate
+limit, downloads allowed) and answers the first start's question about the master servers
+(`[Intro.MegaMonkey] RunOnce=True`). `xmp/Default.ini` differs from the Community Edition's `U2XMP.ini` in
 `[Engine.Engine]` `RenderDevice` (`OpenGLDrv.OpenGLRenderDevice`) and `ViewportManager` (`SDL2Drv.SDL2Client`),
 `[WinDrv.WindowsClient]` as `[SDL2Drv.SDL2Client]` without DirectInput's `UseJoystick`, and
 `[D3DDrv.D3DRenderDevice]` as `[OpenGLDrv.OpenGLRenderDevice]` with the options the shipped section sets
@@ -85,4 +88,5 @@ so a game folder whose `User.ini` was made before them gets them, where its `Def
 ## Changing them
 
 Edit the native files, then run `tools/dev/sync-android-ini.py` and `tools/dev/sync-web-ini.py`; a difference the
-Android or web set needs goes into that script's `DELTAS`. Keep LF line endings (the script refuses a CR) and the files' Latin-1 bytes.
+Android or web set needs goes into that script's `DELTAS` (a section the native file does not have: the web
+script's `ADDITIONS`). Keep LF line endings (the script refuses a CR) and the files' Latin-1 bytes.

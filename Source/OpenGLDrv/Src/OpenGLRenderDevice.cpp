@@ -161,7 +161,6 @@ void UOpenGLRenderDevice::StaticConstructor()
 // The device information (the GL strings, the "Device supports" list, the buffer formats and the features in use)
 // is logged at the first SetRes of the process, at a later one only with -UFRONTLOG. Warnings are always logged.
 static UBOOL OpenGLDeviceInfoLogged = 0;
-#define GUfrontLog ParseParam(appCmdLine(),TEXT("UFRONTLOG"))
 static void VARARGS OpenGLDeviceInfof( const TCHAR* Fmt, ... )
 {
 	if( OpenGLDeviceInfoLogged && !GUfrontLog )

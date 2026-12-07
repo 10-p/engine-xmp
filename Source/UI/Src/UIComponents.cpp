@@ -2388,9 +2388,8 @@ FDimension UScaleContainer::LayoutScale( UViewport* Viewport )
 	{
 		const FLOAT S = Min( Scale.Width, Scale.Height );
 		// With -UFRONTLOG: the scale against the stock's horizontal one, once per viewport size.
-		static UBOOL Log = ParseParam( appCmdLine(), TEXT("UFRONTLOG") );
 		static INT LastX = -1, LastY = -1;
-		if( Log && (Viewport->SizeX != LastX || Viewport->SizeY != LastY) )
+		if( GUfrontLog && (Viewport->SizeX != LastX || Viewport->SizeY != LastY) )
 		{
 			LastX = Viewport->SizeX;
 			LastY = Viewport->SizeY;

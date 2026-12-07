@@ -666,6 +666,11 @@ endif()
 if(ANDROID OR EMSCRIPTEN)
   u2_package(GL4ESDrv DEPS OpenGLDrv gl4es::GL SDL2::SDL2-static)
 endif()
+# XMP on the web: the network driver (WebRTCDrv.WebRTCNetDriver), the game's packets over the page's WebRTC data
+# channels through vendor/glue's ue_net_* imports; a browser has no sockets.
+if(EMSCRIPTEN AND NOT U2_IS_RETAIL)
+  u2_package(WebRTCDrv DEPS Engine)
+endif()
 
 # The web: C++ exceptions are caught only by code compiled with -fexceptions (Emscripten's JS exceptions; the link
 # enables catching), and every other object carries no landing pads, so no call of theirs goes through a JavaScript
@@ -713,6 +718,9 @@ endif()
 set(U2_CLIENT_PACKAGES OpenGLDrv ALAudio SDL2Drv ${U2_GAME_PACKAGES})
 if(ANDROID OR EMSCRIPTEN)
   list(PREPEND U2_CLIENT_PACKAGES GL4ESDrv)
+endif()
+if(EMSCRIPTEN AND NOT U2_IS_RETAIL)
+  list(PREPEND U2_CLIENT_PACKAGES WebRTCDrv)
 endif()
 set(U2_LINK_LIBRARIES Feast metoolkit_decomp::all ${U2_MUSIC_TARGET} roq zlib vorbis ogg u2_libm)
 

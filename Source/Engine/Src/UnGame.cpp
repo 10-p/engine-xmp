@@ -593,7 +593,13 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	{
 		FString Error;
 		if( Client && Client->Viewports.Num() )
+#if defined(__EMSCRIPTEN__) && !U2_RETAIL
+			// WebRTC connect: "<room>?connect" travels as an absolute URL, so that Browse sees the room in place
+			// of a map rather than a URL resolved against the current level's.
+			SetClientTravel( Client->Viewports(0), Str, 0, appStrfind(Str,TEXT("connect")) ? TRAVEL_Absolute : TRAVEL_Partial );
+#else
 			SetClientTravel( Client->Viewports(0), Str, 0, TRAVEL_Partial );
+#endif
 		else
 		if( !Browse( FURL(&LastURL,Str,TRAVEL_Partial), NULL, Error ) && Error!=TEXT("") )
 			Ar.Logf( TEXT("Open failed: %s"), *Error );
@@ -1095,10 +1101,23 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 		if( GLevel && GLevel!=GEntry )
 			ResetLoaders( GLevel->GetOuter(), 1, 0 );
 		NotifyLevelChange();
+#if defined(__EMSCRIPTEN__) && !U2_RETAIL
+		ULevel* LeftLevel = GLevel!=GEntry ? GLevel : NULL;
+#endif
 		GLevel = GEntry;
 		GLevel->GetLevelInfo()->LevelAction = LEVACT_None;
 		check(Client && Client->Viewports.Num());
 		MatchViewportsToActors( Client, GLevel, URL );
+#if defined(__EMSCRIPTEN__) && !U2_RETAIL
+		// The level left goes without its net driver once the viewports have their actors in Entry, as LoadMap's
+		// ExitLevel does: its WebRTC pipe would otherwise stay open, and its session keep reconnecting, until the
+		// level is garbage collected.
+		if( LeftLevel && LeftLevel->NetDriver )
+		{
+			delete LeftLevel->NetDriver;
+			LeftLevel->NetDriver = NULL;
+		}
+#endif
 		if( Audio )
 			Audio->SetViewport( Audio->GetViewport() );
 		//CollectGarbage( RF_Native ); // Causes texture corruption unless you flush.
@@ -1186,6 +1205,17 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 	}
 
 	// Handle normal URL's.
+#if defined(__EMSCRIPTEN__) && !U2_RETAIL
+	// WebRTC client connect: when the URL has a "connect" travel option, the "map" name is a room
+	// name. Re-interpret it as a network Host so the engine takes the UNetPendingLevel path instead
+	// of LoadMap.
+	if( URL.IsLocalInternal() && URL.HasOption(TEXT("connect")) && URL.Map.Len() > 0 )
+	{
+		debugf( NAME_Log, TEXT("[WebRTC] Browse: treating '%s' as a WebRTC room name"), *URL.Map );
+		URL.Host = URL.Map;
+		URL.Map = TEXT("");
+	}
+#endif
 	if( URL.IsLocalInternal() )
 	{
 		// Local map file.

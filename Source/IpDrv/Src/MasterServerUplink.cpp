@@ -848,6 +848,13 @@ void FServerLANInterface::OnReceivedData( FIpAddr SrcAddr, BYTE* Data, INT Count
 void AMasterServerUplink::execReconnect( FFrame& Stack, RESULT_DECL )
 {
 	P_FINISH;
+#ifdef __EMSCRIPTEN__
+	// No master-server uplink on the web: servers are found through WebRTC discovery. The
+	// FMasterServerUplinkLink constructor casts NetDriver to UTcpNetDriver, which the web's net
+	// driver is not.
+	debugf( NAME_DevNet, TEXT("MasterServerUplink::Reconnect: skipped on the web (servers are found through the host)") );
+	return;
+#endif
 	if( !LinkPtr )
 		LinkPtr = (PTRINT)(new FMasterServerUplinkLink(this));
 	else

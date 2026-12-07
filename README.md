@@ -38,7 +38,8 @@ engine-uc2, a port of the same engine generation (`tools/dev/merge-port.py`); th
   same results on every target and the x87's but for rare double roundings.
 * **The web**: the `wasm` presets build the engine for the frontend's page (`unreal-frontend-arch-private`, target
   `unreal2`): WebGL through gl4es, openal-soft's web backend, the game's files from the page's file system, the engine
-  on a pthread; `tools/web/` assembles and serves a page (BUILD.md "The web").
+  on a pthread; `tools/web/` assembles and serves a page (BUILD.md "The web"). XMP's web build plays online between
+  browsers: engine-ut2004's WebRTC network driver (`Source/WebRTCDrv`) over the page's data channels.
 * **Android**: a Gradle/NDK project (`Android/`, from engine-ut2004's) for Android 7.0 and later, armeabi-v7a, arm64-v8a
   and x86_64, with engine-ut2004's touch controls and launcher; the game folder is read in place or copied into the
   app's storage.

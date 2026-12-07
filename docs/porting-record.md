@@ -2004,6 +2004,28 @@ glue injected on `Module.UE` (the frontend's `docs/02`, `docs/05`, `docs/10`). R
   `sync-web-ini.py`'s `ADDITIONS`). Check: the page boots in headless Chromium on the GPU (`page-boot.cjs`),
   travels to `XMP-GardenBotsB3` with the bot game and shows the deployment screen with the HUD. XMP: yes;
   retail: no change (its page and inis are the same).
+- XMP online between browsers: engine-ut2004's `Source/WebRTCDrv` (the driver, the connection, the discovery
+  rows), built for XMP's web build only (`build.py` `NATIVE`, root `CMakeLists.txt`). What XMP's engine needed of it:
+  the peer prefix `xmp` (the frontend target's `network.peerPrefix`); XMP's `[IpDrv.TcpNetDriver]` values for the
+  config properties an ini leaves at zero (`MaxClientRate` 20000); a server row without UT2004's `Flags` and
+  `SkillLevel`; no `emscripten_sleep` in `TickDispatch` (this link's Asyncify instruments only the frame yield's path,
+  and the WebRTC handshake runs on the page's main thread, its packets reaching the engine's thread through shared
+  rings); `GUfrontLog` as Core's global, engine-ut2004's (`appInit` reads `-UFRONTLOG`), which OpenGLDrv's and the
+  HUD's own readers of the switch now use; `GEngineForExec` exported from `SDLLaunch.cpp` for the listen server's
+  status. The web `Default.ini` names the driver with its section (`sync-web-ini.py`, whose `ADDITIONS` now take
+  several keys of one section), and the launcher switches an ini's `IpDrv.TcpNetDriver` to it
+  (`ReplaceNetworkDevice`). `Browse` takes `<room>_<slug>?connect` as a network URL with that host, and `OPEN` sends
+  such a URL as an absolute travel (engine-ut2004's). `MasterServerUplink`'s `Reconnect` does nothing on the web: its
+  link casts the level's driver to `UTcpNetDriver` (a listen server stopped on `check(NetDriver)`). Two teardown
+  gaps, found with the frontend's net spec: XMP's `?disconnect` (and `?closed`, `?failed`) returns to Entry and keeps
+  the level it left until a garbage collection, with its net driver, whose pipe stayed open and whose session kept
+  reconnecting to the host; on the web the level's driver is now deleted once the viewports have their actors in
+  Entry, as LoadMap's `ExitLevel` does. And a guest the host's game drops (it left, timed out, was kicked) kept its
+  pipe on the host; `UWebRTCConnection::Destroy` now closes it (engine-ut3's `CleanUp`). Check: the frontend's
+  `xmp-wasm-net.spec.js` (a listen host on XMP-Garden and a guest from its invite on two pages: the guest is welcomed
+  with the host's level, the host's game lets it in, both run on; `disconnect` takes the guest's driver with the level
+  and the host closes its pipe) and the invite join's happy path. XMP: yes; retail: no change (no net driver on its
+  web build).
 
 ## Validation: how each target was checked
 

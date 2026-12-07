@@ -2084,6 +2084,9 @@ CORE_API void appInit( const TCHAR* InPackage, const TCHAR* InCmdLine, FMalloc* 
 
 	// Parameters.
 	GIsStrict = ParseParam( appCmdLine(), TEXT("STRICT") );
+#if !U2_STOCK_ABI
+	GUfrontLog = ParseParam( appCmdLine(), TEXT("UFRONTLOG") );
+#endif
 
 #if U2_RETAIL
 	// The configuration files, as the stock Core.dll makes them ready (0x10140580): a missing <game>.ini is

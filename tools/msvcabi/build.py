@@ -220,9 +220,12 @@ NATIVE = {
                                                                  'UnParams.cpp', 'UnPrefab.cpp', 'UnEdCnst.cpp',
                                                                  'UnEditorExport.cpp')],
                          exclude=[], inc=['Source/Editor/Src', 'Source/Editor/Inc'] + ENGINE_INC),
-    # The GL4ES binding of OpenGLDrv (Android).
+    # The GL4ES binding of OpenGLDrv (Android and the web).
     'GL4ESDrv': dict(src=['Source/GL4ESDrv/Src/*.cpp'], exclude=[],
                      inc=['Source/GL4ESDrv/Inc', 'Source/OpenGLDrv/Inc', 'Source/OpenGLDrv/Inc/linuxGL'] + ENGINE_INC),
+    # The web's network driver: the game's packets over the page's WebRTC data channels (vendor/glue's ue_net_*).
+    'WebRTCDrv': dict(src=['Source/WebRTCDrv/Src/*.cpp'], exclude=[],
+                      inc=['Source/WebRTCDrv/Inc', 'Source/WebRTCDrv/Src', 'vendor/glue'] + ENGINE_INC),
 }
 
 
