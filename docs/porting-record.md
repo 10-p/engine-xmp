@@ -1424,6 +1424,16 @@ ALAudio (our `ALAudioSubsystem.cpp`) is a later Epic version of the same code.
   through `ALAUDIO_CREATE_CONTEXT`, outside the stock-ABI build in both games now. `ALAudioWebProcAddress` is
   declared once, in `ALAudioSubsystem.h`. Check, native64 XMP-Garden: `UseHRTF=True` logs "HRTF requested" and "HRTF
   is ACTIVE"; the retail game's ALAudio builds natively as before.
+- XMP: EAX on every platform, as engine-ut2004 has it. openal-soft, built with `ALSOFT_EAX` for Linux, Android and the
+  web, answers the `EAX3.0` extension and `EAXSet`/`EAXGet`, so XMP's subsystem no longer limits EAX to Windows
+  (`__EAX__`, `ALAudioSubsystem.cpp`). `Thirdparty/OpenAL/Inc/eax.h` spells its fields `int` where it had `long`: the
+  structs cross into openal-soft's `EAXSet`, which reads 32-bit fields on every ABI, and an 8-byte `long` shifted every
+  field after the first at 64 bits; the occlusion the subsystem sets is an `INT` for the same reason. The property-set
+  GUIDs have internal linkage: the web links openal-soft statically, and it defines its own. `Init` logs why EAX is
+  off. XMP's maps give no zone an effect (`ZoneInfo.ZoneEffect`), so EAX plays the generic room, with sounds out of
+  sight occluded. `UseEAX=True` in XMP's default inis. Check, native64 XMP-Garden: "ALAudio: using EAX", openal-soft
+  makes its four EAX effect slots and logs no error; the web logs the same line. XMP: yes; retail: its EAX stays
+  Windows-only, where `eax.h` compiles to the same layout (natively only the unused EAX morph helper sees it).
 
 ## 64-bit (LP64)
 
@@ -2061,6 +2071,12 @@ glue injected on `Module.UE` (the frontend's `docs/02`, `docs/05`, `docs/10`). R
   on the web, the bot turning back to its path node) may be another difference between the two compilers (an order of
   evaluation, or undefined behaviour) rather than wasm's: a clang build of the native preset would show it natively. A
   scripted drive of Garden's Raptor (Karma) ends on the native number in the browser (the frontend's determinism spec).
+- XMP's default inis start at the options' highest: `[OpenGLDrv.OpenGLRenderDevice]` `LevelOfAnisotropy=16` and
+  `DetailTexMipBias=0` (the Community Edition's 1 and 0.8, which the web's and Android's GL4ES device took over too,
+  having no section of its own: the page logged anisotropy 1), `[Engine.LevelInfo] PhysicsDetailLevel=PDL_High`,
+  `[ALAudio.ALAudioSubsystem] UseEAX=True`, and the options menu's master detail at its top preset
+  (`[UI.CodeMonkey] MasterDetail=6`, the settings the inis already had). XMP-Garden's fixed-tick run ends on the same
+  number with `PDL_High`. XMP: yes; retail: no.
 
 ## Validation: how each target was checked
 

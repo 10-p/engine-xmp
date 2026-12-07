@@ -38,11 +38,16 @@ limit, downloads allowed) and answers the first start's question about the maste
 `[WinDrv.WindowsClient]` as `[SDL2Drv.SDL2Client]` without DirectInput's `UseJoystick`, and
 `[D3DDrv.D3DRenderDevice]` as `[OpenGLDrv.OpenGLRenderDevice]` with the options the shipped section sets
 (`DetailTextures`, `HighDetailActors`, `SuperHighDetailActors`, `UseTrilinear`, `UseCompressedLightmaps` True,
-`UseVSync` False, `LevelOfAnisotropy` 1, `DetailTexMipBias` 0.8) and the driver's antialiasing off (`NumAASamples=0`)
-and its cubic lightmap filter on (`UseBicubicLightmaps=True`, the driver's default; `tools/dev/mkrun-xmp.sh` turns it
-off in run trees, which are compared with the Community Edition's Direct3D), and `[ufront.AutoFOV]` as `Default.ini`
-has it.
-`xmp/DefUser.ini` is the Community Edition's `User.ini` with LF line endings and the game pad's bindings in
+`UseVSync` False) at the highest detail (`LevelOfAnisotropy` 16, `DetailTexMipBias` 0; the shipped 1 and 0.8), the
+driver's antialiasing off (`NumAASamples=0`) and its cubic lightmap filter on (`UseBicubicLightmaps=True`, the driver's
+default; `tools/dev/mkrun-xmp.sh` turns it off in run trees, which are compared with the Community Edition's
+Direct3D), `[ALAudio.ALAudioSubsystem] UseEAX=True` (openal-soft's EAX, every platform), `[Engine.LevelInfo]
+PhysicsDetailLevel=PDL_High`, and `[ufront.AutoFOV]` as `Default.ini` has it. The GL4ES device of the web and Android
+inis takes the `[OpenGLDrv.OpenGLRenderDevice]` values it has no section of its own for. The other options of the
+menus (texture detail, particle density, player and vehicle shadows, detail textures) are at their highest in the
+shipped file already.
+`xmp/DefUser.ini` is the Community Edition's `User.ini` with LF line endings, the options menu's master detail at
+its highest (`[UI.CodeMonkey] MasterDetail=6`, the preset the settings above are), and the game pad's bindings in
 `[Engine.Input]` in place of its DirectInput joystick's: `Joy5` to `Joy9`, `Joy11`, `Joy12`, `JoyX`, `JoyY`, `JoyU`,
 `JoyV`, and `JoySlider1` empty (BUILD.md "Game pads").
 

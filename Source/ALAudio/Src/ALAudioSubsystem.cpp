@@ -32,15 +32,23 @@ Revision history:
 #include "ALFuncs.h"
 #define INITGUID 1
 #undef DEFINE_GUID
+// The EAX property-set GUIDs get internal linkage: eax.h would define them extern, which is fine against an OpenAL
+// library of its own but collides with openal-soft's own DSPROPSETID_EAX* objects where it is linked statically (the
+// web). The values are the same; each side keeps its copy.
+#define DEFINE_GUID(name, l, w1, w2, b1, b2, b3, b4, b5, b6, b7, b8) \
+	static const GUID name = { l, w1, w2, { b1, b2, b3, b4, b5, b6, b7, b8 } }
 #define OPENAL
 
-#if __WIN32__
+// EAX on every platform: openal-soft, the OpenAL of every build, implements EAX 2.0-5.0 itself; whether a device
+// has it is decided at run time (the EAX3.0 extension string and EAXSet/EAXGet, UALAudioSubsystem::Init).
 #define __EAX__ 1
-#endif
 
 #if __EAX__
 //!!WARNING: relies on modified eax.h
 #include <eax.h>
+// These structs cross into openal-soft's EAXSet, which reads 32-bit fields on every ABI.
+static_assert( sizeof(GUID) == 16, "EAX GUID must be 16 bytes" );
+static_assert( sizeof(((_EAXLISTENERPROPERTIES*)0)->lRoom) == 4, "EAX long fields must be 32-bit" );
 EAXGet alEAXGet;
 EAXSet alEAXSet;
 #else
@@ -352,7 +360,15 @@ UBOOL UALAudioSubsystem::Init()
 			alEAXSet(&DSPROPSETID_EAX30_ListenerProperties,DSPROPERTY_EAXLISTENER_ENVIRONMENT,NULL, &uEnvironment, sizeof(ALuint));
 			debugf(NAME_Init,TEXT("ALAudio: using EAX"));
 		}
+		else
+		{
+			debugf(NAME_Init,TEXT("ALAudio: EAX 3.0 advertised but EAXSet/EAXGet not found - EAX off"));
+			alEAXSet	= NULL;
+			alEAXGet	= NULL;
+		}
 	}
+	else
+		debugf(NAME_Init,TEXT("ALAudio: EAX off (%s)"), !UseEAX ? TEXT("UseEAX=False") : TEXT("this OpenAL has no EAX"));
 #endif
 	unguard;
 
@@ -763,7 +779,8 @@ UBOOL UALAudioSubsystem::PlaySound( AActor* Actor, INT Id, USound* Sound, FVecto
 	else
 	{
 		#if __EAX__
-		long Occlusion = Flags & SF_No3D ? 0 : (long) (868.589f * log( Max( Sources(Index).UsedRadius / Radius, 0.00001f) ) ) ;
+		// (EAX's occlusion is a 32-bit LONG: INT on every ABI.)
+		INT Occlusion = Flags & SF_No3D ? 0 : (INT) (868.589f * log( Max( Sources(Index).UsedRadius / Radius, 0.00001f) ) ) ;
 			alEAXSet(&DSPROPSETID_EAX30_BufferProperties, DSPROPERTY_EAXBUFFER_OCCLUSION, sid, &Occlusion, sizeof(Occlusion));
 			//alEAXSet(&DSPROPSETID_EAX30_BufferProperties, DSPROPERTY_EAXBUFFER_DIRECT, sid, &Occlusion, sizeof(Occlusion));
 			alSourcef( sid, AL_REFERENCE_DISTANCE, Sources(Index).UsedRadius * DISTANCE_FACTOR );
@@ -1348,7 +1365,7 @@ void UALAudioSubsystem::Update( FSceneNode* SceneNode )
 				else
 				{
 #if __EAX__
-					long Occlusion = (long) (868.589f * log( Max( Radius / Sources(i).Radius, 0.00001f) ) ) ;
+					INT Occlusion = (INT) (868.589f * log( Max( Radius / Sources(i).Radius, 0.00001f) ) ) ;
 					alEAXSet(&DSPROPSETID_EAX30_BufferProperties, DSPROPERTY_EAXBUFFER_OCCLUSION, Sources(i).Source, &Occlusion, sizeof(Occlusion));
 					//alEAXSet(&DSPROPSETID_EAX30_BufferProperties, DSPROPERTY_EAXBUFFER_DIRECT, Sources(i).Source, &Occlusion, sizeof(Occlusion));
 					alSourcef( Sources(i).Source, AL_REFERENCE_DISTANCE, Radius * DISTANCE_FACTOR );
