@@ -878,6 +878,20 @@ section of their area as they go; the newest entry of a section goes last.
   numbers in that repository). XMP-Garden: no hull fails, and the 120-tick test run ends on the same random number.
   One mesh's hull is larger than the stock's: qhull leaves 4 of its 28 points outside. XMP: yes; retail: the same
   library, not measured.
+- XMP: the Community Edition changed functions of its Engine.dll's Karma integration that it does not export, which
+  the comparison of 3239's and CE's exports could not see. Found by driving a Raptor into a wall at 1,500 u/s with
+  CE's own DLLs, ours, and single DLLs of ours among CE's (`mkrun-xmp.sh <tree> swap`): until the wall the drives
+  agreed to 1e-4; there CE's stopped dead and ours, natively and with MathEngine's libraries alike, was thrown up.
+  Written from CE's code: the safe-time sweep (KDynStep.cpp `FindModelSafetime`, 0x103b9ce0, UT2004's: spheres
+  fitted in each element but a convex mesh, stopped by anything `KShouldStopKarma` names, where 3239's stopped only
+  at BSP and terrain, so a static-mesh wall let a fast body into it), a body whose hit cuts the step short keeping a
+  tenth of its velocity (`KWorldStepSafeTime`, 0x103ba350), the farfield's intersection by `KIntersect` with
+  engine-side aggregate and box-against-level tests (KFarfield.cpp 0x103bbd80, 0x103bb920; KIntersectFunctions.cpp
+  is `engine-ut2004`'s file, which CE's code matches), the octree's box in `KUpdateContacts`, the contact softness
+  0.008 and penetration cap 0.13 (`KPerContactCB` 0x103d3420) and the sleep thresholds (`KInitLevelKarma`
+  0x103d5b20). The Raptor now stops at the wall as CE's does (at the impact 59 u/s left against CE's 61) and rests
+  within a few units of it; the Karma-car Raptor climbs that wall in CE's game as in ours. XMP: yes; retail: no
+  change (retail view of every file the same).
 
 ## Launcher and platform layer (SDL2)
 

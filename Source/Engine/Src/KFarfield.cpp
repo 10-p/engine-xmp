@@ -397,8 +397,13 @@ void KUpdateContacts(TArray<AActor*> &actors, ULevel* level, UBOOL bDoubleRateAc
 		SetupModelGoodbyeList(model1, inst1);
 
 		// Find the actors (with bBlockKarma) which overlap this actors bounding box.
-		FBox box = actor->GetPrimitive()->GetCollisionBoundingBox(actor);
-		FCheckResult* first = level->Hash->ActorOverlapCheck(GMem, actor, &box, 1);
+		// (CE Engine.dll KUpdateContacts 0x103be910) The box is the one the octree holds, for an actor in it.
+		FCheckResult* first = NULL;
+		if( actor->IsInOctree() )
+		{
+			FBox box = actor->OctreeBox;
+			first = level->Hash->ActorOverlapCheck(GMem, actor, &box, 1);
+		}
 
 		FCheckResult* overlap;
 		TArray<McdModelID> PairM1, PairM2;
@@ -726,6 +731,298 @@ static MdtContactGroupID CreateContactGroup(MdtWorldID w, McdModelPairID pair)
 	unguard;
 }
 
+MeBool KIntersect(McdModelPair *p, McdIntersectResult *result);
+
+// This should be the same as McdHello, but does not call the geometry-specific hello function.
+// This is a hack - the only geometry type that uses a hello function is convex. But the caching does not work
+// for aggregates of convex, so we just never call it just do not use caching. The intersect and goodbye functions
+// work fine with a NULL m_cachedData.
+// (CE Engine.dll 0x103bb160) The framework's hello callback is the one called.
+static void KSimpleHello(McdModelPair *p)
+{
+	guard(KSimpleHello);
+
+	McdFramework *frame = p->model1->frame;
+
+	McdInteractions *interactions =
+		McdFrameworkGetInteractions(p->model1->frame,
+		McdGeometryGetType(p->model1->mInstance.mGeometry),
+		McdGeometryGetType(p->model2->mInstance.mGeometry));
+
+	if (interactions->swap)
+	{
+		McdModelID tmp = p->model1;
+		p->model1 = p->model2;
+		p->model2 = tmp;
+	}
+
+	p->request = McdFrameworkGetDefaultRequestPtr(frame);
+
+	if (frame->mHelloCallbackFnPtr)
+		(*(frame->mHelloCallbackFnPtr))(p);
+
+	return;
+
+	unguard;
+}
+
+// (CE Engine.dll 0x103bb920) Each element of the aggregate against the other model, through KIntersect.
+static INT KAggregateGenericIntersect(McdModelPairID p, McdIntersectResult *result)
+{
+	guard(KAggregateGenericIntersect);
+
+	McdModelPair dummyPair;
+	McdModel dummyModel;
+	McdIntersectResult dummyResult;
+	MeMatrix4 elementTM;
+	MeVector3 avgNormal;
+	int i,j;
+	McdGeometryInstanceID element, instance2;
+
+	McdGeometryInstanceID ins = McdModelGetGeometryInstance(p->model1);
+	McdAggregate *g = (McdAggregate *)McdGeometryInstanceGetGeometry(ins);
+
+	check( McdGeometryGetType(&g->m_g) == kMcdGeometryTypeAggregate );
+
+	McdContact contactBuffer[400];
+	int contactCount = 0;
+
+	result->touch = 0;
+	result->contactCount = 0;
+
+	dummyModel = *p->model1;
+	dummyPair.m_cachedData = 0;
+	dummyPair.model1 = &dummyModel;
+	dummyPair.model2 = p->model2;
+	dummyPair.request = p->request;
+
+	dummyResult.pair = &dummyPair;
+
+	instance2 = McdModelGetGeometryInstance(p->model2);
+
+	MeVector3Set(avgNormal,0,0,0);
+
+	for(i=0, element = ins->child; i<g->elementCountMax; i++, element = element->next)
+	{
+		if (g->elementTable[i].mGeometry && McdGeometryInstanceOverlap(instance2,element))
+		{
+			dummyModel.mInstance = *element;
+			if(!dummyModel.mInstance.mTM)
+			{
+				dummyModel.mInstance.mTM = elementTM;
+				MeMatrix4MultiplyMatrix(elementTM, g->elementTable[i].mRelTM, ins->mTM);
+			}
+			dummyResult.touch = 0;
+			dummyResult.contactCount = 0;
+			dummyResult.contacts = contactBuffer + contactCount;
+			dummyResult.contactMaxCount = 400 - contactCount;
+
+			dummyPair.m_cachedData = 0;
+
+			KSimpleHello(&dummyPair);
+
+			KIntersect(&dummyPair, &dummyResult);
+
+			McdGoodbye(&dummyPair);
+
+			if(dummyResult.touch)
+			{
+				result->touch = 1;
+				McdGeometryType gtype = McdModelGetGeometryType(&dummyModel);
+				/*
+				* should we fillin detail in the user data,
+				* or is there already some there?
+				*/
+				MeBool fillin = gtype!=kMcdGeometryTypeTriangleList &&
+					gtype!=kMcdGeometryTypeAggregate;
+
+				if(dummyPair.model2==p->model2)
+				{
+					if(fillin)
+					{
+						for(j=0;j<dummyResult.contactCount;j++)
+						{
+							dummyResult.contacts[j].element1.ptr = element;
+						}
+					}
+				}
+				else
+				{   // models were flipped by Hello
+					MeVector3Scale(dummyResult.normal,-1);
+					for(j=0;j<dummyResult.contactCount;j++)
+					{
+						MeVector3Scale(dummyResult.contacts[j].normal,-1);
+						dummyResult.contacts[j].element2.ptr = dummyResult.contacts[j].element1.ptr;
+
+						if(fillin)
+							dummyResult.contacts[j].element1.ptr = element;
+					}
+				}
+				MeVector3MultiplyAdd(avgNormal, (MeReal)dummyResult.contactCount, dummyResult.normal);
+				contactCount += dummyResult.contactCount;
+			}
+		}
+	}
+	MeVector3Normalize(avgNormal);
+
+	MeVector3Copy(result->normal,avgNormal);
+
+	if(contactCount>result->contactCount)
+		result->contactCount = contactCount;
+	memcpy(result->contacts,contactBuffer,contactCount*sizeof(McdContact));
+
+	return result->touch;
+
+	unguard;
+}
+
+#include "McdContact.h"
+
+// (CE Engine.dll 0x103bbd80) A pair's intersection: aggregates element by element, a box against the level's
+// triangles by KBoxTriangleListIntersect (KIntersectFunctions.cpp), the rest by the framework's interaction.
+MeBool KIntersect(McdModelPair *p, McdIntersectResult *result)
+{
+	guard(KIntersect);
+
+	check(p->model1);
+	check(p->model2);
+
+	int type1 = McdModelGetGeometryType(p->model1);
+	int type2 = McdModelGetGeometryType(p->model2);
+
+	guard(Types);
+
+	///// TEMP DEBUGGING ////
+	if(type1 <= kMcdGeometryTypeNull || type1 >= kMcdGeometryBuiltInTypes || type2 <= kMcdGeometryTypeNull || type2 >= kMcdGeometryBuiltInTypes)
+	{
+		AActor* actor1 = KModelGetActor(p->model1);
+		AActor* actor2 = KModelGetActor(p->model2);
+
+		if(actor1)
+			debugf( TEXT("MODEL1 %x Actor: %s Geometry: %d"), p->model1, actor1->GetName(), type1 );
+		else
+			debugf( TEXT("MODEL1 %x Actor: NONE Geometry: %d"), p->model1, type1 );
+
+		if(actor2)
+			debugf( TEXT("MODEL2 %x Actor: %s Geometry: %d"), p->model2, actor2->GetName(), type2 );
+		else
+			debugf( TEXT("MODEL2 %x Actor: NONE Geometry: %d"), p->model2, type2 );
+	}
+	//////////////////////////
+
+	check(type1 > kMcdGeometryTypeNull && type1 < kMcdGeometryBuiltInTypes);
+	check(type2 > kMcdGeometryTypeNull && type2 < kMcdGeometryBuiltInTypes);
+
+	McdInteractions *interactions;
+	McdContact *outContacts = NULL;
+	McdFramework *frame = p->model1->frame;
+
+	result->pair = p;
+
+	interactions = McdFrameworkGetInteractions(frame,type1,type2);
+	check(interactions);
+
+	if(!interactions->intersectFn)
+	{
+		result->contactCount = result->touch = 0;
+		return 0;
+	}
+
+	if(interactions->cull)
+	{
+		outContacts = result->contacts;
+		result->contacts = (McdContact *)MeMemoryALLOCA(512*sizeof(McdContact));
+	}
+
+	guard(Intersect Function);
+
+	if(type1 == kMcdGeometryTypeAggregate || type2 == kMcdGeometryTypeAggregate)
+	{
+		result->touch = KAggregateGenericIntersect(p, result);
+	}
+	else if(type1 == kMcdGeometryTypeBox && type2 == kMcdGeometryTypeTriangleList)
+	{
+		result->touch = KBoxTriangleListIntersect(p, result);
+	}
+	else
+	{
+		result->touch = (*interactions->intersectFn)(p, result);
+	}
+
+	unguard;
+
+	guard(McdContactSimplify);
+
+	if(interactions->cull)
+	{
+		result->contactCount = McdContactSimplify(result->normal,
+			result->contacts, result->contactCount,
+			outContacts, p->request->contactMaxCount,
+			p->request->faceNormalsFirst, frame->mScale);
+		result->contacts = outContacts;
+	}
+
+	unguard;
+
+	return 1;  // intersect function found
+
+	unguardf(( TEXT("type1: %d, type2: %d"), type1, type2 ));
+
+	unguard;
+}
+
+// (CE Engine.dll 0x103bc180)
+static MeBool KIntersectEach(McdModelPairContainer* pairs,
+							 int *startPair,
+							 McdIntersectResult *resultArray,
+							 int *resultCount,
+							 int resultMaxCount,
+							 McdContact *contactArray,
+							 int *contactCount,
+							 int contactMaxCount)
+{
+	guard(KIntersectEach);
+
+	// Reset contact/result counters
+	*contactCount = 0;
+	*resultCount = 0;
+
+	// Iterate while we still have pairs to test.
+	while( (*startPair) < pairs->stayingEnd )
+	{
+		// If we are out of contacts or results, bail out without incrementing startPair.
+		INT contactsLeft = contactMaxCount - *contactCount;
+		if(contactsLeft < 400)
+			return 0;
+
+		INT resultsLeft = resultMaxCount - *resultCount;
+		if(resultsLeft == 0)
+			return 0;
+
+		// Go ahead and process this pair.
+		McdModelPair* mp = pairs->array[(*startPair)];
+		(*startPair)++;
+
+		// Fill in intersect result.
+		McdIntersectResult* r = resultArray + *resultCount;
+		(*resultCount)++;
+
+		r->touch = 0;
+		r->contactCount = 0;
+		r->contacts = contactArray + *contactCount;
+		r->contactMaxCount = contactsLeft;
+
+		KIntersect(mp, r);
+
+		(*contactCount) += r->contactCount;
+	}
+
+	return 1; // We tested all pairs we were given.
+
+	unguard;
+}
+
+// (CE Engine.dll 0x103bc2e0) The pairs are intersected by KIntersectEach.
 void KHandleCollisions(McdModelPairContainer* pairs, ULevel* level)
 {
 	guard(KHandleCollisions);
@@ -736,7 +1033,7 @@ void KHandleCollisions(McdModelPairContainer* pairs, ULevel* level)
 	MstBridgeID b = level->KBridge;
 
     McdIntersectResult *results = (McdIntersectResult*)MeMemoryALLOCA(pairs->size*sizeof(McdIntersectResult));
-    McdContact *contacts = (McdContact*)MeMemoryALLOCA(1000*sizeof(McdContact)); 
+    McdContact *contacts = (McdContact*)MeMemoryALLOCA(1000*sizeof(McdContact));
     int contactCount, resultCount;
     MeBool arrayFinished;
 
@@ -745,10 +1042,11 @@ void KHandleCollisions(McdModelPairContainer* pairs, ULevel* level)
 
     McdBatchContextReset(b->context);
     arrayFinished = 0;
+	INT startPair = pairs->helloFirst;
     while(!arrayFinished)
     {
-        arrayFinished = KBatchIntersectEach(b->context, pairs, 
-                                              results, &resultCount, pairs->size, 
+        arrayFinished = KIntersectEach(pairs, &startPair,
+                                              results, &resultCount, pairs->size,
                                               contacts, &contactCount, 1000);
 
         /* hello and staying - generate contacts and pass to dynamics */

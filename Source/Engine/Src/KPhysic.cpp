@@ -558,9 +558,9 @@ void AActor::preKarmaStep(FLOAT DeltaTime)
 	unguard;
 }
 
-// (CE Engine.dll 0x103c2fa0) Whether a Karma vehicle must not pass through the actor: the level, terrain, and
+// (CE Engine.dll 0x103c2fa0) Whether a Karma body must not pass through the actor: the level, terrain, and
 // Karma-blocking volumes and meshes that Karma collides with.
-static UBOOL KShouldStopKarma( AActor* actor )
+UBOOL KShouldStopKarma( AActor* actor )
 {
 	guard(KShouldStopKarma);
 	check(actor);

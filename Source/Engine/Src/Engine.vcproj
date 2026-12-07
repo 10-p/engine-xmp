@@ -223,6 +223,9 @@
 				RelativePath="KFarfield.cpp">
 			</File>
 			<File
+				RelativePath="KIntersectFunctions.cpp">
+			</File>
+			<File
 				RelativePath="KPhysic.cpp">
 			</File>
 			<File

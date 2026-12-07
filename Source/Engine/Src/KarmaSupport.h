@@ -170,6 +170,10 @@ int		MEAPI KTriListGenerator(McdModelPair* modelTriListPair,
 								MeVector3 pos, 
 								MeReal radius,
 								int maxTriangles);
+#if !U2_RETAIL
+MeBool		  KBoxTriangleListIntersect( McdModelPair* p, McdIntersectResult *result );
+UBOOL		  KShouldStopKarma(AActor* actor);
+#endif
 
 // Asset DB
 void    MEAPI KCreateAssetDB(MeAssetDB** db, McdGeomMan** gm);

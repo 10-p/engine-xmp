@@ -318,41 +318,92 @@ static void MEAPI KAutoDisableLastPartition(MdtPartitionOutput* po, void* pcbdat
 
 #define SAFE_RADIUS_PADDING (0.0f) // Extra distance between line check sextent and karma geometry.
 
-// For a given geometry, find the maximum radius of an AABB we can always fit inside it (centered). Karma scale.
-static MeReal FindGeometrySafeRadius(McdGeometryID geom)
+#define MAX_SAFETIME_SPHERES (3)
+
+// (CE Engine.dll 0x103b9120)
+static void FitSpheres(const FVector& LongAxis, FLOAT LongLength, FLOAT ShortLength, TArray<FSphere>& outSpheres)
+{
+	guard(FitSpheres);
+
+	INT NumSpheres = appFloor(LongLength/ShortLength);
+	NumSpheres = Min(NumSpheres, MAX_SAFETIME_SPHERES);
+
+	if(NumSpheres == 1) // If we can only fit one sphere into the object - put it in the middle.
+	{
+		outSpheres.AddItem( FSphere( FVector(0,0,0), 0.5f * ShortLength ) );
+	}
+	else // If we can fit more - spread them out as much as possible along the long axis.
+	{
+		FLOAT StartDist = -0.5f * (LongLength - ShortLength);
+		FLOAT DeltaDist = (LongLength - ShortLength)/(NumSpheres - 1);
+
+		for(INT i=0; i<NumSpheres; i++)
+		{
+			outSpheres.AddItem( FSphere( (StartDist + (DeltaDist * i)) * LongAxis, 0.5f * ShortLength ) );
+		}
+	}
+
+	unguard;
+}
+
+// For a given geometry, fit a set of spheres inside to do safetime checks with. Local space, Karma scale.
+// (CE Engine.dll 0x103b9350)
+static void FindGeometrySafeSpheres(McdGeometryID geom, TArray<FSphere>& outSpheres)
 {
 	guard(FindGeometrySafeRadius);
 
 	McdGeometryType type = McdGeometryGetTypeId(geom);
-	MeReal safeRad = 0.0f;
 
 	if(type == kMcdGeometryTypeSphere)
 	{
-		safeRad = McdSphereGetRadius(geom) * RECIP_ROOT_TWO;
+		// Trivial case - just add a sphere
+		outSpheres.AddItem( FSphere( FVector(0,0,0), McdSphereGetRadius(geom) ) );
 	}
 	else if(type == kMcdGeometryTypeBox)
 	{
-		MeReal LX, LY, LZ;
-		McdBoxGetDimensions(geom, &LX, &LY, &LZ); // This gives lengths. Probably.
+		FLOAT LX, LY, LZ, MinLength;
+		McdBoxGetDimensions(geom, &LX, &LY, &LZ); // This gives lengths.
 
-		MeReal minRadius = 0.5f * MeMIN3(LX, LY, LZ);
-		safeRad = minRadius * RECIP_ROOT_TWO;
+		// Find longest axis and min and max lengths.
+		MinLength = MeMIN3(LX, LY, LZ);
+
+		if(LX > LY)
+		{
+			if(LZ > LX)
+				FitSpheres( FVector(0,0,1), LZ, MinLength, outSpheres ); // Z is longest axis
+			else
+				FitSpheres( FVector(1,0,0), LX, MinLength, outSpheres ); // X is longest axis
+		}
+		else
+		{
+			if(LZ > LY)
+				FitSpheres( FVector(0,0,1), LZ, MinLength, outSpheres ); // Z is longest axis
+			else
+				FitSpheres( FVector(0,1,0), LY, MinLength, outSpheres ); // Y is longest axis
+		}
 	}
 	else if(type == kMcdGeometryTypeCylinder)
 	{
 		MeReal radius = McdCylinderGetRadius(geom);
 		MeReal halfH = McdCylinderGetHalfHeight(geom);
 
-		safeRad = MeMIN(radius, halfH) * RECIP_ROOT_TWO;
+		FitSpheres( FVector(0,0,1), 2.0f * halfH, 2.0f * radius, outSpheres ); // Could have a wide, flat cylinder.. ah well..
 	}
+	else if(type == kMcdGeometryTypeSphyl)
+	{
+		MeReal radius = McdSphylGetRadius(geom);
+		MeReal height = McdSphylGetHeight(geom);
 
-	return safeRad;
+		FitSpheres( FVector(0,0,1), height + 2.0f * radius, 2.0f * radius, outSpheres );
+	}
 
 	unguard;
 }
 
 // Returns number between 0 and 1, indicating how far this object can be evolved before it is in danger
 // of passing through something.
+// (CE Engine.dll 0x103b9ce0) Spheres fitted in each element but a convex mesh are swept along the step, and the
+// first hit with something Karma must not pass through (KShouldStopKarma) limits it.
 static MeReal FindModelSafetime(McdModelID model, MeMatrix4 startTM, MeMatrix4 endTM, AActor* actor)
 {
 	guard(FindModelSafetime);
@@ -367,58 +418,58 @@ static MeReal FindModelSafetime(McdModelID model, MeMatrix4 startTM, MeMatrix4 e
 	for(INT i=0; i<McdAggregateGetElementCount(aggGeom); i++)
 	{
 		McdGeometryID elemGeom = McdAggregateGetElementGeometry(aggGeom, i);
-		FLOAT checkRadius = K_ME2UScale * FindGeometrySafeRadius(elemGeom);
-		FVector checkExtent = FVector(checkRadius, checkRadius, checkRadius);
 
-		// We are ignoring the actual orientation of the element geometry - we just want to know the location of its
-		// center at the start and end of the timestep.
-		MeMatrix4Ptr relTM = McdAggregateGetElementTransformPtr(aggGeom, i);
-		MeVector3 relPos, meStartPos, meEndPos;
-		MeVector3Copy(relPos, relTM[3]); 
+		// Currently, dont do safetime for convex meshes...
+		if( McdGeometryGetTypeId(elemGeom) == kMcdGeometryTypeConvexMesh )
+			continue;
 
-		MeMatrix4TMTransform(meStartPos, startTM, relPos);
-		MeMatrix4TMTransform(meEndPos, endTM, relPos);
+		MeMatrix4Ptr relTM = McdAggregateGetElementTransformPtr(aggGeom, i); // Get element -> model transform
 
-		FVector startPos, endPos;
-		KME2UPosition(&startPos, meStartPos);
-		KME2UPosition(&endPos, meEndPos);
+		TArray<FSphere> SafeTimeSpheres;
+		FindGeometrySafeSpheres(elemGeom, SafeTimeSpheres);
 
-		// Do actual line check against level
-		FMemMark Mark(GMem);
-
-		FCheckResult* FirstHit = actor->GetLevel()->MultiLineCheck(GMem, endPos, startPos, checkExtent, actor->Level, TRACE_World, actor);
-
-		// Debug
-		if( KGData && (KGData->DebugDrawOpt & KDRAW_SafeTime) )
+		for(INT j=0; j<SafeTimeSpheres.Num(); j++)
 		{
-			GTempLineBatcher->AddLine(startPos, endPos, FColor(0, 255, 255));
-			GTempLineBatcher->AddBox(FBox(startPos-checkExtent, startPos+checkExtent), FColor(0, 255, 255));
-			GTempLineBatcher->AddBox(FBox(endPos-checkExtent, endPos+checkExtent), FColor(0, 255, 255));
-		}
+			MeVector3 sphereCenter, relPos, meStartPos, meEndPos;
+			KU2MEVecCopy( sphereCenter, SafeTimeSpheres(j) );
 
-		// Walk through list of results to see if there is one we need to take notice of.
-		FLOAT elementSafeTime = 1.0f;
-		FCheckResult* Check;
-		for( Check = FirstHit; Check!=NULL; Check=Check->GetNext() )
-		{
-			AActor* hitActor = Check->Actor;
+			FLOAT checkRadius = K_ME2UScale * SafeTimeSpheres(j).W * RECIP_ROOT_TWO; // Karma-scale sphere to unreal-scale box radius.
+			FVector checkExtent = FVector(checkRadius, checkRadius, checkRadius);
 
-			// Take notice of this hit if we hit BSP (LevelInfo) or terrain.
-			if( hitActor == actor->Level || hitActor->IsA(ATerrainInfo::StaticClass()) )
+			// The sphere's center at the start and end of the timestep.
+			MeMatrix4TMTransform(relPos, relTM, sphereCenter);
+			MeMatrix4TMTransform(meStartPos, startTM, relPos);
+			MeMatrix4TMTransform(meEndPos, endTM, relPos);
+
+			FVector startPos, endPos;
+			KME2UPosition(&startPos, meStartPos);
+			KME2UPosition(&endPos, meEndPos);
+
+			// Do actual line check against level
+			FMemMark Mark(GMem);
+
+			FCheckResult* FirstHit = actor->GetLevel()->MultiLineCheck(GMem, endPos, startPos, checkExtent, actor->Level, TRACE_World, actor);
+
+			// Debug
+			if( KGData && (KGData->DebugDrawOpt & KDRAW_SafeTime) )
 			{
-				elementSafeTime = Check->Time;
-				break;
+				GTempLineBatcher->AddLine(startPos, endPos, FColor(0, 255, 255));
+				GTempLineBatcher->AddBox(FBox(startPos-checkExtent, startPos+checkExtent), FColor(0, 255, 255));
+				GTempLineBatcher->AddBox(FBox(endPos-checkExtent, endPos+checkExtent), FColor(0, 255, 255));
 			}
 
-			// !!!!!
-			// JTODO: Figure out which actor hits we need to worry about.
-			// (bBlockKarma, using static mesh with collision model for collision, UseSimpleBoxCollision == UseSimpleKarmaCollision == true etc.)
-			// !!!!!
+			// The first hit with something we must not pass through.
+			for( FCheckResult* Check = FirstHit; Check!=NULL; Check=Check->GetNext() )
+			{
+				if( Check->Time < aggSafeTime && KShouldStopKarma(Check->Actor) )
+				{
+					aggSafeTime = Check->Time;
+					break;
+				}
+			}
+
+			Mark.Pop();
 		}
-
-		Mark.Pop();
-
-		aggSafeTime = Min(aggSafeTime, elementSafeTime);
 	}
 
 	return aggSafeTime;
@@ -963,8 +1014,17 @@ void MEAPI KWorldStepSafeTime(MdtWorldID w, MeReal stepSize, ULevel* level, UBOO
 
 				MeReal hitTime = FindModelSafetime(stmodel, startTM, endTM, stactor);	 // Returns between 0.0 and 1.0
 
+				// (CE Engine.dll KWorldStepSafeTime 0x103ba350) A body whose hit cuts the step short keeps a tenth
+				// of its linear velocity.
+				if(hitTime * partStepSize < safeTime)
+				{
+					stbody->keaBody.vel[0] *= (MeReal)0.1;
+					stbody->keaBody.vel[1] *= (MeReal)0.1;
+					stbody->keaBody.vel[2] *= (MeReal)0.1;
+				}
+
 				// If the time we hit something is less than our current safe time, make this our step size.
-				safeTime = MeMIN(safeTime, hitTime * partStepSize);		
+				safeTime = MeMIN(safeTime, hitTime * partStepSize);
 			}
 
 			/* Ensure safetime is greater than world min safe time */

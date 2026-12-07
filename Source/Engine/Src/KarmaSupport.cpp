@@ -575,7 +575,7 @@ const int K_bridgeModelPairBufferSize = 1024;
 #define ME_EPSILON		((MeReal)0.001) // 0.001
 #define ME_PENOFFSET	((MeReal)0.015) // 0.015
 #define ME_PENSCALE		((MeReal)1.0) // 1
-#define ME_CONTACTSOFT	((MeReal)0.01) // 0.005
+#define ME_CONTACTSOFT	((MeReal)0.008) // CE Engine.dll KPerContactCB 0x103d3420, KInitLevelKarma 0x103d5b20
 
 // Try and make the effect of both slip and box friction the same.
 #define ME_FRICTIONSCALE ((MeReal)0.5)
@@ -585,7 +585,7 @@ const int K_bridgeModelPairBufferSize = 1024;
 #define ME_DO_DOUBLETICK_TIMESTEP	((MeReal)0.025)
 //#define ME_DO_DOUBLETICK_TIMESTEP	((MeReal)0.0)
 
-#define ME_MAX_PENETRATION ((MeReal)0.1)
+#define ME_MAX_PENETRATION ((MeReal)0.13) // CE Engine.dll KPerContactCB 0x103d3420
 
 
 /********************* BODY ENABLE/DISABLE CALLBACKS **********************/
@@ -1865,10 +1865,11 @@ void MEAPI KInitLevelKarma(ULevel* level)
     MdtWorldSetAutoDisableAccelerationThreshold(level->KWorld, (MeReal)0.05);
     MdtWorldSetAutoDisableAngularVelocityThreshold(level->KWorld, (MeReal)0.001);
     MdtWorldSetAutoDisableAngularAccelerationThreshold(level->KWorld, (MeReal)0.05);*/
-    MdtWorldSetAutoDisableVelocityThreshold(level->KWorld, (MeReal)0.1);
-    MdtWorldSetAutoDisableAccelerationThreshold(level->KWorld, (MeReal)0.25);
-    MdtWorldSetAutoDisableAngularVelocityThreshold(level->KWorld, (MeReal)0.005);
-    MdtWorldSetAutoDisableAngularAccelerationThreshold(level->KWorld, (MeReal)0.25);
+    // (CE Engine.dll KInitLevelKarma 0x103d5b20)
+    MdtWorldSetAutoDisableVelocityThreshold(level->KWorld, (MeReal)0.02);
+    MdtWorldSetAutoDisableAccelerationThreshold(level->KWorld, (MeReal)0.05);
+    MdtWorldSetAutoDisableAngularVelocityThreshold(level->KWorld, (MeReal)0.001);
+    MdtWorldSetAutoDisableAngularAccelerationThreshold(level->KWorld, (MeReal)0.05);
 
 	// Set callback for when  
     level->KWorld->bodyDisableCallback = RemoveActiveActorFromBody;

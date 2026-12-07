@@ -60,7 +60,10 @@ PACKAGES = {
                         'palette.cpp',
                         # (no CD key hash: the retail net code has no CD key challenge, and the stock DLL neither
                         # exports GetCDKeyHash/GetCDKeyResponse nor holds their key text; XMP's IpDrv calls them)
-                        'UnCDKey.cpp'],
+                        'UnCDKey.cpp',
+                        # (XMP's Community Edition's box against triangle list test, Epic's UT2004 file: the retail
+                        # Karma collision is the library's)
+                        'KIntersectFunctions.cpp'],
         # (Libraries the XMP Engine links that the retail one does not: Immersion force feedback, RoQ movies.)
         retail_drop_droplibs=['RoQ/Lib/roq.lib', 'IFC/Release/IFC23.lib'],
         # (Sources of what only the retail game has - render iterators, Golem meshes, the old terrain - are in Src/Retail.)
