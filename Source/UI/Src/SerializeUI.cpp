@@ -204,14 +204,14 @@ FArchiveUI& LoadUI::operator<<( UComponent* &C )
 	unguard;
 }
 
+#if !U2_RETAIL
+// (CE UI.dll 0x10079180) An object is saved as its class's path and its own: found, else loaded, as that class.
+#endif
 FArchive& LoadUI::operator<<( class UObject*& Res )
 {
 	guard(LoadUI<<UObject);
 #if U2_RETAIL
 	AR_POINTER_WORD( *this, Res );
-#else
-	*this << *(DWORD*)&Res;
-#endif
 	if( Res )
 	{
 		FString PathName;
@@ -220,6 +220,18 @@ FArchive& LoadUI::operator<<( class UObject*& Res )
 		if(!Res) Res = UObject::StaticLoadObject( UObject::StaticClass(), NULL, *PathName, NULL, LOAD_NoWarn, NULL );
 		if(!Res) appErrorf(TEXT("Object not found! '%s'"),*PathName);
 	}
+#else
+	*this << *(DWORD*)&Res;
+	if( Res )
+	{
+		FString ClassName, PathName;
+		*this << ClassName << PathName;
+		UClass* Class = CastChecked<UClass>( UObject::StaticFindObject( UClass::StaticClass(), ANY_PACKAGE, *ClassName ) );
+		Res = UObject::StaticFindObject( Class, ANY_PACKAGE, *PathName );
+		if(!Res) Res = UObject::StaticLoadObject( Class, NULL, *PathName, NULL, LOAD_NoWarn, NULL );
+		if(!Res) appErrorf(TEXT("Object not found! '%s'"),*PathName);
+	}
+#endif
 	return *this;
 	unguard;
 }
@@ -344,19 +356,28 @@ FArchiveUI& SaveUI::operator<<( UComponent* &C )
 	unguard;
 }
 
+#if !U2_RETAIL
+// (CE UI.dll 0x10079350) The object's class's path name goes before its own.
+#endif
 FArchive& SaveUI::operator<<( class UObject*& Res )
 {
 	guard(SaveUI<<UObject);
 #if U2_RETAIL
 	AR_POINTER_WORD( *this, Res );
-#else
-	*this << *(DWORD*)&Res;
-#endif
 	if( Res )
 	{
 		FString PathName = Res->GetPathName();
 		*this << PathName;
 	}
+#else
+	*this << *(DWORD*)&Res;
+	if( Res )
+	{
+		FString ClassName = Res->GetClass()->GetPathName();
+		FString PathName = Res->GetPathName();
+		*this << ClassName << PathName;
+	}
+#endif
 	return *this;
 	unguard;
 }

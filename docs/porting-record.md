@@ -2383,3 +2383,7 @@ glue injected on `Module.UE` (the frontend's `docs/02`, `docs/05`, `docs/10`). R
   garbage purge (`UNetPendingLevel::ReceiveNextFile`), and a projector that does not project on actors kept off the
   vehicle group that owns it (`RenderActor`). At the 1/30 s test step the Raptor's wall drive is unchanged. XMP:
   yes; retail: no change.
+- XMP: the same comparison for U2, IpDrv, UI, Core, ParticleSystems, Fire, Legend and UWeb, and every export of these
+  and Engine re-verdicted (nfuncdiff.py's masking hid offset changes): the only change left was UI's object
+  references in compiled UI files (class path, then object path: `LoadUI`/`SaveUI`, CE 0x10079180/0x10079350);
+  four small UI functions (log lines, a helper call) are listed in `analysis/7710/internal/` unread. XMP: yes.
