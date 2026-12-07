@@ -161,28 +161,33 @@ of `DefUser.ini`'s `[Engine.Input]` it lacks at the start.
 
 SDL2Drv reads game pads through SDL's game controllers on every target (`Source/SDL2Drv/Src/SDL2Viewport.cpp`): one
 pad, the first connected, opened and closed as pads come and go; `[SDL2Drv.SDL2Client] UseGamepad` (on by default,
-read every tick) turns pads off. In play the pad gives keys of the retail game's `EInputKey`, which `DefUser.ini`'s
-`[Engine.Input]` binds:
+read every tick) turns pads off. In play the pad gives keys of the game's `EInputKey` (XMP's `JoyX` and `JoyY` are
+0xF0 and 0xF1, the retail game's 0xE0 and 0xE1), which the default user ini's `[Engine.Input]` binds
+(`Engine/Config/DefUser.ini`; XMP's `Engine/Config/xmp/DefUser.ini`):
 
-| Control | Key | `DefUser.ini` |
-|---|---|---|
-| left stick | `JoyX` (right), `JoyY` (forward) | `Axis aStrafe`, `Axis aBaseY`, `SpeedBase=300`: full tilt is the movement keys' speed |
-| right stick | `JoyU` (right), `JoyV` (up) | `Axis aTurn`, `Axis aLookUp`, `SpeedBase=300`: 253 degrees a second at full tilt |
-| RT, LT | `Joy1`, `Joy3` | Fire, AltFire |
-| A, B, X, Y | `Joy2`, `Joy4`, `Joy5`, `Joy6` | Jump, Duck, Use, Reload |
-| Back, L3, R3 | `Joy7`, `Joy8`, `Joy9` | the objectives (`SendEvent ToggleObjectives`), Walking, CenterView |
-| LB, RB | `Joy11`, `Joy12` | `PrevWeapon \| ZoomIn`, `NextWeapon \| ZoomOut` |
-| Start | Escape | the menus (`SendEvent ShowMenus`); it skips a cut-scene |
-| D-pad up, right, down, left | 1, 2, 3, 4 | the keyboard's weapons (`SwitchWeapon`), and a conversation's numbered choices |
+| Control | Key | `DefUser.ini` | XMP's `xmp/DefUser.ini` |
+|---|---|---|---|
+| left stick | `JoyX` (right), `JoyY` (forward) | `Axis aStrafe`, `Axis aBaseY`, `SpeedBase=300`: full tilt is the movement keys' speed | the same axes, `SpeedBase=24000`: the movement keys' axis (their `Speed=1200` held, times 20), so full tilt is their speed |
+| right stick | `JoyU` (right), `JoyV` (up) | `Axis aTurn`, `Axis aLookUp`, `SpeedBase=300`: 253 degrees a second at full tilt | the same axes, `SpeedBase=1500`: 250 degrees a second at full tilt (the default field of view) |
+| RT, LT | `Joy1`, `Joy3` | Fire, AltFire | the same |
+| A, B, X, Y | `Joy2`, `Joy4`, `Joy5`, `Joy6` | Jump, Duck, Use, Reload | the same |
+| Back, L3, R3 | `Joy7`, `Joy8`, `Joy9` | the objectives (`SendEvent ToggleObjectives`), Walking, CenterView | the scores (`SendEvent ToggleScores`), Sprint, `ToggleBehindView \| ToggleVehicleView` |
+| LB, RB | `Joy11`, `Joy12` | `PrevWeapon \| ZoomIn`, `NextWeapon \| ZoomOut` | the same |
+| Start | Escape | the menus (`SendEvent ShowMenus`); it skips a cut-scene | the menus; it skips the intro |
+| D-pad up, right, down, left | 1, 2, 3, 4 | the keyboard's weapons (`SwitchWeapon`), and a conversation's numbered choices | the keyboard's weapons (`SwitchWeapon 1` to `4`) |
 
-The sticks are read from the pad's state every tick and sent as rates (the tick's `DeltaSeconds` times the stick):
-the move stick has a radial dead zone of 0.12 and gives its direction at full length out of it, and tilted less than
-`PadWalkTilt` (0.5) it walks; the look stick is rescaled from each axis's dead zone. While a menu is up (the console
-draws no world, or the level is paused) the left stick moves the menu's cursor (across the screen in
-`PadCursorSeconds`, 2), A and RT click, LT is the right mouse button and B is Escape. On the web the press that made
-the browser list the pad is given to the game as a tap. Natively, `VIRTUALPAD ATTACH | DETACH | BUTTON <name> <0|1> |
-AXIS <name> <value>` drives an SDL virtual pad (SDL's button and axis names; axes -32768 to 32767, triggers 0 to
-32767), so a test run checks the pad with `-TESTEXEC=`.
+The sticks are read from the pad's state every tick. The retail game's are sent as rates (the tick's `DeltaSeconds`
+times the stick); XMP's are positions (`UInput::DirectAxis`, as XMP's WinDrv gives a joystick's), which XMP's `Axis`
+command makes `SpeedBase` times the stick for the tick (`Source/Engine/Src/UnIn.cpp`). The move stick has a radial
+dead zone of 0.12 and gives its direction at full length out of it, and tilted less than `PadWalkTilt` (0.5) it
+walks; the look stick is rescaled from each axis's dead zone. While a menu is up (the console draws no world, or the
+level is paused) the left stick moves the menu's cursor (across the screen in `PadCursorSeconds`, 2), A and RT click,
+LT is the right mouse button and B is Escape. On the web the press that made the browser list the pad is given to the
+game as a tap. Natively, `VIRTUALPAD ATTACH | DETACH | BUTTON <name> <0|1> | AXIS <name> <value>` drives an SDL
+virtual pad (SDL's button and axis names; axes -32768 to 32767, triggers 0 to 32767), so a test run checks the pad
+with `-TESTEXEC=`. A user ini keeps the `Joy` keys it has (the launcher adds only those it lacks): the Community
+Edition's own `User.ini` has every one of them, bound for DirectInput's joystick (`JoyY` inverted, `JoyV` turning,
+`JoyU` empty), which the pad's sticks do not follow.
 
 ### Run trees
 

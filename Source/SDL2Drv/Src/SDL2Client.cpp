@@ -48,8 +48,14 @@ void USDL2Client::StaticConstructor()
     // The retail WinDrv's settings (stock UWindowsClient::StaticConstructor 0x11101090) that mean something here:
     // StartupFullscreen (above) and RemapMouseEvents. Its joystick settings (UseJoystick, DeadZoneXYZ, DeadZoneRUV,
     // InvertVertical, ScaleXYZ, ScaleRUV) are DirectInput's: SDL's game controllers have their own (UseGamepad, above).
+#else
+    // XMP's WinDrv's settings (Source/WinDrv/Src/WinClient.cpp) that mean something here: StartupFullscreen (above)
+    // and RemapMouseEvents. Its DirectInput's (UseJoystick; MouseXMultiplier and MouseYMultiplier, which the
+    // Community Edition's U2XMP.ini does not set) are not SDL's.
+#endif
     new(GetClass(),TEXT("RemapMouseEvents"),  RF_Public)UBoolProperty(CPP_PROPERTY(RemapMouseEvents),  TEXT("Display"), CPF_Config );
 
+#if U2_RETAIL
     // Compiled defaults: the retail Default.ini's [WinDrv.WindowsClient] (the launcher also copies that section of
     // the game's ini into [SDL2Drv.SDL2Client] when it replaces WinDrv, so the player's settings carry over).
     CaptureMouse            = 1;

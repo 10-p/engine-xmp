@@ -1030,6 +1030,24 @@ Reference: the stock retail `WinDrv.dll`, decompiled whole into `analysis/ghidra
   client crashed (natively at 64 bits; seen when `mkrun-xmp.sh` stopped naming the SDL2 client for the launcher).
   It makes the section first, as the launcher's `ReplaceWindowsDevices` does. `mkrun-xmp.sh` gives every kind of
   XMP tree the packages' checksums (wine trees from a native build's `ucc-bin`). XMP: yes; retail: the same code.
+- XMP's input is the retail game's SDL2 implementation (`SDL2Viewport.cpp`): XMP's separate event loop (no game pad,
+  no touch overlay, no remapping) is gone, and `UpdateInput`, `TypeKey`, `SetMouseCapture`, the remapping and the pad
+  serve both games, with XMP's differences under `#else` from CE's WinDrv.dll (window procedure 0x111082d0,
+  `ResizeViewport` 0x11106df0, `SetMouseCapture` 0x11105830, `RemappedMouseEvent` 0x11105b30): `UEngine::Key`
+  takes the character; the Windows mouse is available while windowed (Android: always) and the menu cursor follows
+  the pointer captured or not; fullscreen captures the mouse; a focus loss lets it go and keeps it to be captured
+  again when the focus returns or a key is pressed; no click capture; remapped buttons are `IK_UnknownB0..B8`; X1 and
+  X2 are `IK_Mouse4/5`; the pad's sticks go through `UInput::DirectAxis` (XMP's joystick model) on `IK_JoyX/IK_JoyY`
+  (0xF0/0xF1). Shared where CE does the same: Shift and Ctrl of either side are `IK_Shift`/`IK_Ctrl` (XMP's Sprint and
+  Duck: the old loop's `IK_LShift`..`IK_RControl` were unbound), the F-key remapping, `IK_MouseW`, the control
+  characters, Latin-1 text. `xmp/DefUser.ini` binds the pad (Use, Reload, the scores, Sprint, the view, the weapons;
+  `SpeedBase=24000` on JoyX/JoyY, the movement keys' own axis value, and 1500 on JoyU/JoyV, about 250 degrees a
+  second). A `User.ini` of the Community Edition keeps its DirectInput joystick lines, which the launcher does not
+  replace. Check, native64 XMP-Garden with `VIRTUALPAD`: the stick forward gives the W key's pawn lines tick for tick,
+  half tilt walks, the right stick turns 45420 units in 30 ticks, A jumps; in the main menu Start, the cursor, A and B;
+  under Xvfb with xdotool: menu hover, click and text editing, Ctrl crouches, the console runs a typed command, the
+  remapped F-keys and buttons reach their bindings; the web page opens the main menu with Escape. XMP: yes; retail:
+  its view of the files is the same.
 
 ## Rendering (OpenGLDrv, GL4ES): the retail render interface and Golem drawing
 

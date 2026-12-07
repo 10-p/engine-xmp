@@ -64,6 +64,8 @@ class USDL2Client : public UClient, public FNotifyHook
     FLOAT               PadWalkTilt;        // the move stick out of its dead zone but below this tilt walks; 0: never
 #if U2_RETAIL
     BITFIELD            RemapMouseEvents;   // the retail WinDrv's: Shift/Ctrl/Alt + a mouse button is a key of its own (IK_UnknownB1..B9)
+#else
+    BITFIELD            RemapMouseEvents;   // XMP's WinDrv's: Shift/Ctrl/Alt + a mouse button is a key of its own (IK_UnknownB0..B8)
 #endif
 
     // Variables.
@@ -112,6 +114,8 @@ class USDL2Viewport : public UViewport
     DWORD               ViewportButtonFlags;
 #if U2_RETAIL
     UBOOL               MouseCaptured;      // (the stock WinDrv's 0x188: SetMouseCapture's last Capture)
+#else
+    UBOOL               MouseCaptured;      // (CE WinDrv's Captured, 0x19c: SetMouseCapture's last Capture; a focus loss keeps it)
 #endif
 
     // SDL2 scancode to EInputKey translation map (static, shared across all viewports).
@@ -150,10 +154,13 @@ class USDL2Viewport : public UViewport
     void TypeKey( INT Char );
 #if U2_RETAIL
     // The retail WinDrv's key and mouse remapping (Legend's).
+#else
+    // XMP's WinDrv's key and mouse remapping (Legend's).
+#endif
     void MaybeRemapFunctionKey( EInputKey& Key );
     UBOOL RemappedMouseEvent( EInputKey Key, EInputAction Action, FLOAT Delta );
     void CauseMaybeRemappedMouseEvent( EInputKey Key, EInputAction Action, FLOAT Delta );
-#else
+#if !U2_RETAIL
     TCHAR* GetLocalizedKeyName( EInputKey Key );
 #endif
 };

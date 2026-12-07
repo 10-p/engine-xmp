@@ -5,7 +5,7 @@
 | `Default.ini`, `DefUser.ini` | the native set: the retail game's own `System/Default.ini` and `DefUser.ini` with the native devices and the options menus' highest settings (below), LF line endings |
 | `android/Default.ini`, `android/DefUser.ini` | the Android set, generated from the native set by `tools/dev/sync-android-ini.py` (`--check` fails when they are not what it writes): the render device is `GL4ESDrv.GL4ESRenderDevice` |
 | `web/Default.ini`, `web/DefUser.ini` | the web set, generated from the native set by `tools/dev/sync-web-ini.py` (`--check`): the render device is `GL4ESDrv.GL4ESRenderDevice`, and `[SDL2Drv.SDL2Client] StartupFullscreen=False` (a browser gives fullscreen to a player's gesture only) |
-| `xmp/Default.ini`, `xmp/DefUser.ini` | XMP's native set: the Community Edition's `System/U2XMP.ini` and `User.ini` (build 7710), LF, with the native devices (below) |
+| `xmp/Default.ini`, `xmp/DefUser.ini` | XMP's native set: the Community Edition's `System/U2XMP.ini` and `User.ini` (build 7710), LF, with the native devices and the game pad's bindings (below) |
 | `xmp/android/`, `xmp/web/` | XMP's Android and web sets, generated from `xmp/` by the same scripts with `--game xmp` (XMP's ini names one render device, `RenderDevice`) |
 | the rest (`U2XMP.ini`, `User.ini`, `UnrealEd.ini`, `UDNHelpTopics.ini`, `UnrealEdTips.ini`, the `.int` files) | the XMP source drop's, as imported; no build of the retail game reads them |
 
@@ -37,7 +37,9 @@ The web link preloads `xmp/web/` for XMP. `xmp/Default.ini` differs from the Com
 (`DetailTextures`, `HighDetailActors`, `SuperHighDetailActors`, `UseTrilinear`, `UseCompressedLightmaps` True,
 `UseVSync` False, `LevelOfAnisotropy` 1, `DetailTexMipBias` 0.8) and the driver's antialiasing and cubic lightmap
 filtering off (`NumAASamples=0`, `UseBicubicLightmaps=False`), as `tools/dev/mkrun-xmp.sh` sets a run tree's.
-`xmp/DefUser.ini` is the Community Edition's `User.ini` with LF line endings.
+`xmp/DefUser.ini` is the Community Edition's `User.ini` with LF line endings and the game pad's bindings in
+`[Engine.Input]` in place of its DirectInput joystick's: `Joy5` to `Joy9`, `Joy11`, `Joy12`, `JoyX`, `JoyY`, `JoyU`,
+`JoyV`, and `JoySlider1` empty (BUILD.md "Game pads").
 
 ## What differs from the retail game's files
 
