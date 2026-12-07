@@ -2047,7 +2047,7 @@ FEngineStats::FEngineStats()
 	guard(FEngineStats::FEngineStats);
 	
 	//NEW (mdf) spam: debugf( L"FEngineStats::FEngineStats()" );
-	appMemset( &STATS_FirstEntry, 0xFF, (DWORD) &STATS_LastEntry - (DWORD) &STATS_FirstEntry );
+	appMemset( &STATS_FirstEntry, 0xFF, (PTRINT) &STATS_LastEntry - (PTRINT) &STATS_FirstEntry );
 	unguard;
 }
 

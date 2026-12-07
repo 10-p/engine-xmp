@@ -14,6 +14,8 @@
 #include <stdlib.h>
 #include <unistd.h>
 
+#include "UnBuild.h"
+
 // Android has no log.redirect-stdio for an app: a pipe and a reader thread make each line a logcat entry.
 static int GAndroidStdioPipe[2] = { -1, -1 };
 
