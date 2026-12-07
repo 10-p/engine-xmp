@@ -2457,3 +2457,12 @@ glue injected on `Module.UE` (the frontend's `docs/02`, `docs/05`, `docs/10`). R
   and Engine re-verdicted (nfuncdiff.py's masking hid offset changes): the only change left was UI's object
   references in compiled UI files (class path, then object path: `LoadUI`/`SaveUI`, CE 0x10079180/0x10079350);
   four small UI functions (log lines, a helper call) are listed in `analysis/7710/internal/` unread. XMP: yes.
+- XMP's HUD radar drew a flat grey ellipse where the Community Edition draws the map's radar picture: CE changed
+  `UImageComponent::GetImage` (CE UI.dll 0x10003fd0), which the exported-function list marked as differing but
+  the port had kept as 3239's. CE's asks the component's accessor every frame for the material of its image (the
+  radar's `Image=RadarMaskTexture` with `Access=CodeMonkey,GetRadarTexture`: the level's `RadarImage`, a
+  FinalBlend of the mask and the map, turned and zoomed by the UI's texture hooks), and gives a component without
+  an image none; 3239's asked only when the component had no image, so the radar kept its mask. The radar is the
+  only image component of CE's `.ui` files with such an accessor. Check, native 32-bit at XMP-Garden with
+  `-TESTREALTIME` against CE's DLLs under wine: the radar's interior within 2 of CE's average colour (it was 4
+  times as bright). XMP: yes; retail: no change.

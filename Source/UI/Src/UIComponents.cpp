@@ -919,11 +919,20 @@ FImage* UImageComponent::GetImage()
 	guard(UImageComponent::GetImage);
 	NOTE(debugf(TEXT("(%s)UImageComponent::GetImage"), *GetFullName() ));
 
+#if U2_RETAIL
 	if( !Image )	// performance hack: let's just assume that Image never needs to change once set.
 	{
 		// NOTE[aleiby]: Remember to set your size since this won't be done automatically.
 		SIMPLE_ACCESSORX(ImageComponent,&Image)
 	}
+#else
+	// (CE UI.dll 0x10003fd0) The accessor sets the material of the component's image (the radar's: the level's
+	// RadarImage); a component without an image gets none from it.
+	if( Image )
+	{
+		SIMPLE_ACCESSORX(ImageComponent,&Image->Material)
+	}
+#endif
 
 	return Image;
 
