@@ -135,10 +135,12 @@ INT WebRTCDiscovery_Drain( TArray<FServerResponseLine>& Out )
 		Server.MapName        = (mapBuf[0] != 0) ? FString(ANSI_TO_TCHAR(mapBuf)) : FString(TEXT("?"));
 		Server.GameType       = ANSI_TO_TCHAR(gtBuf);
 		Server.CurrentPlayers = Players;
-		Server.MaxPlayers     = (MaxPlrs > 0) ? MaxPlrs : 16;
+		// A browser's server is a listen server: its flag rides above MaxPlayers' low byte, where XMP's master
+		// server puts the server flags (U2.BrowserMonkey GetListenFlag).
+		Server.MaxPlayers     = ((MaxPlrs > 0) ? MaxPlrs : 16) | (1<<27);
 		Server.Ping           = (PingMs > 0) ? PingMs : 1;  // 0 -> UI bumps to 9999 "?"
 		debugf( NAME_DevNet, TEXT("[WebRTC-Discovery]   '%s' room=%s map=%s %d/%d %dms"),
-			*Server.ServerName, *Server.IP, *Server.MapName, Server.CurrentPlayers, Server.MaxPlayers, Server.Ping );
+			*Server.ServerName, *Server.IP, *Server.MapName, Server.CurrentPlayers, Server.MaxPlayers & 0xFF, Server.Ping );
 	}
 	return Count;
 }

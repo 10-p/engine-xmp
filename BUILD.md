@@ -446,7 +446,11 @@ tools/web/page-serve.sh         # serves it: http://localhost:24781/
   that names `IpDrv.TcpNetDriver` to it (`SDLLaunch.cpp` `ReplaceNetworkDevice`). A listen server
   (`<map>?listen?room=<room>`) registers `xmp-<room>_<slug of its ServerName>-srv` with the page's signalling server;
   a guest's startup URL `<room>_<slug>?connect` is browsed as a network URL with that host (`UnGame.cpp` `Browse`).
-  The master server's uplink is skipped on the web (`MasterServerUplink.cpp`).
+  The master server's uplink is skipped on the web (`MasterServerUplink.cpp`). The menus' server browser lists the
+  room's listen servers: on the web the Online tab's query and the LAN tab's broadcast take the driver's discovery
+  rows and a ping to a row is answered from it (`MasterServerClient.cpp`); a join from a row travels to its synthetic
+  address (`10.199.x.y`), which the driver turns back into the room (`WebRTCDiscovery.cpp`). A UDP link has no socket
+  on the web (`InternetLink.cpp`).
 - **One thread reads files.** The page's file layer serves the engine thread alone (one read at a time), so the web
   runs no file streaming thread: ALAudio's `Update` reads the chunks of streamed music and speech
   (`appServiceFileStreams`, `Core/Src/UnUnix.cpp`), and no other thread opens a file.

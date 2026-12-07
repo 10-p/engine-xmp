@@ -1128,12 +1128,17 @@ FUdpLink::FUdpLink()
 	FString Error;
 	InitSockets( Error );
 	SocketData.Addr.sin_family = PF_INET;
+#ifdef __EMSCRIPTEN__
+	// A browser has no BSD sockets: the link has none, and sends and receives nothing (engine-ut2004's).
+	SocketData.Socket = INVALID_SOCKET;
+#else
 	SocketData.Socket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
 //	check( SocketData.Socket != INVALID_SOCKET );	// triggered in the field!
 
 	SetSocketReuseAddr( SocketData.Socket );
 	SetNonBlocking( SocketData.Socket );
 	SetSocketRecvErr( SocketData.Socket );
+#endif
 	unguard;
 }
 
@@ -1158,6 +1163,10 @@ FUdpLink::~FUdpLink()
 UBOOL FUdpLink::BindPort( INT InPort )
 {
 	guard(FUdpLink::BindPort);
+#ifdef __EMSCRIPTEN__
+	debugf( NAME_DevNet, TEXT("FUdpLink::BindPort(%d): skipped on the web (no BSD sockets)"), InPort );
+	return 0;
+#endif
 	SocketData.Port = InPort;
 	SocketData.Addr.sin_port = htons(SocketData.Port);
 	SocketData.Addr.sin_addr = getlocalbindaddr( *GWarn );
@@ -1182,6 +1191,10 @@ UBOOL FUdpLink::BindPort( INT InPort )
 
 INT FUdpLink::SendTo( FIpAddr Destination, BYTE* Data, INT Count )
 {
+#ifdef __EMSCRIPTEN__
+	if( SocketData.Socket == INVALID_SOCKET )
+		return 0;
+#endif
 	SOCKADDR_IN SockAddr = Destination.GetSockAddr();
 	INT Result = sendto( SocketData.Socket, (const char *)Data, Count, 0, (LPSOCKADDR)&SockAddr, sizeof(SockAddr) );
 	if( Result < 0)
@@ -1193,6 +1206,10 @@ INT FUdpLink::SendTo( FIpAddr Destination, BYTE* Data, INT Count )
 void FUdpLink::Poll()
 {
 	guard(FUdpLink::Poll);
+#ifdef __EMSCRIPTEN__
+	if( SocketData.Socket == INVALID_SOCKET )
+		return;
+#endif
 
 	BYTE Buffer[4096];
 	SOCKADDR_IN SockAddr;

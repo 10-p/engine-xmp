@@ -2026,6 +2026,20 @@ glue injected on `Module.UE` (the frontend's `docs/02`, `docs/05`, `docs/10`). R
   with the host's level, the host's game lets it in, both run on; `disconnect` takes the guest's driver with the level
   and the host closes its pipe) and the invite join's happy path. XMP: yes; retail: no change (no net driver on its
   web build).
+- XMP's server browser on the web: the menus' Online tab (`U2.BrowserMonkey`, a `MasterServerClient`) asks the
+  master server for a list and pings each server over UDP, the LAN tab (`U2.NetMonkey`, a `LANQueryClient`)
+  broadcasts; a browser does neither. `MasterServerClient.cpp` (web, XMP): the query starts the glue's discovery of
+  this browser's room and gives its rows as the master server's list (`OnReceivedServer`, then `OnQueryFinished`), the
+  broadcast gives them as LAN replies, and a ping to a row's address is answered from the row after the row's own ping
+  time (a rules query with the address rule the stock reply adds, a players query with none). The rows carry the
+  listen-server flag above `MaxPlayers`' low byte, where XMP's master server puts the server flags. engine-ut2004's
+  hooks are the model (its Internet tab and LAN broadcast); XMP's delegates name the query a reply answers. Opening
+  PLAY ONLINE stopped the game on the web before any of this: the browser's query client binds a UDP link, and
+  `FUdpLink::BindPort` ends in `appErrorf` when `setsockopt` fails, as it does with no BSD sockets. On the web a UDP
+  link now has no socket: it binds nothing, sends and receives nothing (`InternetLink.cpp`, engine-ut2004's). Check: the
+  frontend's `server-browser-join` (a guest at the title screen opens PLAY ONLINE with the pointer; the Online tab lists
+  the host with its map, ping and players, read by OCR; a double click on the row joins it and the host lets it in) and
+  the touch tests' menu tap (a tap on PLAY ONLINE opens the browser). XMP: yes; retail: no change.
 
 ## Validation: how each target was checked
 

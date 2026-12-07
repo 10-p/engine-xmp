@@ -7,6 +7,17 @@
 
 #include "UnIpDrv.h"
 
+#if defined(__EMSCRIPTEN__) && !U2_RETAIL
+// XMP on the web: a browser reaches no master server and sends no UDP. The server lists are this browser's room, the
+// glue's discovery as server rows (WebRTCDrv, WebRTCDiscovery.cpp): the Online tab's query (StartQuery) and the LAN
+// tab's broadcast get its rows, and a ping to a row's address is answered from the row.
+extern void  WebRTCDiscovery_Begin( const char* room );
+extern UBOOL WebRTCDiscovery_Ready();
+extern INT   WebRTCDiscovery_Drain( TArray<FServerResponseLine>& Out );
+#define WEB_SERVER_ROWS 1
+static TArray<FServerResponseLine> GWebServerRows;	// the last discovery's rows, which the pings are answered from
+#endif
+
 /*-----------------------------------------------------------------------------
 	FServerQueryLink
 -----------------------------------------------------------------------------*/
@@ -29,17 +40,65 @@ class FServerQueryLink : public FUdpLink
 {
 	AServerQueryClient* Actor;
 	TArray<FOutstandingPingInfo> OutstandingPings;
+#if WEB_SERVER_ROWS
+	// A LAN broadcast waiting for the discovery it started; the rows go out as LAN replies do.
+	UBOOL bRowsBroadcastPending;
+	// The replies to pings of rows, given after the row's own ping time, as a server's would come.
+	struct FRowReply
+	{
+		INT ServerID;
+		BYTE PingCause;
+		BYTE Query;
+		DOUBLE Due;
+		FServerResponseLine State;
+	};
+	TArray<FRowReply> RowReplies;
+	void QueueRowReply( INT ServerID, BYTE PingCause, BYTE Query, const FServerResponseLine& State )
+	{
+		INT i = RowReplies.AddZeroed();
+		RowReplies(i).ServerID  = ServerID;
+		RowReplies(i).PingCause = PingCause;
+		RowReplies(i).Query     = Query;
+		RowReplies(i).Due       = appSeconds() + Max( State.Ping, 1 ) / 1000.0;
+		RowReplies(i).State     = State;
+	}
+#endif
 public:
 	FServerQueryLink( AServerQueryClient* InActor, INT InPort )
 	:	FUdpLink()
 	,	Actor(InActor)
 	{
 		guard(FServerQueryLink::FServerQueryLink);
+#if WEB_SERVER_ROWS
+		bRowsBroadcastPending = 0;
+#endif
 		BindPort(InPort);
 		unguard;
 	}
 	void Poll()
 	{
+#if WEB_SERVER_ROWS
+		// The LAN broadcast's rows, once the discovery has settled: each as a LAN server's reply is given
+		// (OnReceivedData's broadcast path).
+		if( bRowsBroadcastPending && WebRTCDiscovery_Ready() )
+		{
+			bRowsBroadcastPending = 0;
+			GWebServerRows.Empty();
+			WebRTCDiscovery_Drain( GWebServerRows );
+			TArray<FServerResponseLine> Rows = GWebServerRows;	// a copy: a delegate may start another discovery
+			for( INT r=0; r<Rows.Num(); r++ )
+				Actor->delegateOnReceivedPingInfo( -1, PC_Unknown, QI_Ping, Rows(r) );
+		}
+		// The rows' ping replies that are due.
+		for( INT r=0; r<RowReplies.Num(); r++ )
+		{
+			if( RowReplies(r).Due > appSeconds() )
+				continue;
+			FRowReply Reply = RowReplies(r);	// a copy: the delegate may ping again
+			RowReplies.Remove(r--);
+			Actor->delegateOnReceivedPingInfo( Reply.ServerID, Reply.PingCause, Reply.Query, Reply.State );
+		}
+#endif
 		// check for ping timeouts.
 		for( INT i=0;i<OutstandingPings.Num();i++ )
 		{
@@ -78,6 +137,40 @@ public:
 	{
 		guard(FServerQueryLink::PingServer);
 
+#if WEB_SERVER_ROWS
+		// A LAN broadcast: the rows of this browser's room, once its discovery has settled (Poll).
+		if( Addr.Addr == INADDR_BROADCAST )
+		{
+			WebRTCDiscovery_Begin( "" );
+			bRowsBroadcastPending = 1;
+			return;
+		}
+		// A row's address: the reply is the row, as the server would give it. A rules query gets the rules the
+		// stock reply adds (the address), and no players (the discovery counts them only); a query for rules and
+		// players pings too, as below.
+		for( INT r=0; r<GWebServerRows.Num(); r++ )
+		{
+			FIpAddr RowAddr( *GWebServerRows(r).IP, GWebServerRows(r).QueryPort );
+			if( !(RowAddr == Addr) )
+				continue;
+			FServerResponseLine State = GWebServerRows(r);
+			State.ServerID = ServerID;
+			if( Command == QI_Rules || Command == QI_RulesAndPlayers )
+			{
+				FServerResponseLine Rules = State;
+				INT ci = Rules.ServerInfo.AddZeroed();
+				Rules.ServerInfo(ci).Key   = TEXT("IP");
+				Rules.ServerInfo(ci).Value = FString::Printf( TEXT("%s:%d"), *Rules.IP, Rules.Port );
+				QueueRowReply( ServerID, PingCause, QI_Rules, Rules );
+			}
+			if( Command == QI_Players || Command == QI_RulesAndPlayers )
+				QueueRowReply( ServerID, PingCause, QI_Players, State );
+			if( Command == QI_Ping || Command == QI_SmallPing || Command == QI_RulesAndPlayers )
+				QueueRowReply( ServerID, PingCause, QI_Ping, State );
+			return;
+		}
+#endif
+
 		// find existing ping.
 		INT i;
 		for( i=0;i<OutstandingPings.Num();i++ )
@@ -112,6 +205,9 @@ public:
 	{
 		guard(FServerQueryLink::CancelPings);
 		OutstandingPings.Empty();
+#if WEB_SERVER_ROWS
+		RowReplies.Empty();
+#endif
 		unguard;
 	}
 	// (CE IpDrv.dll 0x10710a60) The delegate is told which query the reply answers; a rules reply carries the ping
@@ -697,10 +793,30 @@ void AMasterServerClient::Init()
     MSLinkPtr = (PTRINT)(new FMasterServerClientLink(this));
 }
 
+#if WEB_SERVER_ROWS
+// The browser whose query waits for the discovery it started (StartQuery), and is answered in its Poll.
+static AMasterServerClient* GWebRowsQuery = NULL;
+#endif
+
 UBOOL AMasterServerClient::Poll( INT WaitTime )
 {
 	guard(AMasterServerClient::Poll);
 	Super::Poll( WaitTime );
+#if WEB_SERVER_ROWS
+	// The query's rows, once the discovery has settled: each as the master server's list gives a server, then the
+	// end of the list.
+	if( GWebRowsQuery == this && WebRTCDiscovery_Ready() )
+	{
+		GWebRowsQuery = NULL;
+		GWebServerRows.Empty();
+		WebRTCDiscovery_Drain( GWebServerRows );
+		TArray<FServerResponseLine> Rows = GWebServerRows;	// a copy: a delegate may start another query
+		for( INT r=0; r<Rows.Num(); r++ )
+			delegateOnReceivedServer( Rows(r) );
+		ResultCount = Rows.Num();
+		delegateOnQueryFinished( RI_Success, ResultCount );
+	}
+#endif
 	if( MSLinkPtr )
 		return ((FMasterServerClientLink*)MSLinkPtr)->Poll(WaitTime);
 	return 0;
@@ -709,6 +825,10 @@ UBOOL AMasterServerClient::Poll( INT WaitTime )
 
 void AMasterServerClient::Destroy()
 {
+#if WEB_SERVER_ROWS
+	if( GWebRowsQuery == this )
+		GWebRowsQuery = NULL;
+#endif
 	if( MSLinkPtr )
 		delete ((FMasterServerClientLink*)MSLinkPtr);
 	MSLinkPtr = 0;
@@ -718,6 +838,10 @@ void AMasterServerClient::Destroy()
 void AMasterServerClient::PostScriptDestroyed()
 {
 	Super::PostScriptDestroyed();
+#if WEB_SERVER_ROWS
+	if( GWebRowsQuery == this )
+		GWebRowsQuery = NULL;
+#endif
 	if( MSLinkPtr )
 		delete ((FMasterServerClientLink*)MSLinkPtr);
 	MSLinkPtr = 0;
@@ -727,6 +851,21 @@ void AMasterServerClient::execStartQuery( FFrame& Stack, RESULT_DECL )
 {
 	P_GET_BYTE(QueryType)
 	P_FINISH;
+#if WEB_SERVER_ROWS
+	// No master server: a server list is this browser's room (Poll gives it); any other query ends at once, with
+	// nothing.
+	AServerQueryClient::Init();
+	ResultCount = 0;
+	if( QueryType == CTM_Query )
+	{
+		debugf( NAME_DevNet, TEXT("[WebRTC-Browser] the server list is this browser's room") );
+		GWebRowsQuery = this;
+		WebRTCDiscovery_Begin( "" );
+	}
+	else
+		delegateOnQueryFinished( RI_Success, 0 );
+	return;
+#endif
 	Init();
     ResultCount = 0; // gam
 	((FMasterServerClientLink*)MSLinkPtr)->StartQuery(QueryType);
