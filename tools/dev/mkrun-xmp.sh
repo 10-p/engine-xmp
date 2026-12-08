@@ -5,8 +5,8 @@
 #   mkrun-xmp.sh <name> native [<build dir>] [--link]
 #   mkrun-xmp.sh <name> msvcabi|prebuilt
 #   mkrun-xmp.sh <name> swap <Dll>...
-# The game folder is $U2_XMP_GAME, by default the Community Edition's (build 7710, the one XMP's code follows:
-# <work>/xmp_community_edition_2_0_rc2/extracted/Game); the source drop's own game is build 3239.
+# The game folder is $U2_XMP_GAME, by default <work>/xmp-assets: the Community Edition's (build 7710, the one XMP's
+# code follows) with the bot package and RaptorRace over it; the source drop's own game is build 3239.
 # native:   u2xmp-bin, ucc-bin and libopenal.so.1 of a native build (default <repo>/build-native), copied (--link
 #           links them); U2XMP.ini names the OpenGL renderer (the programs put the SDL2 client in the Windows
 #           client's place at start, with its section's settings), with the renderer's options as the
@@ -18,15 +18,15 @@
 # prebuilt: the game folder's own Windows binaries, the reference to compare against
 # swap <Dll>...: the game folder's binaries, with the named DLLs (Core Engine ...; a name ending .exe is that
 #           program) of the stock-layout build ($U2_XMP_BUILD, default <repo>/build-msvcabi; msvcabi too)
-# $U2_XMP_ADDONS: folders laid out as a game folder (System, Maps, ...) whose files go over the game's, such as the
-# bot package (<work>/XMPBots-Beta3-2/XMPBots-Beta3-2, which needs the Community Edition); their script packages
-# are offered to clients ([Engine.GameEngine] ServerPackages).
+# $U2_XMP_ADDONS: folders laid out as a game folder (System, Maps, ...) whose files go over the game's, such as a
+# mod for the Community Edition; their script packages are offered to clients ([Engine.GameEngine]
+# ServerPackages).
 set -eu
 [ $# -ge 2 ] || { sed -n 2,23p "$0"; exit 2; }
 name=$1; kind=$2; shift 2
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 work=$(cd "$repo/.." && pwd)
-game=$(cd "${U2_XMP_GAME:-$work/xmp_community_edition_2_0_rc2/extracted/Game}" && pwd)
+game=$(cd "${U2_XMP_GAME:-$work/xmp-assets}" && pwd)
 tree=$work/run/$name
 # The stock-layout build the msvcabi and swap trees take their binaries from.
 abi=${U2_XMP_BUILD:-$repo/build-msvcabi}

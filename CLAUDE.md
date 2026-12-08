@@ -13,7 +13,7 @@ never in git. What the engine changes: [`README.md`](./README.md); how to build 
 | `engine-u2/` | this repository (`origin`: GitHub `10-p/engine-unreal2`, private); worktrees of it sit beside it | commit and push only when asked; source only, the game's content is never tracked (`.gitignore`) |
 | `retail/` | the retail game (Steam): `System/`, `Maps/`, `textures/`, ... | read-only; never committed |
 | `source-drops/U2XMP_all/depot` | the XMP source drop, the baseline (`tools/dev/import-xmp-sources.py` made the first commit) | read-only |
-| `xmp_community_edition_2_0_rc2/extracted/Game` | the Community Edition 2.0 RC2 (build 7710), the XMP whose DLLs XMP's code follows; the XMP run trees' game | read-only; never committed |
+| `xmp-assets/` | XMP's game: the Community Edition 2.0 RC2 (build 7710) `Game` folder, the XMP whose DLLs XMP's code follows, with the bot package (XMPBots) and RaptorRace over it and its `System/Packages.md5`; the XMP run trees' and the page's game (on the owner's machines a link to the asset image's `xmp` tree) | read-only; never committed |
 | `deps/` | local checkouts of the fetched libraries (`U2_DEPS_DIR`, BUILD.md "Fetched libraries") | read-only to the build |
 | `analysis/` | the notes of the port: decompiled stock DLLs (`ghidra/`), the retail layout dumps (`layout/`), the retail scripts (`retail-scripts/`), the state notes of each piece of work | kept outside the repository |
 | `run/` | run trees (`tools/dev/mkrun-u2.sh`, `tools/msvcabi/retail-swap-test.sh`) and test output | scratch |

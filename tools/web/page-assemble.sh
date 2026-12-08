@@ -9,16 +9,16 @@
 #   tools/web/page-assemble.sh assemble   only the served root again (a new engine artifact, nothing else changed)
 #   tools/web/page-assemble.sh auto       what a build needs: stage again, then the manifests when a file changed, else
 #                                         only the served root (run it after the web builds)
-# U2_TARGET: unreal2 (the retail game, <work>/retail) or xmp (the Community Edition, <work>/xmp_community_edition_2_0_rc2/
-# extracted/Game, with the folders of $U2_XMP_ADDONS, colon-separated and laid out as a game folder, over it: the bot
-# package). U2_RETAIL_GAME (U2_XMP_GAME for xmp), U2_STAGE, U2_FRONTEND, U2_BOOT_ROOT, U2_ARTIFACT and U2_DEBUG_ARTIFACT
+# U2_TARGET: unreal2 (the retail game, <work>/retail) or xmp (XMP's game folder, <work>/xmp-assets: the Community
+# Edition with the bot package and RaptorRace over it, and the folders of $U2_XMP_ADDONS, colon-separated and laid out
+# as a game folder, over it). U2_RETAIL_GAME (U2_XMP_GAME for xmp), U2_STAGE, U2_FRONTEND, U2_BOOT_ROOT, U2_ARTIFACT and U2_DEBUG_ARTIFACT
 # name other folders.
 set -eu
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 W=$(cd "$REPO/.." && pwd)
 T=${U2_TARGET:-unreal2}
 if [ "$T" = xmp ]; then
-  GAME=$(readlink -f "${U2_XMP_GAME:-$W/xmp_community_edition_2_0_rc2/extracted/Game}")
+  GAME=$(readlink -f "${U2_XMP_GAME:-$W/xmp-assets}")
   ADDONS=${U2_XMP_ADDONS:-}
 else
   GAME=$(readlink -f "${U2_RETAIL_GAME:-$W/retail}")

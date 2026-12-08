@@ -1,7 +1,7 @@
 #!/bin/sh
 # What XMP's Community Edition (build 7710) says about itself, taken with our UCC.exe (build-msvcabi, the stock
 # layout) running inside a copy of the game (<work>/run/xmpce-swap, made here from $U2_XMP_CE or <work>/
-# xmp_community_edition_2_0_rc2/extracted/Game):
+# xmp-assets):
 #   <work>/analysis/layout/layout-ce.txt   size and variable offsets of every class and struct (ucc layoutdump)
 #   <work>/analysis/ce-scripts/<Package>/  the script source the packages carry (ucc scriptdump)
 #   Source/<Package>/Inc/<Package>Classes.h
@@ -14,7 +14,7 @@
 set -u
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 work=$(cd "$repo/.." && pwd)
-game=$(cd "${U2_XMP_CE:-$work/xmp_community_edition_2_0_rc2/extracted/Game}" && pwd)
+game=$(cd "${U2_XMP_CE:-$work/xmp-assets}" && pwd)
 tree=$work/run/xmpce-swap
 U2_XMP_GAME=$game "$repo/tools/dev/mkrun-xmp.sh" xmpce-swap prebuilt >/dev/null || exit 2
 cp --remove-destination "$repo/build-msvcabi/UCC.exe" "$tree/System/UCC.exe" || exit 2
