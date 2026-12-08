@@ -10,7 +10,7 @@ never in git. What the engine changes: [`README.md`](./README.md); how to build 
 
 | Path | What | Rule |
 |---|---|---|
-| `engine-u2/` | this repository (`origin`: GitHub `10-p/engine-unreal2`, private); worktrees of it sit beside it | commit and push only when asked; source only, the game's content is never tracked (`.gitignore`) |
+| `engine-xmp/` | this repository (`origin`: GitHub `10-p/engine-xmp`, private: `xmp` is XMP's branch, `main` the retail game's engine it follows, from `10-p/engine-unreal2`); worktrees of it sit beside it | commit and push only when asked; source only, the game's content is never tracked (`.gitignore`) |
 | `retail/` | the retail game (Steam): `System/`, `Maps/`, `textures/`, ... | read-only; never committed |
 | `source-drops/U2XMP_all/depot` | the XMP source drop, the baseline (`tools/dev/import-xmp-sources.py` made the first commit) | read-only |
 | `xmp-assets/` | XMP's game: the Community Edition 2.0 RC2 (build 7710) `Game` folder, the XMP whose DLLs XMP's code follows, with the bot package (XMPBots) and RaptorRace over it and its `System/Packages.md5`; the XMP run trees' and the page's game (on the owner's machines a link to the asset image's `xmp` tree) | read-only; never committed |
