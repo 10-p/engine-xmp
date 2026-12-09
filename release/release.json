@@ -7,7 +7,7 @@
   "common": {
     "androidVersion": "7.0",
     "linuxLibraries": "X11 and OpenGL",
-    "linuxPackages32": "libgl1:i386 libx11-6:i386 libxext6:i386 libxcursor1:i386 libxi6:i386 libxfixes3:i386 libxrandr2:i386 libxss1:i386 libstdc++6:i386",
+    "linuxPackages32": "libgl1:i386 libx11-6:i386 libxext6:i386 libxcursor1:i386 libxi6:i386 libxfixes3:i386 libxrandr2:i386 libxss1:i386 libstdc++6:i386 libpulse0:i386 libasound2t64:i386",
     "apk": "Android/app/build/outputs/apk/release"
   },
   "games": [
