@@ -2077,6 +2077,12 @@ glue injected on `Module.UE` (the frontend's `docs/02`, `docs/05`, `docs/10`). R
   `[ALAudio.ALAudioSubsystem] UseEAX=True`, and the options menu's master detail at its top preset
   (`[UI.CodeMonkey] MasterDetail=6`, the settings the inis already had). XMP-Garden's fixed-tick run ends on the same
   number with `PDL_High`. XMP: yes; retail: no.
+- WEB: the page is WebGL 2 only (engine-u2's change on this branch). The viewport asks for WebGL 2 and nothing else,
+  GL4ESDrv always runs gl4es's OpenGL ES 3 back end (`LIBGL_ES=3`), and the link has no WebGL 1 path
+  (`-sMIN_WEBGL_VERSION=2`); `[SDL2Drv.SDL2Client] WebGLVersion` and `-WEBGL=` are gone (a saved `MyU2XMP.ini` or
+  `Unreal2.ini` may still hold `WebGLVersion=1`, read by nothing). Without WebGL 2 the viewport logs `Could not create
+  WebGL 2 context on the worker` and no render device starts. Native GL and GLES contexts are unchanged. XMP: yes;
+  retail: yes.
 
 ## Validation: how each target was checked
 

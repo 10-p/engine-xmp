@@ -139,7 +139,7 @@ of the containers' scripts, segments and waves, fed to ALAudio as a stream (`U2_
 | Device | Built | What |
 |---|---|---|
 | `OpenGLDrv.OpenGLRenderDevice` | Linux | OpenGL 1.3 fixed function plus extensions, on the retail render interface (Golem meshes drawn as the stock D3DDrv draws them) |
-| `GL4ESDrv.GL4ESRenderDevice` | Android, web | the same renderer on OpenGL ES 2.0 through gl4es: a subclass of OpenGLDrv's device that binds only the context and the entry points (`Source/GL4ESDrv`); on the web the viewport's WebGL context (WebGL 2 when `[SDL2Drv.SDL2Client] WebGLVersion=2` or `-WEBGL=2`, gl4es's OpenGL ES 3 back end) |
+| `GL4ESDrv.GL4ESRenderDevice` | Android, web | the same renderer on OpenGL ES 2.0 through gl4es: a subclass of OpenGLDrv's device that binds only the context and the entry points (`Source/GL4ESDrv`); on the web the viewport's WebGL 2 context (gl4es's OpenGL ES 3 back end) |
 
 ### The launcher
 
@@ -436,7 +436,7 @@ tools/web/page-serve.sh         # serves it: http://localhost:24781/
   (`--game xmp`), from which XMP makes `U2XMP.ini` and `User.ini`, and its `meta.json` names the target `xmp`.
 - **The link** (`Source/SDLLaunch/CMakeLists.txt`): WasmFS, `-pthread -sPROXY_TO_PTHREAD` with the canvas transferred
   to the engine's thread, Asyncify (the main loop yields once a frame: `ufront_wait_frame`; `-sASYNCIFY_ONLY` names
-  the functions from the thread's start to `main`, the only ones instrumented), WebGL 1 and 2, memory growth from 256
+  the functions from the thread's start to `main`, the only ones instrumented), WebGL 2 only, memory growth from 256
   MB, a 2 MB stack, the export `ue_exec_command` (console commands from the page). Exceptions are caught only in the
   files that catch as part of their work (root `CMakeLists.txt`, `_u2_web_eh`: the package loader and linker, the map
   load, the sound table, FEAST, Golem's agent compiler, the renderer's draw guard); the rest of the engine has no

@@ -63,7 +63,7 @@ if(EMSCRIPTEN)
     "-sASYNCIFY_ONLY=['dynCall_ii','_main_thread','__main_void','main']"
     -sASYNCIFY_STACK_SIZE=262144
     -sFULL_ES2=1
-    -sMIN_WEBGL_VERSION=1
+    -sMIN_WEBGL_VERSION=2
     -sMAX_WEBGL_VERSION=2
     -sALLOW_MEMORY_GROWTH=1
     -sINITIAL_MEMORY=268435456

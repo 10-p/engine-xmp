@@ -102,13 +102,8 @@ static void InitGL4ES()
 	Initialized = 1;
 
 #if defined(__EMSCRIPTEN__)
-	// On WebGL 2 gl4es runs its OpenGL ES 3 back end.
-	{
-		EmscriptenWebGLContextAttributes Attrs;
-		const UBOOL WebGL2 = emscripten_webgl_get_context_attributes( emscripten_webgl_get_current_context(), &Attrs ) == EMSCRIPTEN_RESULT_SUCCESS
-			&& Attrs.majorVersion >= 2;
-		setenv( "LIBGL_ES",			WebGL2 ? "3" : "2", 1 );
-	}
+	// The viewport's WebGL 2 context: gl4es's OpenGL ES 3 back end.
+	setenv( "LIBGL_ES",				"3", 1 );
 #else
 	setenv( "LIBGL_ES",				"2", 1 );
 #endif

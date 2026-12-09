@@ -58,7 +58,6 @@ class USDL2Client : public UClient, public FNotifyHook
     // Configuration.
     BITFIELD            StartupFullscreen;
     BITFIELD            BorderlessFullscreen; // fullscreen is the display's own mode at its size; off: a mode change to FullscreenViewportX/Y
-    INT                 WebGLVersion;       // the web's WebGL context: 1 (default) or 2; -WEBGL=<n> overrides it
     BITFIELD            UseGamepad;         // game pads on (default) or off; read every tick (USDL2Viewport::UpdateInput)
     FLOAT               PadCursorSeconds;   // a menu's cursor moved by the pad: seconds across the viewport at full tilt
     BITFIELD            PadTiltSpeed;       // the move stick's tilt past its dead zone is that share of full speed

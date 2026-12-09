@@ -33,8 +33,6 @@ void USDL2Client::StaticConstructor()
     new(GetClass(),TEXT("StartupFullscreen"), RF_Public)UBoolProperty(CPP_PROPERTY(StartupFullscreen), TEXT("Display"), CPF_Config );
     // Native desktop fullscreen: borderless at the display's own mode, or exclusive (USDL2Viewport::ResizeViewport).
     new(GetClass(),TEXT("BorderlessFullscreen"), RF_Public)UBoolProperty(CPP_PROPERTY(BorderlessFullscreen), TEXT("Display"), CPF_Config );
-    // The web's WebGL context version (USDL2Viewport::ResizeViewport); read by nothing natively.
-    new(GetClass(),TEXT("WebGLVersion"),      RF_Public)UIntProperty (CPP_PROPERTY(WebGLVersion),      TEXT("Display"), CPF_Config );
     // SDL's game controllers (USDL2Viewport::UpdateInput), read every tick. Not the retail WinDrv's UseJoystick: that
     // was DirectInput's, False in the retail inis, which the launcher carries over into this section.
     new(GetClass(),TEXT("UseGamepad"),        RF_Public)UBoolProperty (CPP_PROPERTY(UseGamepad),        TEXT("Joystick"), CPF_Config );
@@ -69,7 +67,6 @@ void USDL2Client::StaticConstructor()
     StartupFullscreen       = 1;
     RemapMouseEvents        = 0;
     BorderlessFullscreen    = 1;
-    WebGLVersion            = 1;
 
     WindowedViewportX       = 800;
     WindowedViewportY       = 600;
@@ -116,7 +113,6 @@ void USDL2Client::StaticConstructor()
     ReportDynamicUploads    = 0;
     StartupFullscreen       = 1;
     BorderlessFullscreen    = 1;
-    WebGLVersion            = 1;
 
     WindowedViewportX       = 1280;
     WindowedViewportY       = 720;
