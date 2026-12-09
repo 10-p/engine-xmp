@@ -52,7 +52,7 @@ const meta = {
   buildConfig: 'wasm-integrated',
   abiVersion: Number(args.abi),
   loaderStyle: 'global-module',
-  provenance: { repo: 'engine-u2', gitSha, builtAt },
+  provenance: { repo: 'engine-xmp', gitSha, builtAt },
   toolchain: { emscripten: args.emcc || 'unknown', ...deps },
   // What the link block of Source/SDLLaunch/CMakeLists.txt gives the page: a threaded artifact on WasmFS that
   // draws from its worker.
