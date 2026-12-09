@@ -466,6 +466,43 @@ tools/web/page-serve.sh         # serves it: http://localhost:24781/
   and runs scripted steps (keys, the mouse, console commands, pictures), its header lists them. The frontend's own
   E2E (`packages/e2e/unreal2-wasm-*.spec.js`) is the check of a build.
 
+## Release archives
+
+`vendor/release/package.py` makes the release archives, the same way in CI and for a versioned release. It is
+vendored from the frontend (`packages/build/engine-release/package.py`, written and checked by its
+`packages/build/bin/vendor-release.mjs`): re-vendor it, never edit it here. Its data is `release/release.json`, one
+file for both games: a checkout's game is the root `CMakeLists.txt`'s `U2_GAME` (`unreal2` where it is not set,
+`xmp` where it is `xmp`), and for each game the files of its platforms in their build trees, the default inis the
+archives ship and the text of their `README.txt`.
+
+```bash
+python3 vendor/release/package.py check                     # this checkout's game names files that exist
+python3 vendor/release/package.py game                      # unreal2 or xmp
+python3 vendor/release/package.py version                   # 1.2.0 at a release tag, else git describe
+python3 vendor/release/package.py archive linux-x86_64 --version 1.2.0 --out <dir> --kind release
+python3 vendor/release/package.py notes --version 1.2.0 --kind release   # the release text's install part
+```
+
+`archive <platform>` writes `<game>-<version>-<platform>.tar.gz`: `linux-x86` from `build-native`, `linux-x86_64`
+from `build-native64`. Each holds `System/` with the client (`unreal2-bin` or `u2xmp-bin`), `ucc-bin`,
+`libopenal.so.1` and the game's default inis as `Default.ini` and `DefUser.ini` (`Engine/Config/`, XMP's
+`Engine/Config/xmp/`), and a `README.txt` for its platform. There is no Windows archive (no Windows preset).
+`archive android` copies the APK Gradle's `assembleRelease` wrote as `<game>-<version>-android-test.apk`, or
+`-android-release.apk` with `--kind release`.
+
+## CI
+
+`.github/workflows/build.yml`, the same file for both games, runs on every push and pull request. It checks the
+generated inis (each `tools/dev/sync-*ini.py --check`, and `--game xmp --check` where the script takes `--game`) and
+`release/release.json`; builds `native` and `native64` (in an `ubuntu:24.04` container), `wasm-perf` and the Android
+APK; asserts each Linux program's width and its RUNPATH `.`, the web descriptor's ABI version and game, and that the
+APK packages all three ABIs and is signed with the key the job made; and uploads each Linux release archive and the
+APK (`<game>-<version>-android-test.apk`, `assembleRelease` signed with that throwaway key: it cannot update an
+installed release) for 7 days. The web build has no cooked patch sets (`U2_COOKED` is unset) and uploads nothing.
+The version is `package.py version`'s. A push to `native` or `xmp` also replaces that branch's rolling
+`latest-<branch>` release with the archives, the APK and the packer's notes. CI does not run the game, and it makes
+no versioned release.
+
 ## Layout
 
 | Dir | What |
@@ -482,4 +519,7 @@ tools/web/page-serve.sh         # serves it: http://localhost:24781/
 | `tools/dev/` | run trees (`mkrun-u2.sh`), `sync-android-ini.py`, `sync-web-ini.py`, the source-fixing scripts of the import and merges; each header says what it does |
 | `tools/web/` | the web artifact's `meta.json` writer and the page tools (`page-assemble.sh`, `page-serve.sh`, `page-boot.cjs`) |
 | `vendor/glue/` | the frontend's thin shims and ABI header, baked into the web loader (written by the frontend's `vendor-engine.mjs`) |
+| `vendor/release/` | the release packer `package.py` (written by the frontend's `vendor-release.mjs`) |
+| `release/` | `release.json`, the release archives' data for both games (BUILD.md "Release archives") |
+| `.github/workflows/` | `build.yml`, the CI (BUILD.md "CI") |
 | `docs/` | the index and the porting record ([docs/README.md](docs/README.md)) |

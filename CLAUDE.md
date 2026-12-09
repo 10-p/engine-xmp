@@ -53,6 +53,10 @@ path, and nothing committed names a path outside the work folder.
 - **Shared headers** (`Source/Core/Inc`, `Source/Engine/Inc`): the smallest change, inside `#if U2_RETAIL` (or the
   platform's `#if`); a class's layout or virtual function order changes only when that is the work, and both are
   verified against the stock DLLs.
+- **Release archives** come from `vendor/release/package.py`, in CI (`.github/workflows/build.yml`) and for a
+  versioned release, with both games' data in `release/release.json` (BUILD.md "Release archives"); the two
+  files are the same on `native` and `xmp`. The packer is vendored from the frontend's
+  `packages/build/engine-release/` by its `packages/build/bin/vendor-release.mjs`: re-vendor, never edit by hand.
 - Build trees (`build-*/`, `Android/app/build`, `Android/app/.cxx`) and game content stay out of git; the prebuilt
   libraries under `Thirdparty/` are tracked on purpose. The Android signing key is never in the repository
   (BUILD.md "Android").
