@@ -84,7 +84,9 @@ its highest (`[UI.CodeMonkey] MasterDetail=6`, the preset the settings above are
   `UseRenderTargets`, `UseBicubicLightmaps` True; `MaxTextureUnits` 8; `LevelOfAnisotropy` 16; `NumAASamples` 4
   (GL4ESDrv 0); `UseBGRAVertexArrays` True (GL4ESDrv False: the driver exchanges red and blue of vertex colours at
   upload, as on a context without BGRA vertex arrays); `UsePixelShaders`, `ForceCompression`, `UseVSync`,
-  `ReduceMouseLag`, `UseHardwareGamma` False.
+  `ReduceMouseLag`, `UseHardwareGamma` False. `[GL4ESDrv.GL4ESRenderDevice] AsyncShaders` (both games; the web, read
+  at the start; no file names it, so False: the launcher's Advanced "Async shader compilation" seeds it) has gl4es
+  build new fixed-function programs in the background (`Source/GL4ESDrv/Src/GL4ESDrv.cpp`).
 
 `DefUser.ini` is the retail game's file (LF line endings) with the game pad's bindings in `[Engine.Input]` in place of
 the retail file's commented-out joystick lines: `Joy1` to `Joy9`, `Joy11`, `Joy12`, `JoyX`, `JoyY`, `JoyU`, `JoyV`

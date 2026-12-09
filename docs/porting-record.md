@@ -2083,6 +2083,13 @@ glue injected on `Module.UE` (the frontend's `docs/02`, `docs/05`, `docs/10`). R
   `Unreal2.ini` may still hold `WebGLVersion=1`, read by nothing). Without WebGL 2 the viewport logs `Could not create
   WebGL 2 context on the worker` and no render device starts. Native GL and GLES contexts are unchanged. XMP: yes;
   retail: yes.
+- WEB: async shader compilation as a setting, off by default (engine-u2's). gl4es's `LIBGL_ASYNCPROGRAMS` (our fork's
+  `ufront`) builds a new fixed-function program in the background and skips the draws that need it until it is
+  built (a fence after the link: WebGL 2). `GL4ESDrv.cpp` reads `[GL4ESDrv.GL4ESRenderDevice] AsyncShaders` (False
+  when absent; no shipped ini names it) at its start, sets `LIBGL_ASYNCPROGRAMS` from it and logs
+  `GL4ESDrv: async shader compilation on` or `off`; the launcher's Advanced "Async shader compilation" (ufront target
+  data `asyncShaders`) seeds the key. Off by default: with it on, a lit weapon's draws are skipped while the programs
+  of its new light sets build (it blinks). XMP: yes; retail: yes.
 
 ## Validation: how each target was checked
 
