@@ -268,12 +268,12 @@ u2_local_dep_nocmake(astcenc astc-encoder Source/astcenc.h)
 # vtable call and LP64 records, MdtPartition's added-constraint index, MstUtils' contact group store, the calls through
 # untyped pointers that wasm checks; code UT2004 never enters) and with GlmLib.dll's skeletal joint (MdtSkeletalGlm),
 # on top of the LP64 repairs, the 64-bit capsule line checks (IxSphylLineSegment: shooting a ragdoll) among them, and
-# with the convex hull that builds the hulls of XMP's static meshes and vehicles (branch xmp-hull-coplanar);
-# -DKARMA_DECOMP_GIT_TAG=main follows the branch as engine-ut2004 does. A local checkout (U2_DEPS_DIR) at another
-# revision is reported.
+# with the convex hull that builds the hulls of XMP's static meshes and vehicles and its vehicle gates (branch
+# xmp-vehicles); -DKARMA_DECOMP_GIT_TAG=main follows the branch as engine-ut2004 does. A local checkout (U2_DEPS_DIR)
+# at another revision is reported.
 set(KARMA_DECOMP_GIT_REPOSITORY "https://github.com/10-p/metoolkit-karma-decomp.git"
     CACHE STRING "metoolkit-karma-decomp git remote (the recovered Karma + its SDK)")
-set(KARMA_DECOMP_GIT_TAG "e5d7055a68d6a3e8d14f833e627d0f063c00161c"
+set(KARMA_DECOMP_GIT_TAG "e1b0a870ccea9e32b6a63b316254c9eee10443b7"
     CACHE STRING "metoolkit-karma-decomp git ref (a commit: pinned; a branch name follows it)")
 if(KARMA_DECOMP_GIT_TAG MATCHES "^[0-9a-f]+$")
   set(_karma_shallow FALSE)	# (a shallow clone needs a branch or tag name)

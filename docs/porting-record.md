@@ -914,6 +914,9 @@ section of their area as they go; the newest entry of a section goes last.
   0x103d5b20). The Raptor now stops at the wall as CE's does (at the impact 59 u/s left against CE's 61) and rests
   within a few units of it; the Karma-car Raptor climbs that wall in CE's game as in ours. XMP: yes; retail: no
   change (retail view of every file the same).
+- Karma pinned to `e1b0a87`, the tip of metoolkit-karma-decomp's `xmp-vehicles`: `e5d7055` (the convex hull above)
+  and gates only (car wheels, hinges, cone limits, tyre pairs; LP64 and wasm32 against the 32-bit control), no
+  change to the sources the build compiles. XMP: yes; retail: yes.
 
 ## Launcher and platform layer (SDL2)
 
