@@ -229,6 +229,8 @@ public:
 		GLuint					DepthStencilSurface;
 		INT						RenderTargetHeight;	// of the render target drawn to (0: the frame)
 
+		UMaterial*				Material;			// the material SetMaterial set (the draw's name for gl4es)
+
 		FOpenGLSavedState();
 	};
 

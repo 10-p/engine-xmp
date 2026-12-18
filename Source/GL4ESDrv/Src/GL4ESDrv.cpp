@@ -26,7 +26,11 @@ extern "C"
 	void initialize_gl4es( void );
 	void* gl4es_GetProcAddress( const char* Name );
 	unsigned int gl4es_dxt_upload_format( unsigned int DXTFormat );
+	void gl4es_drawName( unsigned long long Name );
 }
+
+// OpenGLRenderInterface.cpp and OpenGLGolem.cpp name each draw through it.
+extern void (*GOpenGLDrawName)( unsigned long long Name );
 
 /*-----------------------------------------------------------------------------
 	Package and class.
@@ -126,16 +130,12 @@ static void InitGL4ES()
 	// workaround on by itself for ARM and Imagination GPUs, and its check can index the bound textures out of range.
 	setenv( "LIBGL_FBOUNBIND",		"0", 1 );
 #if defined(__EMSCRIPTEN__)
-	// [GL4ESDrv.GL4ESRenderDevice] AsyncShaders (False when absent; the launcher's "Async shader compilation"): a new
-	// fixed-function program is built in the background and the draws that need it are skipped until it is, instead of
-	// the frame waiting on the browser's GPU process for each one (the lit meshes' light combinations make new programs
-	// all through a level). gl4es does so where it can tell a link is done without waiting for it (its USAGE.md).
-	{
-		UBOOL AsyncShaders = 0;
-		GConfig->GetBool( TEXT("GL4ESDrv.GL4ESRenderDevice"), TEXT("AsyncShaders"), AsyncShaders );
-		setenv( "LIBGL_ASYNCPROGRAMS", AsyncShaders ? "1" : "0", 1 );
-		debugf( NAME_Init, TEXT("GL4ESDrv: async shader compilation %s"), AsyncShaders ? TEXT("on") : TEXT("off") );
-	}
+	// A new fixed-function program is built in the background instead of the frame waiting on the browser's GPU process
+	// for each one (the lit meshes' light combinations make new programs all through a level). Until it is, a draw that
+	// needs it uses the last ready program of its name (OpenGLDrv names each draw), else of the identity gl4es infers,
+	// and is skipped with none (gl4es' USAGE.md, LIBGL_ASYNCPROGRAMS).
+	setenv( "LIBGL_ASYNCPROGRAMS", "1", 1 );
+	GOpenGLDrawName = gl4es_drawName;
 #endif
 #if defined(__ANDROID__)
 	// The Android emulator's OpenGL ES translator advertises GL_EXT_texture_format_BGRA8888 and then uploads BGRA

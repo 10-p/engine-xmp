@@ -14,6 +14,9 @@
 
 #include "OpenGLDrv.h"
 
+// gl4es_drawName where the device runs on gl4es (OpenGLRenderInterface.cpp).
+extern void (*GOpenGLDrawName)( unsigned long long Name );
+
 #if U2_RETAIL
 
 /*-----------------------------------------------------------------------------
@@ -904,6 +907,9 @@ void FOpenGLRenderInterface::DrawGolemMesh( ULegendMeshInstance* Instance, FLOAT
 					if( Prims <= 0 )
 						continue;
 					INT MinIndex = Cmd.MinVertex, MaxIndex = Cmd.MinVertex + Max<INT>( Cmd.NumVertices, 1 ) - 1;
+					// Named for gl4es: the mesh instance (the actor's), the batch's material and the pass.
+					if( GOpenGLDrawName )
+						GOpenGLDrawName( ((QWORD)(PTRINT)Instance * 0x9E3779B97F4A7C15ULL) ^ ((QWORD)Batch.Material << 40) ^ ((QWORD)(Pass * 8 + p) << 20) ^ 0x474F4C454DULL );
 					if( RenDev->SUPPORTS_GL_ATI_element_array )
 					{
 						RenDev->glEnableClientState( GL_ELEMENT_ARRAY_ATI );

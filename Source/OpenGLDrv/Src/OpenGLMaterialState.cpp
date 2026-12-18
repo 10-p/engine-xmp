@@ -76,6 +76,7 @@ void FOpenGLModifierInfo::SetDetailTextureScale( FLOAT Scale )
 FOpenGLRenderInterface::FOpenGLSavedState::FOpenGLSavedState()
 	: LitSphere(0)
 {
+	Material			= NULL;
 	ViewportX			= 0;
 	ViewportY			= 0;
 	ViewportWidth		= 0;
