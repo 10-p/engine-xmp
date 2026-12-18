@@ -105,8 +105,8 @@ android {
         // Android 7: All files access is asked for from Android 11, the storage permission before.
         minSdk = 24
         targetSdk = 34
-        versionCode = 100
-        versionName = '0.1.0'
+        versionCode = 10500
+        versionName = '1.5.0'
         if (arm64NoSimd) versionNameSuffix = '-arm64nosimd'
         ndk { abiFilters.addAll(u2Abis) }
         externalNativeBuild {
