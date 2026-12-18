@@ -1241,6 +1241,7 @@ void FOpenGLRenderInterface::SetMaterial(UMaterial* InMaterial, FString* ErrorSt
 #endif
 
 	CurrentState->CurrentMaterialState	= NULL;
+	CurrentState->Material				= InMaterial;
 	ArraysDirty							= 1;
 
 	unguard;
@@ -1869,6 +1870,28 @@ void FOpenGLRenderInterface::CommitMatrices()
 	unguard;
 }
 
+// gl4es_drawName where the device runs on gl4es (GL4ESDrv sets it): each draw is named for gl4es.
+void (*GOpenGLDrawName)( unsigned long long Name ) = NULL;
+
+static inline QWORD DrawNameMix( QWORD H, QWORD V )
+{
+	H ^= V + 0x9E3779B97F4A7C15ULL + (H << 6) + (H >> 2);
+	H *= 0xFF51AFD7ED558CCDULL;
+	return H ^ (H >> 33);
+}
+
+// A draw's name: its material, the vertex and index data it draws when they are a mesh's own (the dynamic buffers
+// have no cache id), and the first index it draws there.
+static QWORD DrawName( FOpenGLRenderInterface::FOpenGLSavedState* State, INT FirstIndex )
+{
+	QWORD Name = DrawNameMix( 0x4E414D45ULL, (QWORD)(PTRINT)State->Material );
+	if( State->NumStreams && State->Streams[0] && State->Streams[0]->CacheId )
+		Name = DrawNameMix( Name, State->Streams[0]->CacheId );
+	if( State->IndexBuffer && State->IndexBuffer->CacheId )
+		Name = DrawNameMix( DrawNameMix( Name, State->IndexBuffer->CacheId ), (QWORD)FirstIndex );
+	return Name;
+}
+
 //
 //	FOpenGLRenderInterface::DrawPrimitive
 //
@@ -1886,8 +1909,14 @@ void FOpenGLRenderInterface::DrawPrimitive(EPrimitiveType PrimitiveType,INT Firs
 	if( LightsDirty )
 		CommitLights();
 
+	QWORD Name = GOpenGLDrawName ? DrawName( CurrentState, FirstIndex ) : 0;
+
 	for( INT Pass=0; Pass<CurrentState->NumMaterialPasses; Pass++ )
 	{
+		// Each pass of a material is a draw of its own.
+		if( GOpenGLDrawName )
+			GOpenGLDrawName( DrawNameMix( Name, (QWORD)Pass + 1 ) );
+
 		SetMaterialBlending( CurrentState->MaterialPasses[Pass] );
 		SetLightmapProgram( CurrentState->MaterialPasses[Pass] );
 
