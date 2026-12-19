@@ -1,0 +1,7 @@
+# The patched-files archive (release.json): "<root> <path> <path in the archive>" per line. build is build-cooked,
+# the cook of patches/ (tools/cook/cook.py --out build-cooked); repo is this checkout.
+build System/Engine.u System/Engine.u
+build System/U2.u System/U2.u
+build System/U2Menus.int System/U2Menus.int
+build UIScripts/U2Menus.ui UIScripts/U2Menus.ui
+repo release/patched-files-README.txt README-patched-files.txt

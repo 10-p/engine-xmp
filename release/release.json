@@ -22,7 +22,46 @@
       "platforms": {
         "linux-x86": {"build": "build-native", "client": "unreal2-bin", "ucc": "ucc-bin", "files": ["libopenal.so.1"]},
         "linux-x86_64": {"build": "build-native64", "client": "unreal2-bin", "ucc": "ucc-bin", "files": ["libopenal.so.1"]}
-      }
+      },
+      "extras": [
+        {
+          "name": "patched-files",
+          "build": "build-cooked",
+          "list": "release/patched-files.txt",
+          "listSources": ["build", "repo"]
+        }
+      ],
+      "sections": [
+        {
+          "when": ["patched-files"],
+          "lines": [
+            "## The patched game files",
+            "",
+            "{archive:patched-files} holds four of the game's own files, changed by the port's patch sets and made from",
+            "the Steam release (version 1403): System/Engine.u, System/U2.u, System/U2Menus.int and UIScripts/U2Menus.ui.",
+            "They add four options:",
+            "",
+            "- Options > Game > Ragdoll Cleanup Seconds: how long a body stays after it comes to rest, 5 to 300 seconds.",
+            "- Options > Game > Player Speed: your running, swimming and climbing speed, 1.00 to 3.00.",
+            "- Options > HUD > UI Scale: the size of the HUD, menus and console: Auto, 1x, 2x or 3x.",
+            "- Options > Misc (Shadows) > Blob Under Shadows: a blob shadow under each character as well as its projected",
+            "  shadow.",
+            "",
+            "Extract it into the game folder after the archive for your system, keeping a copy of the game's own four",
+            "files to go back. On Android, extract it into the Unreal2 folder; a game in the app's internal storage takes",
+            "the files when you tap \"Copy to internal storage\" again. Without them the game runs its shipped scripts."
+          ]
+        },
+        {
+          "unless": ["patched-files"],
+          "lines": [
+            "## The patched game files",
+            "",
+            "This build has no patched game files: only the retail game can make them (tools/cook/cook.py). The versioned",
+            "releases carry them. Without them the game runs its shipped scripts."
+          ]
+        }
+      ]
     },
     {
       "id": "xmp",

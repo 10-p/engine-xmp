@@ -157,8 +157,13 @@ jobs:
           done
 
       # The release archive: System/ (the client, ucc-bin, libopenal.so.1, Default.ini and DefUser.ini) and README.txt.
+      # CI makes none of the game's extra archives (the patched game files need the retail game): its README says so.
       - name: Pack the release archive
-        run: python3 vendor/release/package.py archive ${{ matrix.platform }} --version "${{ needs.version.outputs.version }}" --out out
+        run: |
+          set -euo pipefail
+          absent=()
+          for e in $(python3 vendor/release/package.py archives | grep -v -E '^(linux|windows)-'); do absent+=(--absent "$e"); done
+          python3 vendor/release/package.py archive ${{ matrix.platform }} --version "${{ needs.version.outputs.version }}" --out out "${absent[@]}"
 
       # Retention: 7 days. The default (90) fills the artifact storage quota, and a full quota fails
       # `upload-artifact` and turns the run red. The newest build is kept in the "latest-<branch>" release.
@@ -342,6 +347,9 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
+          # The game's extra archives are not made here (see the linux job): the notes say so.
+          absent=()
+          for e in $(python3 vendor/release/package.py archives | grep -v -E '^(linux|windows)-'); do absent+=(--absent "$e"); done
           # One rolling tag per tracked branch, so branches cannot overwrite each other's "latest". The default
           # branch keeps the bare name.
           if [ "$GITHUB_REF_NAME" = "${{ github.event.repository.default_branch }}" ]; then
@@ -360,7 +368,7 @@ jobs:
               "" \
               "These assets do not expire. The per-push artifacts on the run page do, after 7 days." \
               ""
-            python3 vendor/release/package.py notes --version "$VERSION" --glibc-from out/*.tar.gz
+            python3 vendor/release/package.py notes --version "$VERSION" --glibc-from out/*.tar.gz "${absent[@]}"
           } > "$RUNNER_TEMP/notes.md"
           gh release delete "$tag" --yes --cleanup-tag || true
           gh release create "$tag" out/* \
