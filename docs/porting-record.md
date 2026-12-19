@@ -2106,6 +2106,11 @@ glue injected on `Module.UE` (the frontend's `docs/02`, `docs/05`, `docs/10`). R
   `GL4ESDrv: async shader compilation on` or `off`; the launcher's Advanced "Async shader compilation" (ufront target
   data `asyncShaders`) seeds the key. Off by default: with it on, a lit weapon's draws are skipped while the programs
   of its new light sets build (it blinks). XMP: yes; retail: yes.
+- WEB: ALAudio's function table (`ALAudio/Inc/ALFuncs.h`, Epic's, from OpenAL 1.0) declared `alcCloseDevice` `void`;
+  OpenAL Soft's, OpenAL 1.1's, returns `ALCboolean`. The call through the pointer trapped ("function signature
+  mismatch") in `UALAudioSubsystem::Destroy` when the player quit and the engine's shutdown reached the audio
+  subsystem before the page left, and in `ShutdownAfterError` on an engine error, where the trap took the place of the
+  error itself (`debug crash` showed it). Now `ALboolean`; the callers ignore the value. XMP: yes; retail: yes.
 
 ## Validation: how each target was checked
 
