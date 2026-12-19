@@ -141,8 +141,10 @@ endif()
 if(MINGW)
   # Windows: every package whole (the registration: root CMakeLists), SDL2 and the system libraries it and the engine
   # need (opengl32: the context; ws2_32: IpDrv's WinSock); the C++ runtime and winpthread are static (root options).
-  # A console program, as the other ports' Windows games. Nothing is exported: appGetDllHandle answers "linked in"
-  # for every package on Windows.
+  # Nothing is exported: appGetDllHandle answers "linked in" for every package on Windows.
+  # A Windows-subsystem program like Legend's U2XMP.exe and Unreal2.exe (no console window; the log is System/U2XMP.log
+  # or System/Unreal2.log). MinGW's CRT calls main() for either subsystem.
+  set_target_properties(SDLLaunch PROPERTIES WIN32_EXECUTABLE TRUE)
   target_link_libraries(SDLLaunch PRIVATE
     -Wl,--whole-archive ${U2_CLIENT_PACKAGES} -Wl,--no-whole-archive
     ${U2_LINK_LIBRARIES} SDL2::SDL2-static

@@ -258,14 +258,14 @@ Windows backends, and the C++ runtime and winpthread linked statically. Golem ta
 (`GlmPlatform.cpp`) as on Linux: the stock GlmLib.dll's Win32 calls (plug-in DLLs, message boxes, the module list)
 are the stock-ABI build's alone. The programs import system DLLs only:
 `OpenAL32.dll`, OpenAL Soft's official prebuilt DLL (fetched by `cmake/OpenALMingw.cmake`), is loaded when the audio
-device starts. Both are console programs; the client (`u2xmp.exe`, or `unreal2.exe` for the retail game) reads its
-inis and writes its log as on Linux (`U2XMP.ini`, `U2XMP.log`), and sets the x87 to 53-bit precision as the stock
-game ran (MinGW-w64's start-up code leaves 64).
-`ucc.exe` exports its names (`-Wl,--export-all-symbols`: `verifyclasses` looks a class's C++ up by name) and has no
-`nativedump`; XMP's Editor in it has no expat (MinGW-w64 has none): `Thirdparty/expat/expat_none.c` stands in, and
-the shader XML import logs a parse error. `ucc.exe server XMP-Garden` runs the dedicated server, and Ctrl-C (a
-SIGINT to the wine process) ends it cleanly. To run a build, copy the three files into the game's `System/` (or
-extract a release archive, "Release archives").
+device starts. The client (`u2xmp.exe`, or `unreal2.exe` for the retail game) is a Windows-subsystem program (no
+console window); it reads its inis and writes its log as on Linux (`U2XMP.ini`, `U2XMP.log`), and sets the x87 to
+53-bit precision as the stock game ran (MinGW-w64's start-up code leaves 64).
+`ucc.exe` is a console program; it exports its names (`-Wl,--export-all-symbols`: `verifyclasses` looks a class's
+C++ up by name) and has no `nativedump`; XMP's Editor in it has no expat (MinGW-w64 has none):
+`Thirdparty/expat/expat_none.c` stands in, and the shader XML import logs a parse error. `ucc.exe server XMP-Garden`
+runs the dedicated server, and Ctrl-C (a SIGINT to the wine process) ends it cleanly. To run a build, copy the three
+files into the game's `System/` (or extract a release archive, "Release archives").
 
 ## The stock-ABI build
 
