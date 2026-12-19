@@ -432,6 +432,20 @@ UMaterial* LegendMaterialInfoGet( GLM::REntEntity* InEntity, DWORD Index )
 	return Info && Index<Info->mCount ? Info->mData[Index] : NULL;
 }
 
+// The parameters of ParticleSystems' PulseLineGenerator.SetMeshOwner( int i, Actor A ), as the script's frame has
+// them: 4-byte aligned at every pointer width.
+#if SUPPORTS_PRAGMA_PACK
+#pragma pack (push,4)
+#endif
+struct APulseLineGenerator_eventSetMeshOwner_Parms
+{
+	INT i;
+	AActor* A;
+};
+#if SUPPORTS_PRAGMA_PACK
+#pragma pack (pop)
+#endif
+
 //
 // The entity of this instance, made from the mesh's blueprint in the workspace when first asked for; the mesh's
 // attachments are collected when its first instance makes its entity. (Stock 0x103a1f20, compared: the guard
@@ -541,7 +555,7 @@ GLM::REntEntity* ULegendMeshInstance::GetEntity( INT bNoCreate )
 						Generator->bManualTick = 1;
 						if( Generator->IsA( TEXT("PulseLineGenerator") ) )
 						{
-							struct { INT RetailUnknown; AActor* MeshOwner; } OwnerParms = { 0, OurActor };
+							APulseLineGenerator_eventSetMeshOwner_Parms OwnerParms = { 0, OurActor };
 							Generator->ProcessEvent( Generator->FindFunctionChecked( FName(TEXT("SetMeshOwner"),FNAME_Intrinsic) ), &OwnerParms );
 						}
 						GIsScriptable = SavedIsScriptable;
