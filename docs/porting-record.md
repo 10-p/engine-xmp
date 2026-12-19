@@ -1633,6 +1633,20 @@ ALAudio (our `ALAudioSubsystem.cpp`) is a later Epic version of the same code.
   pointer stored through `&RenderTarget` covered half of `RenderViewport`, and the first frame of a map with a scripted
   texture crashed in `SetRenderTarget` (BSE RaptorRace 2004's XMP-BSE-Morolod). Check: `ucc-bin verifyclasses` matches
   every layout; Morolod runs and draws at 64 bits. XMP: yes; retail: its Engine has no ScriptedTexture.
+- The parameters C++ hands a script function. `ULegendMeshInstance::GetEntity` (`Retail/UnLegendMesh.cpp`) calls
+  `PulseLineGenerator.SetMeshOwner( int i, Actor A )` on the particle generators a mesh carries with a frame it
+  declared as `struct { INT; AActor*; }`: natively at 64 bits the pointer went to 8, while script frames align every
+  parameter to 4 (`PROPERTY_ALIGNMENT`, and `UObjectProperty::Link` as above), so `A` was read from 4 to 11 and
+  `MeshOwner` got the actor's low 32 bits in its high half. The leech gun's mesh carries four of these generators
+  (M09E: `PulseLineGenerator4`-`7`, `MeshOwner` 0x5b5da39000000000 with `weaponInvLeechGun0` at 0x55555b5da390), and
+  the first full `ULevel::CleanupDestroyed` after them (128 destroyed actors, a save, `OBJCLEAN`), which walks every
+  object outside the transient package, stopped in `UObject::IsValid` (a player's report: M09E, killing a
+  mercenary). Now the frame is `APulseLineGenerator_eventSetMeshOwner_Parms`, `#pragma pack(4)`, which
+  `tools/dev/layout-check.py` compares with the script function like the generated event frames. The other frames
+  written by hand for `ProcessEvent` (Conform, SetAttachment, Trigger, HurtRadius, NotifyStateChange, the particle
+  forces' templates, UCC's script commands, UI's key events) have every member where the script frame has it at 32
+  and 64 bits. 32-bit targets (x86, armeabi-v7a, wasm32) were not affected; the stock-ABI object is unchanged. XMP:
+  no (the file is the retail game's alone); retail: yes.
 
 ## Android (Gradle project, JNI bridge, emulator)
 
