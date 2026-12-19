@@ -1,5 +1,5 @@
 /*=============================================================================
-	UCCNative.h: what the native ucc-bin (one static program, not Windows) adds to UCC.cpp: the retail game's
+	UCCNative.h: what the native ucc-bin (one static program; ucc.exe on Windows) adds to UCC.cpp: the retail game's
 	"ucc verifyclasses", "ucc nativedump" by symbol names, and the Windows client of the game's inis replaced
 	by SDL2Drv's for the commandlets. Included once by UCC.cpp, before its commandlets; in every other build
 	(the wine build's UCC.exe above all) it is empty, and UCC.cpp kept its line numbers, which its verify()
@@ -8,7 +8,9 @@
 
 #if __STATIC_LINK && !defined(_MSC_VER)
 
+#ifndef _WIN32
 #include <dlfcn.h>
+#endif
 #include <cxxabi.h>
 #if U2_RETAIL
 #include "U2AI.h"		// (verifyclasses: the classes of every package with generated headers)
@@ -269,7 +271,12 @@ static UBOOL VerifyRetailClasses()
 		FString Name = It->GetName();
 		snprintf( Symbol[0], sizeof(Symbol[0]), "_ZN%dA%s18PrivateStaticClassE", Name.Len()+1, appToAnsi(*Name) );
 		snprintf( Symbol[1], sizeof(Symbol[1]), "_ZN%dU%s18PrivateStaticClassE", Name.Len()+1, appToAnsi(*Name) );
+#ifdef _WIN32
+		// (Windows: the program's exported names, Core's lookup of a name in the program; ucc.exe exports every name.)
+		if( !appGetDllExport( (void*)-1, Symbol[0] ) && !appGetDllExport( (void*)-1, Symbol[1] ) )
+#else
 		if( !dlsym( RTLD_DEFAULT, Symbol[0] ) && !dlsym( RTLD_DEFAULT, Symbol[1] ) )
+#endif
 		{
 			debugf( TEXT("VERIFY: native class %s has no C++ class in this program"), It->GetPathName() );
 			WithoutCpp++;
@@ -309,6 +316,7 @@ static UBOOL VerifyRetailClasses()
 // and demangled without its parameters, as tools/re/natives.py names the Windows dump's offsets from the DLLs'
 // exports ("UObject::execUndefined"); natives.py --compare reads either kind. "?+<offset>" where no symbol starts
 // at the address.
+#ifndef _WIN32	// (dladdr: ucc.exe has no nativedump)
 #define U2_UCC_NATIVEDUMP 1
 static INT NativeDump( const TCHAR* Parms, FFeedbackContext& Warn )
 {
@@ -356,6 +364,7 @@ static INT NativeDump( const TCHAR* Parms, FFeedbackContext& Warn )
 	Warn.Logf( TEXT("%d numbers written to %s"), Count, *OutName );
 	return 0;
 }
+#endif
 
 #else
 

@@ -30,7 +30,7 @@ struct SFindData
 	GLM::GlmUnsignedLong Size;
 	char			Name[260];
 };
-#if defined(_WIN32)
+#if U2_STOCK_ABI
 extern "C"
 {
 	long __cdecl _findfirst( const char* Pattern, SFindData* Data );
@@ -60,7 +60,9 @@ static inline int _findnext( long Handle, SFindData* Data )
 }
 static inline int _findclose( long Handle ) { GLM::PLAT_FindClose( Handle ); return 0; }
 static inline int _chdir( const char* Path ) { return GLM::PLAT_ChangeFolder( Path ); }
+#ifndef _WIN32	// (Windows: the C runtime's own, which errno reads)
 static inline int* _errno() { return &errno; }
+#endif
 static inline FILE* GlmOpenFile( const char* Name, const char* Mode ) { return GLM::PLAT_OpenFile( Name, Mode ); }
 #define fopen GlmOpenFile
 #endif

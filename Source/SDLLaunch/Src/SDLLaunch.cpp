@@ -22,7 +22,11 @@
 #include <strings.h>
 #include <locale.h>
 #if defined(__i386__) && !defined(__SSE2_MATH__)
+#ifdef _WIN32
+#include <float.h>
+#else
 #include <fpu_control.h>
+#endif
 #endif
 
 #if defined(__EMSCRIPTEN__)
@@ -563,8 +567,13 @@ int main( int argc, char* argv[] )
 	// nearest, every exception masked (0x27f; its Direct3D device keeps it, D3DCREATE_FPU_PRESERVE). Linux starts
 	// at 64 bits. Threads made later inherit it.
 	{
+#ifdef _WIN32
+		// MinGW's start-up code leaves 64 bits as well.
+		_controlfp( _PC_53 | _RC_NEAR | _MCW_EM, _MCW_PC | _MCW_RC | _MCW_EM );
+#else
 		fpu_control_t Cw = 0x27f;
 		_FPU_SETCW( Cw );
+#endif
 	}
 #endif
 

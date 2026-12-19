@@ -11,7 +11,7 @@
 
 #include "GlmGemPrivate.h"
 
-#if defined(_WIN32)
+#if U2_STOCK_ABI
 extern "C"
 {
 	__declspec(dllimport) unsigned long __stdcall GetPrivateProfileStringA( const char* Section, const char* Key, const char* Default, char* Result, unsigned long Size, const char* File );

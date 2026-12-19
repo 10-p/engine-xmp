@@ -2,9 +2,10 @@
 
 The engine of Unreal II: The Awakening, the retail single-player game (Epic engine build 829 with Legend's changes,
 package version 110), built from source: Legend's Unreal II XMP source drop (build 2226, package version 126) made
-to follow the retail game. Two builds of the same source: the native CMake build (Linux, Android) and the stock-ABI
-build (`tools/msvcabi/build.py --retail`), whose DLLs stand in for the retail game's own under wine. Game content is
-never in git. What the engine changes: [`README.md`](./README.md); how to build it: [`BUILD.md`](./BUILD.md).
+to follow the retail game. Two builds of the same source: the native CMake build (Linux, Windows, Android) and the
+stock-ABI build (`tools/msvcabi/build.py --retail`), whose DLLs stand in for the retail game's own under wine. Game
+content is never in git. What the engine changes: [`README.md`](./README.md); how to build it:
+[`BUILD.md`](./BUILD.md).
 
 ## The work folder (`<repo>/..`)
 

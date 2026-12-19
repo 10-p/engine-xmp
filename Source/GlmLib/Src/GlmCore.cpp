@@ -12,7 +12,7 @@
 #include <string.h>
 #include <ctype.h>
 
-#if defined(_WIN32)
+#if U2_STOCK_ABI
 extern "C" __declspec(dllimport) void* __stdcall GetModuleHandleA( const char* Name );
 #else
 // (Natively there are no module handles: Golem is linked into the program. The handles are only passed on, to the
@@ -634,7 +634,7 @@ GLM_HOOK( 0x10004340, STR_FileExt )
 	whole classes, constructor and every function, before any of them is hooked.)
 -----------------------------------------------------------------------------*/
 
-#if defined(_WIN32)
+#if U2_STOCK_ABI
 extern "C" char* _fullpath( char* Buffer, const char* Path, unsigned int Size );
 extern "C" char* _getcwd( char* Buffer, int Size );
 #else
@@ -664,7 +664,7 @@ GLM_HOOK( 0x10072d10, DISK_GetCurrentFolder )
 	editor's importers), loaded at PLG_Init and let go at PLG_Shutdown.
 -----------------------------------------------------------------------------*/
 
-#if defined(_WIN32)
+#if U2_STOCK_ABI
 extern "C"
 {
 	__declspec(dllimport) void* __stdcall LoadLibraryA( const char* Name );
@@ -746,7 +746,7 @@ struct SOsVersionInfo		// OSVERSIONINFOA
 	GlmUnsignedLong	dwOSVersionInfoSize, dwMajorVersion, dwMinorVersion, dwBuildNumber, dwPlatformId;
 	char			szCSDVersion[128];
 };
-#if defined(_WIN32)
+#if U2_STOCK_ABI
 extern "C"
 {
 	__declspec(dllimport) int __stdcall GetVersionExA( SOsVersionInfo* Info );

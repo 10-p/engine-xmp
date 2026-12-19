@@ -754,8 +754,14 @@ namespace GLM
 	class RObject
 	{
 	public:
+#if U2_STOCK_ABI
 		virtual CDatString RefPtrOwnerGetName() { return CDatString(); }	// +0x00 (stock Engine.dll 0x103a11d0)
 		virtual void RefPtrOwnerPtrModified() {}							// +0x04
+#else
+		// (Golem's own, in the same program: GlmObject.cpp.)
+		virtual CDatString RefPtrOwnerGetName();							// +0x00
+		virtual void RefPtrOwnerPtrModified();								// +0x04
+#endif
 	protected:
 		GLMLIB_API virtual ~RObject();										// +0x08
 	public:

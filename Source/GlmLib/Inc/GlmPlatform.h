@@ -5,11 +5,12 @@
 	The stock DLL is Win32 code made by Visual C++ 7: MSVC's calling
 	convention keywords, its C runtime's names (_stricmp, _finite, _findfirst)
 	and a few Win32 calls (the clock, the workspace file read as an .ini, the
-	process's modules, plug-in DLLs, message boxes). The Windows builds keep
-	all of it as it is. Elsewhere (Linux, Android, the web: no _WIN32):
+	process's modules, plug-in DLLs, message boxes). The stock-ABI build
+	(U2_STOCK_ABI) keeps all of it as it is. Natively Golem is linked into the
+	program, on Windows too:
 
-	- the calling convention keywords are empty (one convention for all);
-	- _stricmp is strcasecmp;
+	- off Windows the calling convention keywords are empty (one convention
+	  for all) and _stricmp is strcasecmp;
 	- each source declares, in place of its Win32 imports, file-local
 	  functions of the same names that do the same with this layer (below),
 	  so the code under them reads as the stock code does;
@@ -20,7 +21,7 @@
 
 	What is the stock binary layout itself (MSVC slot numbers, mangled names,
 	x87 instructions as the stock code has them) is under U2_STOCK_ABI
-	(Core's UnBuild.h; build.py --retail), not here.
+	(Core's UnBuild.h; build.py --retail) as well.
 =============================================================================*/
 
 #ifndef _INC_GLMPLATFORM
@@ -77,6 +78,10 @@ template<class T> inline T GlmReadUnaligned( const void* At )
 	#include <strings.h>
 	#define _stricmp strcasecmp
 	inline int _finite( double X ) { return __builtin_isfinite( X ); }
+
+#endif
+
+#if !U2_STOCK_ABI
 
 	#include <stdio.h>
 

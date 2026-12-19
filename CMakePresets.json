@@ -55,6 +55,29 @@
             "inherits": "wasm",
             "binaryDir": "${sourceDir}/build-wasm-perf",
             "cacheVariables": { "UE_WEB_PERF": "ON", "CMAKE_BUILD_TYPE": "Release" }
+        },
+        {
+            "name": "windows",
+            "displayName": "Windows x86 (32-bit, MinGW-w64 cross)",
+            "description": "The game for Windows, cross-compiled with MinGW-w64 (i686, posix threads; clang for CORE-MATH's functions): SDL2 + OpenGLDrv + ALAudio with the recovered Karma, float math on x87 as the retail DLLs. Builds in build-windows/ -> unreal2.exe (u2xmp.exe for XMP), ucc.exe, OpenAL32.dll (OpenAL Soft's prebuilt DLL, fetched).",
+            "generator": "Unix Makefiles",
+            "binaryDir": "${sourceDir}/build-windows",
+            "toolchainFile": "${sourceDir}/cmake/toolchain-mingw-w64.cmake",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+                "CMAKE_C_FLAGS": "-fno-omit-frame-pointer",
+                "CMAKE_CXX_FLAGS": "-fno-omit-frame-pointer",
+                "MINGW_TARGET_ARCH": "i686",
+                "MINGW_THREAD_MODEL": "posix"
+            }
+        },
+        {
+            "name": "windows64",
+            "displayName": "Windows x86_64 (MinGW-w64 cross)",
+            "description": "`windows` at 64 bits (UE_ALLOW_64BIT, LLP64): the same engine and recovered Karma. Builds in build-windows64/.",
+            "inherits": "windows",
+            "binaryDir": "${sourceDir}/build-windows64",
+            "cacheVariables": { "MINGW_TARGET_ARCH": "x86_64", "UE_ALLOW_64BIT": "ON" }
         }
     ],
     "buildPresets": [
@@ -63,6 +86,8 @@
         { "name": "native64", "configurePreset": "native64" },
         { "name": "wasm", "configurePreset": "wasm" },
         { "name": "wasm-debug", "configurePreset": "wasm-debug" },
-        { "name": "wasm-perf", "configurePreset": "wasm-perf" }
+        { "name": "wasm-perf", "configurePreset": "wasm-perf" },
+        { "name": "windows", "configurePreset": "windows" },
+        { "name": "windows64", "configurePreset": "windows64" }
     ]
 }

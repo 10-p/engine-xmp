@@ -168,6 +168,19 @@ section of their area as they go; the newest entry of a section goes last.
   survive (an abort at a later free, a hang in the crash handler); an unregistered stat is now neither clocked nor
   drawn. Still open there: at process exit the static Loki small-object allocator writes into memory already freed.
   XMP: this is XMP.
+- Windows: the presets `windows` (i686) and `windows64` (x86_64), the MinGW-w64 cross build as engine-ut2004's: no
+  `LINUX`, `UnUnix.cpp`'s `_WIN32` arms as the platform layer, SDL2 static, `-static` (no MinGW DLL beside the
+  programs), OpenAL Soft's official 1.25.2 DLL as `OpenAL32.dll` (`cmake/OpenALMingw.cmake`), `u2xmp.exe` (and
+  `unreal2.exe` with `U2_GAME=retail`) and `ucc.exe` console programs. The same changes as the retail game's on
+  `native` (CORE-MATH by clang at 32 bits, `roundeven` and `sincosf` in `Libm.c`, Golem's and the font factory's
+  Win32 calls as the stock-ABI build's, Engine's view of `RObject`, `GlmStandaloneClasses.cpp` out of the native
+  list, `verifyclasses` by exported names, no `nativedump`, ALAudio's `UseDefaultDriver` on `OpenAL32.dll`, the
+  x87 at 53 bits), and XMP's own: Epic's Karma name conversions (`KSkeletal.cpp`, `KUtils.cpp`) took `wcstombs`
+  under `WIN32`, for a UNICODE TCHAR; MinGW's is ANSI, so they take `appToAnsi` there (`#if WIN32 && UNICODE`).
+  XMP's Editor (in `ucc.exe`) has no expat on MinGW-w64: `Thirdparty/expat/expat_none.c` stands in (the shader XML
+  import logs a parse error). MinGW-w64's C runtime defines `sincos` in the object of its `sincosf`, which XMP's
+  Karma debug drawing and vehicles call (GCC pairs a `sinf` and a `cosf`): `Libm.c` defines `sincosf` on Windows
+  (compiled with `-fno-builtin` there). XMP: this is XMP.
 
 ## IpDrv (the retail set)
 

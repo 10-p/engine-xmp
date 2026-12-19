@@ -175,10 +175,10 @@ PACKAGES = {
     # GlmStock.dll; every stock export is its own (GlmLib.h). Its own name, so its objects are never mixed with a
     # hybrid build's: GlmLibSA.dll goes into the game as GlmLib.dll (the name the engine imports and
     # LIB_GetLibraryHandle asks for). Karma from the SDK's libraries, FEAST from Source/Feast ($U2_FEAST, as above).
-    # (Natively Golem is this standalone set without the hybrid's hooks and forwarders and without the tool stubs,
-    # which are bound with MSVC linker pragmas.)
+    # (Natively Golem is this standalone set without the hybrid's hooks and forwarders, without the tool stubs,
+    # which are bound with MSVC linker pragmas, and without the copy functions only the stock export table needs.)
     'GlmLibSA': dict(src=['Source/GlmLib/Src/*.cpp'], exclude=[],
-                     native_exclude=['GlmHook.cpp', 'GlmForward.cpp', 'GlmToolStubs*.cpp'],
+                     native_exclude=['GlmHook.cpp', 'GlmForward.cpp', 'GlmToolStubs*.cpp', 'GlmStandaloneClasses.cpp'],
                      inc=['Source/GlmLib/Inc', 'Source/GlmLib/Src', 'Thirdparty/Feast/Inc', 'Thirdparty/metoolkit/include'],
                      defines=['GLM_HYBRID=0', 'GLMLIB_API=__declspec(dllexport)'],
                      droplibs=[f'metoolkit/lib.rel/win32_single_msvcrt/{k}.lib' for k in KARMA] + ['Feast/Lib/feast_mtdll.lib'],

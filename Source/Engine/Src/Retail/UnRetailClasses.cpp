@@ -16,7 +16,7 @@
 
 // (Windows first, for the TrueType font import's GDI calls - the stock Engine.dll imports GDI32 for them: Core
 // gives HANDLE and HINSTANCE stand-ins when windows.h has not been read. As in UnMusicScript.cpp.)
-#if U2_RETAIL && _WIN32
+#if U2_RETAIL && U2_STOCK_ABI
 #pragma pack(push,8)
 #include <windows.h>
 #pragma pack(pop)
@@ -821,7 +821,7 @@ void UTrueTypeFontFactory::StaticConstructor()
 UTrueTypeFontFactory::UTrueTypeFontFactory()
 {
 }
-#if _WIN32	// (the import draws the font with GDI: elsewhere FactoryCreateNew is at the end of the file)
+#if U2_STOCK_ABI	// (the import draws the font with GDI: natively FactoryCreateNew is at the end of the file)
 // (stock 0x10359ed0, no guard) A hexadecimal digit's value, for UnicodeRange.
 static INT FromHex( TCHAR Ch )
 {
@@ -1395,9 +1395,9 @@ void FStaticRenderTarget::GetTextureData(INT MipIndex,void* Dest,INT DestStride,
 	unguardf((TEXT("%s"),Texture->GetPathName()));
 }
 
-#if !_WIN32
-// Not on Windows there is no GDI to draw a TrueType font with: the factory (an editor's importer; the game makes no
-// fonts) says so and makes nothing. (The Windows one, from stock 0x1035b240, is above.)
+#if !U2_STOCK_ABI
+// Natively the factory (an editor's importer; the game makes no fonts) has no GDI drawing of a TrueType font: it says
+// so and makes nothing. (The stock-ABI build's, from stock 0x1035b240, is above.)
 UObject* UTrueTypeFontFactory::FactoryCreateNew( UClass* Class, UObject* InParent, FName Name, DWORD Flags, UObject* Context, FFeedbackContext* Warn )
 {
 	guard(UTrueTypeFontFactory::FactoryCreateNew);

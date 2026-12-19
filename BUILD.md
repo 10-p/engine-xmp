@@ -2,9 +2,10 @@
 
 The engine of the retail Unreal II single-player game, built two ways from one source:
 
-- **the native build** (CMake): `unreal2-bin` and `ucc-bin` for Linux (32 and 64 bits), `libUnreal2.so` for
-  Android through the Gradle project in `Android/`, and the web loader `SDLLaunch.{js,wasm,data}` for the frontend's
-  page (Emscripten). Every package is a static library linked into one program.
+- **the native build** (CMake): `unreal2-bin` and `ucc-bin` for Linux (32 and 64 bits), `unreal2.exe` and `ucc.exe`
+  for Windows (32 and 64 bits, cross-compiled with MinGW-w64), `libUnreal2.so` for Android through the Gradle project
+  in `Android/`, and the web loader `SDLLaunch.{js,wasm,data}` for the frontend's page (Emscripten). Every package is
+  a static library linked into one program.
 - **the stock-ABI build** (`tools/msvcabi/build.py --retail`): each package as its own DLL in the retail game's
   binary layout (clang as Visual C++ 7, 32 bits), to stand in for the game's stock DLLs under wine.
 
@@ -29,6 +30,10 @@ sudo apt install libc6-dev:i386 linux-libc-dev:i386 \
                  libasound2-dev:i386 libpulse-dev:i386 libdbus-1-dev:i386 libudev-dev:i386
 #   SDL2 and OpenAL Soft are built from source and probe for these; a missing one drops a backend.
 #   native64: the same packages without :i386.
+
+# the Windows presets (windows, windows64): MinGW-w64 with the posix thread model, and clang (CORE-MATH's functions
+# at 32 bits, "The native build")
+sudo apt install g++-mingw-w64-i686-posix g++-mingw-w64-x86-64-posix clang
 
 # the stock-ABI build: LLVM with the x86 target, and wine's Windows headers and i386 import libraries
 sudo apt install clang lld llvm libwine-dev
@@ -61,11 +66,14 @@ cmake --preset native && cmake --build --preset native -j4
 | `native` | `build-native/` | Linux x86, 32-bit (`-m32`), float math on the x87 unit as the retail DLLs: the default |
 | `native-sse` | `build-native-sse/` | `native` with SSE2 float math (`UE_FPMATH_SSE`): differs from `native64` only in the pointer width, the control arm of a 32/64 A/B |
 | `native64` | `build-native64/` | Linux x86_64 (`UE_ALLOW_64BIT`) |
+| `windows` | `build-windows/` | Windows x86, 32-bit (MinGW-w64 i686 cross), float math on the x87 unit: `u2xmp.exe` (`unreal2.exe` for the retail game), `ucc.exe`, `OpenAL32.dll` |
+| `windows64` | `build-windows64/` | Windows x86_64 (MinGW-w64 x86_64 cross, `UE_ALLOW_64BIT`; LLP64) |
 
 Every preset is `RelWithDebInfo` with the Unix Makefiles generator; `cmake --list-presets` lists them. The programs
 are at the top of the build folder: `unreal2-bin` (the game: SDL2Drv, OpenGLDrv, ALAudio) and `ucc-bin` (the
 commandlets, headless). They carry the RUNPATH `.` and nothing else, and find `libopenal.so.1` beside them in
-`System/`.
+`System/`. On Windows they are `u2xmp.exe` (`unreal2.exe`) and `ucc.exe` with `OpenAL32.dll` beside them
+("Windows").
 
 What the build compiles: `U2_RETAIL` for every file and never `U2_STOCK_ABI` (README.md); the packages Feast, GlmLib
 (Golem's standalone set), Core, Engine (with `Src/Retail`), Fire, IpDrv, UWeb, Legend, ParticleSystems, UI, U2, U2AI,
@@ -105,9 +113,12 @@ CORE-MATH (`gitlab.inria.fr/core-math/core-math`, MIT) gives the program its dou
 `sincos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `exp`, `log` and `pow`, correctly rounded: the object library
 `u2_libm` (each function's own `src/binary64/<function>/<function>.c` and `Source/Libm/Src/Libm.c`, which defines the C
 library's names on them, hidden) is linked into every program, so Core's `appSin` and the others, Golem and the
-recovered Karma compute the same numbers on Linux, Android and the web. The stock game computes these on the x87,
-whose results round to the correctly rounded ones but for rare double roundings; glibc, bionic and musl each round
-some of them otherwise.
+recovered Karma compute the same numbers on Linux, Windows, Android and the web. The stock game computes these on the
+x87, whose results round to the correctly rounded ones but for rare double roundings; glibc, bionic and musl each
+round some of them otherwise. The functions compute with a 128-bit integer, which MinGW-w64's GCC 13 lacks at 32
+bits: the `windows` preset compiles them with clang for the same target (`u2_libm` is a static library there), and
+`Libm.c` gives MinGW-w64's C runtime the C23 `roundeven` they call and a `sincosf` of its own (MinGW-w64's shares an
+object with its `sincos`).
 
 ### Karma
 
@@ -129,7 +140,9 @@ and the calls through untyped function pointers that a wasm build checks).
 ### Audio and music
 
 ALAudio plays through OpenAL Soft (`10-p/openal-soft-web`): on Linux `libopenal.so.1` beside the program, on Android
-`libopenal.so` in the APK (OpenSL ES). It is loaded when the audio device starts, after the engine's allocator
+`libopenal.so` in the APK (OpenSL ES), on Windows `OpenAL32.dll` beside the program, OpenAL Soft's official build of
+the release the fork is based on (`cmake/OpenALMingw.cmake`), whatever the inis' `UseDefaultDriver` says (the games'
+own `DefOpenAL32.dll` is OpenAL 1.0). It is loaded when the audio device starts, after the engine's allocator
 exists. `[ALAudio.ALAudioSubsystem] UseHRTF` (off when absent) asks OpenAL Soft for HRTF, or for none, when ALAudio
 makes its context; the log says what was asked and what the library did (`ALAudio: HRTF is ACTIVE`). The game's DirectMusic music (`Music/*.con`) plays through U2Music (`Thirdparty/U2Music`), a portable player
 of the containers' scripts, segments and waves, fed to ALAudio as a stream (`U2_PORTABLE_MUSIC=1` on Engine).
@@ -138,7 +151,7 @@ of the containers' scripts, segments and waves, fed to ALAudio as a stream (`U2_
 
 | Device | Built | What |
 |---|---|---|
-| `OpenGLDrv.OpenGLRenderDevice` | Linux | OpenGL 1.3 fixed function plus extensions, on the retail render interface (Golem meshes drawn as the stock D3DDrv draws them) |
+| `OpenGLDrv.OpenGLRenderDevice` | Linux, Windows | OpenGL 1.3 fixed function plus extensions, on the retail render interface (Golem meshes drawn as the stock D3DDrv draws them) |
 | `GL4ESDrv.GL4ESRenderDevice` | Android, web | the same renderer on OpenGL ES 2.0 through gl4es: a subclass of OpenGLDrv's device that binds only the context and the entry points (`Source/GL4ESDrv`); on the web the viewport's WebGL 2 context (gl4es's OpenGL ES 3 back end) |
 
 ### The launcher
@@ -147,7 +160,7 @@ of the containers' scripts, segments and waves, fed to ALAudio as a stream (`U2_
 `Unreal2.exe` does. With the game's own inis it replaces the Windows devices they name: `WinDrv.*` by
 `SDL2Drv.SDL2Client`, a `D3DDrv.*` render device by `OpenGLDrv.OpenGLRenderDevice`, and writes that back to
 `Unreal2.ini` (`-NoReplaceViewport`, `-NoReplaceRenderDevice` keep the ini's). `-ini:<File>:[<Section>]:<Key>=<Value>`
-sets a config value at start (`[Engine.Engine] Language` too: the log's `Language:` line names the one in use); `-FLUSHLOG` writes every log line at once; `-UFRONTLOG` adds the diagnostic lines (the render device's information at every change of resolution, its gamma path, AutoFOV's `[AutoFOV]` lines); `-OPENGLRENDERER` (Linux) or `-GL4ESRENDERER`
+sets a config value at start (`[Engine.Engine] Language` too: the log's `Language:` line names the one in use); `-FLUSHLOG` writes every log line at once; `-UFRONTLOG` adds the diagnostic lines (the render device's information at every change of resolution, its gamma path, AutoFOV's `[AutoFOV]` lines); `-OPENGLRENDERER` (Linux, Windows) or `-GL4ESRENDERER`
 (Android, web) selects that render device for the run. Its console commands (`Src/SDLLaunchCommands.cpp`, the
 frontend engines' set): `WHEREAMI`, `TELEPORT <x> <y> <z> [<yaw> [<pitch>]]` (the local player of a standalone game)
 and `FPSLOG [<seconds>]` (`[Engine.GameEngine] FpsLogSeconds`: the frame rate in the log), and on the web `FLUSHCONFIG` (the inis written out now), from the page or typed on the game's console (Tab, or `~`; SDL2Drv's viewport asks the launcher first, `GSDL2ProgramExec`): `WHEREAMI` prints the position and view that `TELEPORT` takes back. The test run of `Source/Engine/Inc/UnLaunchTest.h`
@@ -230,6 +243,29 @@ cd ../run/native/System && ./unreal2-bin TutA -windowed
 and `DefUser.ini` when the game folder has none, as the engine makes them) and puts the build's programs and
 `libopenal.so.1` beside them (`--link` links them instead). Its header says which ini values it changes for comparable
 pictures.
+
+### Windows
+
+```bash
+cmake --preset windows && cmake --build --preset windows -j4       # build-windows/u2xmp.exe, ucc.exe, OpenAL32.dll
+cmake --preset windows64 && cmake --build --preset windows64 -j4   # build-windows64/
+```
+
+The MinGW-w64 cross build uses `cmake/toolchain-mingw-w64.cmake` (the presets select it with the `posix` thread
+model, which the engine's threads need); it is the native build with Windows' arms: no `LINUX`, `UnUnix.cpp` as the
+platform layer (its `_WIN32` parts: LoadLibrary and GetProcAddress, the crash report), SDL2 static with its
+Windows backends, and the C++ runtime and winpthread linked statically. Golem takes its platform layer
+(`GlmPlatform.cpp`) as on Linux: the stock GlmLib.dll's Win32 calls (plug-in DLLs, message boxes, the module list)
+are the stock-ABI build's alone. The programs import system DLLs only:
+`OpenAL32.dll`, OpenAL Soft's official prebuilt DLL (fetched by `cmake/OpenALMingw.cmake`), is loaded when the audio
+device starts. Both are console programs; the client (`u2xmp.exe`, or `unreal2.exe` for the retail game) reads its
+inis and writes its log as on Linux (`U2XMP.ini`, `U2XMP.log`), and sets the x87 to 53-bit precision as the stock
+game ran (MinGW-w64's start-up code leaves 64).
+`ucc.exe` exports its names (`-Wl,--export-all-symbols`: `verifyclasses` looks a class's C++ up by name) and has no
+`nativedump`; XMP's Editor in it has no expat (MinGW-w64 has none): `Thirdparty/expat/expat_none.c` stands in, and
+the shader XML import logs a parse error. `ucc.exe server XMP-Garden` runs the dedicated server, and Ctrl-C (a
+SIGINT to the wine process) ends it cleanly. To run a build, copy the three files into the game's `System/` (or
+extract a release archive, "Release archives").
 
 ## The stock-ABI build
 
@@ -487,9 +523,10 @@ python3 vendor/release/package.py notes --version 1.2.0 --kind release   # the r
 `archive <platform>` writes `<game>-<version>-<platform>.tar.gz`: `linux-x86` from `build-native`, `linux-x86_64`
 from `build-native64`. Each holds `System/` with the client (`unreal2-bin` or `u2xmp-bin`), `ucc-bin`,
 `libopenal.so.1` and the game's default inis as `Default.ini` and `DefUser.ini` (`Engine/Config/`, XMP's
-`Engine/Config/xmp/`), and a `README.txt` for its platform. There is no Windows archive (no Windows preset).
-`archive android` copies the APK Gradle's `assembleRelease` wrote as `<game>-<version>-android-test.apk`, or
-`-android-release.apk` with `--kind release`.
+`Engine/Config/xmp/`), and a `README.txt` for its platform. `windows-x86` (from `build-windows`) and `windows-x86_64`
+(from `build-windows64`) are `.zip` archives of the same with the Windows files: the client (`unreal2.exe` or
+`u2xmp.exe`), `ucc.exe` and `OpenAL32.dll`. `archive android` copies the APK Gradle's `assembleRelease` wrote as
+`<game>-<version>-android-test.apk`, or `-android-release.apk` with `--kind release`.
 
 Unreal II also has an extra archive, `patched-files` (`unreal2-<version>-patched-files.zip`: the game files its patch
 sets change, from the cook of engine-unreal2's `native`, with `release/patched-files-README.txt` as
@@ -500,12 +537,14 @@ describe it, and with `--absent patched-files` they say the build has none. XMP 
 
 `.github/workflows/build.yml`, the same file for both games, runs on every push and pull request. It checks the
 generated inis (each `tools/dev/sync-*ini.py --check`, and `--game xmp --check` where the script takes `--game`) and
-`release/release.json`; builds `native` and `native64` (in an `ubuntu:24.04` container), `wasm-perf` and the Android
-APK; asserts each Linux program's width and its RUNPATH `.`, the web descriptor's ABI version and game, and that the
-APK packages all three ABIs and is signed with the key the job made; and uploads each Linux release archive and the
-APK (`<game>-<version>-android-test.apk`, `assembleRelease` signed with that throwaway key: it cannot update an
-installed release) for 7 days. It makes no extra archive (the cook needs the retail game): the archives and the notes
-take `--absent` for each. The web build has no cooked patch sets (`U2_COOKED` is unset) and uploads nothing.
+`release/release.json`; builds `native` and `native64` (in an `ubuntu:24.04` container), `windows` and `windows64`
+(MinGW-w64 and clang on the runner), `wasm-perf` and the Android APK; asserts each Linux program's width and its
+RUNPATH `.`, each Windows program's width and that it imports system DLLs only, the web descriptor's ABI version and
+game, and that the APK packages all three ABIs and is signed with the key the job made; and uploads each Linux and
+Windows release archive and the APK (`<game>-<version>-android-test.apk`, `assembleRelease` signed with that
+throwaway key: it cannot update an installed release) for 7 days. It makes no extra archive (the cook needs the
+retail game): the archives and the notes take `--absent` for each. The web build has no cooked patch sets (`U2_COOKED`
+is unset) and uploads nothing.
 The version is `package.py version`'s. A push to `native` or `xmp` also replaces that branch's rolling
 `latest-<branch>` release with the archives, the APK and the packer's notes. CI does not run the game, and it makes
 no versioned release.
@@ -519,7 +558,7 @@ no versioned release.
 | `Engine/Config/` | the default inis: the native set, `android/` and `web/` ([Engine/Config/README.md](Engine/Config/README.md)) |
 | `Engine/UIScripts/` | the source drop's UI scripts |
 | `Android/` | the Gradle/NDK project |
-| `cmake/` | `U2Package.cmake` (packages from build.py's lists), `TargetArch.cmake`, `ArtifactDeps.cmake` (the web artifact's fetched libraries); `toolchain-mingw-w64.cmake` and `U2Win32Resources.cmake` are the MinGW build's (no preset uses them: a WIN32 configure stops) |
+| `cmake/` | `U2Package.cmake` (packages from build.py's lists), `TargetArch.cmake`, `ArtifactDeps.cmake` (the web artifact's fetched libraries), `toolchain-mingw-w64.cmake` (the windows presets' toolchain), `OpenALMingw.cmake` (their `OpenAL32.dll`); `U2Win32Resources.cmake` compiles the resources of the Win32 packages, which no preset builds |
 | `tools/msvcabi/` | the stock-ABI build and its checks |
 | `tools/re/` | Ghidra and the stock binaries |
 | `tools/test/` | the run checks and scenarios |

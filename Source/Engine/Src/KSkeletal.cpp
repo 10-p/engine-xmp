@@ -319,7 +319,7 @@ void MEAPI KInitSkeletonKarma(USkeletalMeshInstance* inst)
 	/* Get skeletal mesh name and look up asset. */
 	char cSkelName[512];
 
-    #if WIN32 // !!! FIXME: this conflicts on Linux. --ryan.
+    #if WIN32 && UNICODE // !!! FIXME: this conflicts on Linux. --ryan.
 	    wcstombs(cSkelName, *(skelParams->KSkeleton), 512);
     #else
         strncpy(cSkelName, appToAnsi((TCHAR *) *(skelParams->KSkeleton)), 512);
@@ -388,7 +388,7 @@ void MEAPI KInitSkeletonKarma(USkeletalMeshInstance* inst)
 	for(boneIdx = 0; boneIdx<numBones; boneIdx++)
 	{
 		char cBoneName[512];
-        #if WIN32 // !!! FIXME: this conflicts on Linux. --ryan.
+        #if WIN32 && UNICODE // !!! FIXME: this conflicts on Linux. --ryan.
 		    wcstombs(cBoneName, *(skelmesh->RefSkeleton(boneIdx).Name), 512);
         #else
             strncpy(cBoneName, appToAnsi((TCHAR *) *(skelmesh->RefSkeleton(boneIdx).Name)), 512);

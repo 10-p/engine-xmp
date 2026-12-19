@@ -1,9 +1,9 @@
 /*=============================================================================
-	GlmPlatform.cpp: what Golem needs from the system, off Windows (POSIX:
-	Linux, Android, the web). Declarations and the reasons: GlmPlatform.h.
-	Not stock code: the stock DLL asks Win32 and Visual C++'s C runtime for
-	these, and the Windows builds still do (this file compiles to nothing
-	there).
+	GlmPlatform.cpp: what Golem needs from the system, natively (POSIX:
+	Linux, Android, the web; MinGW-w64's C runtime on Windows). Declarations
+	and the reasons: GlmPlatform.h. Not stock code: the stock DLL asks Win32
+	and Visual C++'s C runtime for these, and the stock-ABI build still does
+	(this file compiles to nothing there).
 
 	Memory here is the C library's (malloc), never Golem's allocator: none of
 	it is handed to Golem's objects.
@@ -11,7 +11,7 @@
 
 #include "GlmLib.h"
 
-#if !defined(_WIN32)
+#if !U2_STOCK_ABI
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -152,6 +152,12 @@ char* PLAT_CurrentFolder( char* Buffer, GlmUnsignedLong Size )
 // As Visual C++'s _fullpath: the name from the root, "." and ".." taken out; nothing looked up on the disk.
 char* PLAT_FullPath( char* Buffer, const char* Name, GlmUnsignedLong Size )
 {
+#ifdef _WIN32
+	// (Windows: the C runtime's own, with its drive letters.)
+	if( !_fullpath( Buffer, Name && *Name ? Name : ".", Size ) )
+		return 0;
+	return PlatBackslashes( Buffer );
+#else
 	char Path[2048];
 	if( !Name || !*Name )
 		Name = ".";
@@ -195,6 +201,7 @@ char* PLAT_FullPath( char* Buffer, const char* Name, GlmUnsignedLong Size )
 		return 0;
 	strcpy( Buffer, Result );
 	return PlatBackslashes( Buffer );
+#endif
 }
 
 /*-----------------------------------------------------------------------------

@@ -1686,7 +1686,7 @@ void MEAPI KCreateAssetDB(MeAssetDB** db, McdGeomMan** gm)
             char *data = (char*)chararray.GetData();
             char *out = (char*)MeMemoryAPI.create(512);
 
-            #if WIN32 // !!! FIXME: this conflicts on Linux. --ryan.
+            #if WIN32 && UNICODE // !!! FIXME: this conflicts on Linux. --ryan.
                 wcstombs(out, (unsigned short*)data, 512);
             #else
                 strncpy(out, appToAnsi((TCHAR *) data), 512);

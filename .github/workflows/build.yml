@@ -1,13 +1,13 @@
 name: build
 
-# CI of the engine on every push and pull request: the release platforms it builds (Linux x86 and x86_64, Android),
-# the web artifact, and the generated inis. The same file serves engine-unreal2's `native` (Unreal II: The Awakening)
-# and engine-xmp's `xmp` (Unreal II: XMP): the vendored packer names the game (vendor/release/package.py, the data in
-# release/release.json, picked by the root CMakeLists' U2_GAME). Each Linux job packs its build into the release's
-# own archive: System/ with the client, ucc-bin, the bundled OpenAL library and the default inis, and README.txt,
-# named <game>-<version>-<platform>, exactly as the versioned releases name theirs. There is no Windows build (no
-# windows presets: a WIN32 configure stops). The archives are workflow artifacts; the newest build of `native` or
-# `xmp` is also kept as the branch's rolling "latest-<branch>" release. The versioned releases are made outside CI.
+# CI of the engine on every push and pull request: the release platforms it builds (Linux x86 and x86_64, Windows x86
+# and x86_64, Android), the web artifact, and the generated inis. The same file serves engine-unreal2's `native`
+# (Unreal II: The Awakening) and engine-xmp's `xmp` (Unreal II: XMP): the vendored packer names the game
+# (vendor/release/package.py, the data in release/release.json, picked by the root CMakeLists' U2_GAME). Each Linux
+# and Windows job packs its build into the release's own archive: System/ with the client, the UCC, the bundled OpenAL
+# library and the default inis, and README.txt, named <game>-<version>-<platform>, exactly as the versioned releases
+# name theirs. The archives are workflow artifacts; the newest build of `native` or `xmp` is also kept as the
+# branch's rolling "latest-<branch>" release. The versioned releases are made outside CI.
 #
 # It does not run the game (a hosted runner has no GPU and no game files). The web job builds `wasm-perf` without the
 # patch sets (no U2_COOKED: the cook needs the game) to prove it links and emits its descriptor, and uploads nothing.
@@ -174,6 +174,89 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  windows:
+    name: windows ${{ matrix.preset }} (MinGW-w64 cross)
+    needs: version
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # `format` is the PE format objdump must report for the preset's programs.
+          - preset: windows
+            platform: windows-x86
+            objdump: i686-w64-mingw32-objdump
+            format: pei-i386
+          - preset: windows64
+            platform: windows-x86_64
+            objdump: x86_64-w64-mingw32-objdump
+            format: pei-x86-64
+    steps:
+      - uses: actions/checkout@v7
+
+      # MinGW-w64 (the posix thread model the presets ask for), and clang, which compiles CORE-MATH's functions for
+      # the 32-bit preset (CMakeLists.txt).
+      - name: Install MinGW-w64 and clang
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mingw-w64 clang
+
+      - name: Cache fetched dependencies
+        uses: actions/cache@v6
+        with:
+          path: build-${{ matrix.preset }}/_deps
+          key: deps-${{ matrix.preset }}-${{ hashFiles('CMakeLists.txt', 'Source/*/CMakeLists.txt', 'cmake/*.cmake') }}
+
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }}
+
+      - name: Build
+        run: cmake --build build-${{ matrix.preset }} -j$(nproc)
+
+      # Every program of the archive is built, of the preset's width, and imports system DLLs only: the C++ runtime
+      # and winpthread are linked statically, and OpenAL32.dll, shipped beside them, is loaded when the audio device
+      # starts (no import). Without -static the programs would import the toolchain's libgcc_s, libstdc++ and
+      # libwinpthread DLLs and start only on the machine that built them.
+      - name: Check the build
+        run: |
+          set -euo pipefail
+          allowed="ADVAPI32.dll GDI32.dll IMM32.dll KERNEL32.dll msvcrt.dll ole32.dll OLEAUT32.dll OPENGL32.dll SETUPAPI.dll SHELL32.dll USER32.dll VERSION.dll WINMM.dll WS2_32.dll"
+          python3 vendor/release/package.py list ${{ matrix.platform }} | while read -r name src; do
+            case "$name" in *.exe|*.dll) ;; *) continue ;; esac
+            format=$(${{ matrix.objdump }} -f "$src" | sed -n 's/.*file format //p')
+            echo "$name: $format"
+            [ "$format" = "${{ matrix.format }}" ] || { echo "::error::$src is $format, not ${{ matrix.format }}"; exit 1; }
+            case "$name" in *.exe) ;; *) continue ;; esac
+            imports=$(${{ matrix.objdump }} -p "$src" | sed -n 's/^\tDLL Name: //p' | sort -u)
+            echo "$name imports:" $imports
+            bad=""
+            for imp in $imports; do
+              ok=0
+              for a in $allowed; do
+                [ "${imp,,}" = "${a,,}" ] && ok=1 && break
+              done
+              [ "$ok" -eq 1 ] || bad="$bad $imp"
+            done
+            [ -z "$bad" ] || { echo "::error::$name imports non-system DLLs:$bad"; exit 1; }
+          done
+
+      # The release archive: System/ (the client, ucc.exe, OpenAL32.dll, Default.ini and DefUser.ini) and README.txt;
+      # none of the game's extra archives (see the linux job).
+      - name: Pack the release archive
+        run: |
+          set -euo pipefail
+          absent=()
+          for e in $(python3 vendor/release/package.py archives | grep -v -E '^(linux|windows)-'); do absent+=(--absent "$e"); done
+          python3 vendor/release/package.py archive ${{ matrix.platform }} --version "${{ needs.version.outputs.version }}" --out out "${absent[@]}"
+
+      # Retention: 7 days (see the linux job).
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ needs.version.outputs.game }}-${{ needs.version.outputs.version }}-${{ matrix.platform }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
+
   web:
     name: web (wasm-perf)
     needs: version
@@ -307,7 +390,7 @@ jobs:
   # The web job uploads nothing (see the header), so "latest" carries the release archives and the APK only.
   latest:
     name: rolling "latest" release
-    needs: [version, inis, linux, web, android]
+    needs: [version, inis, linux, windows, web, android]
     if: github.event_name == 'push' && (github.ref_name == 'native' || github.ref_name == 'xmp')
     runs-on: ubuntu-24.04
     permissions:

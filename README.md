@@ -22,7 +22,7 @@ engine-uc2, a port of the same engine generation (`tools/dev/merge-port.py`); th
 * **The parts without source**, written from the stock DLLs: `U2AI` (the AI scripts), `U2Dialog` (dialogue), Golem
   (`Source/GlmLib`: the mesh and animation library of every character, creature and weapon), the FEAST expression
   parser (`Source/Feast`), and the retail D3DDrv's Golem mesh drawing in OpenGLDrv.
-* **Two builds.** The native CMake build (Linux 32 and 64 bits, Android) and the stock-ABI build
+* **Two builds.** The native CMake build (Linux and Windows, 32 and 64 bits, Android) and the stock-ABI build
   (`tools/msvcabi/build.py --retail`), whose DLLs replace the retail game's one by one under wine. `U2_STOCK_ABI`
   holds what only the second needs (the stock layouts, MSVC mangled names, Win32 imports).
 * **Native client**: SDL2 for the window, input and GL context (`SDL2Drv`, with the retail WinDrv's settings and
@@ -44,8 +44,8 @@ engine-uc2, a port of the same engine generation (`tools/dev/merge-port.py`); th
 * **Android**: a Gradle/NDK project (`Android/`, from engine-ut2004's) for Android 7.0 and later, armeabi-v7a, arm64-v8a
   and x86_64, with engine-ut2004's touch controls and launcher; the game folder is read in place or copied into the
   app's storage.
-* **GCC/clang portability**: builds with current GCC (native) and clang (the stock-ABI build as Visual C++ 7, the NDK;
-  the NDK's 64-bit ABIs wait for the LP64 work, BUILD.md "Android").
+* **GCC/clang portability**: builds with current GCC (native), MinGW-w64's GCC (Windows, cross-compiled) and clang
+  (the stock-ABI build as Visual C++ 7, the NDK; the NDK's 64-bit ABIs wait for the LP64 work, BUILD.md "Android").
 * The launchers' test run (`Source/Engine/Inc/UnLaunchTest.h`): fixed ticks and random seed, screenshots and console
   commands at given ticks, the final random number, for A/B runs of two builds.
 * **AutoFOV**: a viewport wider than 4:3 is drawn with its horizontal field of view widened, so it shows the height a
@@ -62,6 +62,7 @@ engine-uc2, a port of the same engine generation (`tools/dev/merge-port.py`); th
 
 ```bash
 cmake --preset native && cmake --build --preset native -j4          # build-native/unreal2-bin, ucc-bin
+cmake --preset windows && cmake --build --preset windows -j4        # build-windows/unreal2.exe, ucc.exe (MinGW-w64)
 python3 tools/msvcabi/build.py --retail --out build-retail-<name> Core Engine ...   # the stock-ABI DLLs
 cd Android && ./gradlew :app:assembleRelease                         # the APK
 cmake --preset wasm-perf && cmake --build --preset wasm-perf -j4    # the web engine (Emscripten), for the frontend's page

@@ -83,7 +83,12 @@ typedef ALenum (*EAXGet)(const GUID*, ALuint, ALuint, ALvoid*, ALuint);
 #define DISTANCE_FACTOR ( 0.0254f / 2.f )
 
 
-#if __WIN32__
+#if __WIN32__ && !U2_STOCK_ABI
+// The OpenAL Soft beside the program, whatever UseDefaultDriver says: the games' inis set it, and the
+// DefOpenAL32.dll they ship is OpenAL 1.0, without HRTF or EAX 3.0.
+#define AL_DLL TEXT("OpenAL32.dll")
+#define AL_DEFAULT_DLL TEXT("OpenAL32.dll")
+#elif __WIN32__
 #define AL_DLL TEXT("OpenAL32.dll")
 #define AL_DEFAULT_DLL TEXT("DefOpenAL32.dll")
 #elif defined(__ANDROID__)

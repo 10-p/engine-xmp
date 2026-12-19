@@ -8,9 +8,9 @@
 # (U2_STOCK_ABI, which only tools/msvcabi/build.py, the wine build, defines). xmp leaves it undefined: the #else
 # branches, XMP's own code. The file lists are build.py's (cmake/U2Package.cmake; --xmp for XMP's).
 #
-# Linux (32 and 64 bits, the presets), Android (the Gradle project in Android/, through the if(ANDROID) arms of
-# engine-ut2004) and the web (the wasm presets, through the if(EMSCRIPTEN) arms of engine-ut2004); the MinGW presets
-# may come later.
+# Linux (32 and 64 bits, the presets), Windows (32 and 64 bits, MinGW-w64 cross: the windows presets, through the
+# if(MINGW) arms of engine-ut2004), Android (the Gradle project in Android/, through the if(ANDROID) arms of
+# engine-ut2004) and the web (the wasm presets, through the if(EMSCRIPTEN) arms of engine-ut2004).
 #=============================================================================
 
 cmake_minimum_required(VERSION 3.21)
@@ -25,11 +25,6 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE "RelWithDebInfo" CACHE STRING "" FORCE)
-endif()
-
-if(WIN32)
-  message(FATAL_ERROR "The Windows (MinGW) build of the retail game is not set up yet (the windows/windows64 presets "
-                      "come later). The Windows DLLs are built by tools/msvcabi/build.py --retail.")
 endif()
 
 #-----------------------------------------------------------------------------
@@ -130,7 +125,17 @@ if(UE_PTR_BYTES EQUAL 4)
   add_definitions(-DPLATFORM_32BIT)
 endif()
 
-add_definitions(-DLINUX=1 -D__LINUX_X86__)
+# Not on Windows: LINUX/__LINUX_X86__ select the POSIX file, socket, threading and dynamic-loader paths.
+if(NOT WIN32)
+  add_definitions(-DLINUX=1 -D__LINUX_X86__)
+endif()
+
+if(MINGW)
+  # No MinGW runtime DLL beside the programs (libgcc_s_dw2-1, libstdc++-6 and libwinpthread-1 are not part of a
+  # Windows install): -static takes the static archive of every library that has one, winpthread included; the
+  # Windows system libraries exist only as import libraries, so they stay DLL imports.
+  add_link_options(-static -static-libgcc -static-libstdc++)
+endif()
 
 # TCHAR is ANSI on every target (the retail DLLs are UNICODE; the package format reads both).
 add_definitions(-DNO_UNICODE_OS_SUPPORT=1)
@@ -356,6 +361,12 @@ elseif(ANDROID)
   if(NOT TARGET SDL2::SDL2-static)
     add_library(SDL2::SDL2-static ALIAS SDL2)
   endif()
+elseif(MINGW)
+  # Windows: static, with the backends SDL2 selects for Windows itself. No SDL2main: MinGW's start-up code calls the
+  # launchers' main().
+  set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+  set(SDL_STATIC ON CACHE BOOL "" FORCE)
+  FetchContent_MakeAvailable(SDL2)
 else()
   set(SDL_SHARED OFF CACHE BOOL "" FORCE)
   set(SDL_STATIC ON CACHE BOOL "" FORCE)
@@ -538,9 +549,31 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(CoreMath)
 set(_cm "${coremath_SOURCE_DIR}/src/binary64")
-add_library(u2_libm OBJECT ${CMAKE_SOURCE_DIR}/Source/Libm/Src/Libm.c
-  ${_cm}/sin/sin.c ${_cm}/cos/cos.c ${_cm}/sincos/sincos.c ${_cm}/tan/tan.c ${_cm}/asin/asin.c ${_cm}/acos/acos.c
-  ${_cm}/atan/atan.c ${_cm}/atan2/atan2.c ${_cm}/exp/exp.c ${_cm}/log/log.c ${_cm}/pow/pow.c)
+if(MINGW AND UE_PTR_BYTES EQUAL 4)
+  # 32-bit Windows: CORE-MATH's functions compute with a 128-bit integer (_BitInt(128) or __int128), which MinGW-w64's
+  # GCC 13 has not at 32 bits; clang compiles them for the same target (it expands the 128-bit arithmetic inline, as
+  # GCC 14 and later do at 32 bits), with the options u2_libm has elsewhere. Libm.c and the rest of the program stay
+  # GCC's.
+  find_program(U2_CLANG NAMES clang REQUIRED)
+  file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/u2_libm)
+  set(_cm_objects)
+  foreach(_f sin cos sincos tan asin acos atan atan2 exp log pow)
+    set(_o ${CMAKE_BINARY_DIR}/u2_libm/${_f}.obj)
+    file(GLOB _h ${_cm}/${_f}/*.h)
+    add_custom_command(OUTPUT ${_o}
+      COMMAND ${U2_CLANG} --target=i686-w64-mingw32 -O2 -ffp-contract=off -Wno-ignored-pragmas
+              -c ${_cm}/${_f}/${_f}.c -o ${_o}
+      DEPENDS ${_cm}/${_f}/${_f}.c ${_h}
+      COMMENT "Building C object u2_libm/${_f}.obj (clang, i686-w64-mingw32)"
+      VERBATIM)
+    list(APPEND _cm_objects ${_o})
+  endforeach()
+  add_library(u2_libm STATIC ${CMAKE_SOURCE_DIR}/Source/Libm/Src/Libm.c ${_cm_objects})
+else()
+  add_library(u2_libm OBJECT ${CMAKE_SOURCE_DIR}/Source/Libm/Src/Libm.c
+    ${_cm}/sin/sin.c ${_cm}/cos/cos.c ${_cm}/sincos/sincos.c ${_cm}/tan/tan.c ${_cm}/asin/asin.c ${_cm}/acos/acos.c
+    ${_cm}/atan/atan.c ${_cm}/atan2/atan2.c ${_cm}/exp/exp.c ${_cm}/log/log.c ${_cm}/pow/pow.c)
+endif()
 # No FMA contraction (CORE-MATH wants it everywhere or nowhere); its FENV_ACCESS pragma is not every compiler's.
 target_compile_options(u2_libm PRIVATE -O2 -ffp-contract=off
   $<IF:$<C_COMPILER_ID:GNU>,-Wno-unknown-pragmas,-Wno-ignored-pragmas>)
@@ -548,6 +581,10 @@ if(EMSCRIPTEN)
   # wasm has no floating-point exception flags, and Emscripten's fenv.h names none: CORE-MATH raises and tests them
   # only to report exceptions, never to compute a result.
   target_compile_definitions(u2_libm PRIVATE FE_INVALID=0 FE_DIVBYZERO=0 FE_OVERFLOW=0 FE_UNDERFLOW=0 FE_INEXACT=0)
+endif()
+if(MINGW)
+  # Windows: Libm.c's sincosf calls sinf and cosf, which GCC would make into a call of sincosf again.
+  set_source_files_properties(${CMAKE_SOURCE_DIR}/Source/Libm/Src/Libm.c PROPERTIES COMPILE_OPTIONS -fno-builtin)
 endif()
 message(STATUS "CORE-MATH: ${coremath_SOURCE_DIR} (the program's sin, cos, tan, their inverses, atan2, exp, log, pow)")
 
@@ -642,8 +679,12 @@ if(U2_IS_RETAIL)
   u2_package(Editor LIST EditorExport DEPS Engine DEFINES U2_EDITOR_EXPORT=1)
 elseif(NOT ANDROID AND NOT EMSCRIPTEN)
   # XMP's Editor (its script compiler, importers, exporters and commandlets), for ucc-bin only; its shader import
-  # reads XML through the system's expat.
-  if(UE_PTR_BYTES EQUAL 4)
+  # reads XML through the system's expat. MinGW-w64 has none: Thirdparty/expat/expat_none.c stands in (no parser is
+  # made, the shader import logs a parse error).
+  if(MINGW)
+    add_library(expat_none STATIC Thirdparty/expat/expat_none.c)
+    set(U2_EXPAT_LIBRARY expat_none)
+  elseif(UE_PTR_BYTES EQUAL 4)
     find_library(U2_EXPAT_LIBRARY NAMES expat libexpat.so.1 PATHS /usr/lib/i386-linux-gnu /usr/lib32 NO_DEFAULT_PATH REQUIRED)
   else()
     find_library(U2_EXPAT_LIBRARY NAMES expat libexpat.so.1 REQUIRED)

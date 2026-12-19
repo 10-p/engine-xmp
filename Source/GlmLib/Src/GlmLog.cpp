@@ -8,7 +8,7 @@
 #include <stdarg.h>
 #include <string.h>
 
-#if defined(_WIN32)
+#if U2_STOCK_ABI
 extern "C"
 {
 	__declspec(dllimport) int __stdcall MessageBoxA( void* Window, const char* Text, const char* Caption, unsigned int Type );
