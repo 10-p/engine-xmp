@@ -120,10 +120,12 @@ INT GetAccessorIndex( DWORD Type )
 		AccessFlags |= ACCESSOR_##name; \
 	SIMPLE_ACCESSOR_END
 #else
-// The value the accessor gives is set with all of the component's accessors off (no recursion through any).
+// The value the accessor gives is set with all of the component's accessors off (no recursion through any). An
+// accessor with no object to ask (the player's pawn before there is one) writes nothing: the result is then zero.
 #define IMPLEMENT_ACCESSOR_BEGIN(name,type) \
 	SIMPLE_ACCESSOR_BEGIN(name) \
 		type Result; \
+		appMemzero( &Result, sizeof(Result) ); \
 		Accessor->OnEvent(&Result); \
 		DWORD OldAccessFlags = AccessFlags; \
 		AccessFlags = 0;
@@ -131,6 +133,7 @@ INT GetAccessorIndex( DWORD Type )
 #define IMPLEMENT_ACCESSOR_BEGIN_ENABLED(name,type) \
 	SIMPLE_ACCESSOR_BEGIN_ENABLED(name) \
 		type Result; \
+		appMemzero( &Result, sizeof(Result) ); \
 		Accessor->OnEvent(&Result); \
 		DWORD OldAccessFlags = AccessFlags; \
 		AccessFlags = 0;

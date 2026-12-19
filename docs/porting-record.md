@@ -2686,3 +2686,10 @@ glue injected on `Module.UE` (the frontend's `docs/02`, `docs/05`, `docs/10`). R
   0x10244500; the TrueType factory, 0x10210120). Not ported: CE's Editor adds Epic's release commandlets `master`,
   `updateumod` and `checksumpackage` (`UMasterCommandlet.cpp` with the Setup package's helpers), which build and
   patch Windows installers. XMP: yes; retail: no change.
+- XMP's UI accessors started from what the stack held: one that asks the player's pawn writes nothing while there
+  is none (the deployment screen, the menus' level), and the component took the uninitialised value. The flashbang
+  overlay (`UUIConsole::AddFlashbang`: a 4096 by 4096 `White` image, `FlashbangEnabled` and `FlashbangAlpha`) was
+  then on with an alpha of whatever was there: 0 in the 32-bit and Linux builds by chance, about 220 in the Windows
+  x86_64 build, which washed the whole view white. The XMP accessor macros (`UComponent.h`) zero the result first,
+  as the retail game's do. Check: under wine on a GPU at XMP-Garden, the Windows x86_64 build's pictures have the
+  32-bit build's mean colour (they had been washed to about 228 of 255). XMP: yes; retail: no change.
