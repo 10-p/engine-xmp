@@ -354,7 +354,8 @@ cd Android
   folder in place (`Android/data/<id>/files/<game>` without permission, `/sdcard/<game>` or an SD card's `<game>` with
   All files access). "Copy settings and saves" writes the game's settings (above) back to the chosen folder. Its renderer selection, "The game's choice" or GL4ES, adds
   `-ini:System:[Engine.Engine]:RenderDevice=GL4ESDrv.GL4ESRenderDevice` for the second. `GameActivity` runs in the
-  process `:game`, landscape, and passes `CPUSPEED=3000` (ARM has no time-stamp counter). The engine starts once per
+  process `:game`, landscape, and passes `-CPUSPEED=3000` (ARM has no time-stamp counter; the leading `-` keeps it
+  from being taken for the travel URL, so a start without a map opens the default one). The engine starts once per
   process: when the game ends (its Quit, the console's `quit`), `GameActivity.onDestroy` ends `:game` too, so the next
   start runs in a fresh process.
 - The log goes to logcat (tag `<game>`; stdout and stderr as `<game>-stdio`, the bridge as `<game>Bridge`) and to

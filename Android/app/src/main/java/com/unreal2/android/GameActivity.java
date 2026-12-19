@@ -309,25 +309,27 @@ public class GameActivity extends SDLActivity {
         // (<dataRoot>/System), the engine's default; "-usehomedir" would redirect them to $HOME (the
         // app's, set in the JNI bridge), which nothing on Android wants.
         //
-        // CPUSPEED=3000: ARM has no rdtsc and /proc/cpuinfo has no "cpu MHz", so Core's CheckCpuSpeed
+        // -CPUSPEED=3000: ARM has no rdtsc and /proc/cpuinfo has no "cpu MHz", so Core's CheckCpuSpeed
         // (UnUnix.cpp, the UE_NO_X86_INTRIN path) appErrors ("Please specify CPUSPEED=x on cmdline.")
-        // without it. The web passes the same value. GSecondsPerCycle is pinned on that path anyway,
-        // so the exact value is non-critical.
+        // without it. Core's Parse finds "CPUSPEED=" anywhere on the command line, so the leading '-'
+        // changes nothing there. GSecondsPerCycle is pinned on that path anyway, so the exact value is
+        // non-critical.
         //
-        // Anything on EXTRA_ARGS goes first: UGameEngine::Init takes the first command-line token as
-        // the travel URL (UnGame.cpp) and rejects a global option in that slot, falling back to
-        // DefaultLocalMap, so the map has to be argv[1]. The web boot builds the same order.
+        // UGameEngine::Init takes the first command-line token as the travel URL (UnGame.cpp) unless it
+        // starts with '-', which starts DefaultLocalMap instead: with no EXTRA_ARGS the switch form keeps
+        // the CPU speed out of the URL, and anything on EXTRA_ARGS goes first, so a map given there is
+        // argv[1]. The web boot builds the same order.
         //
         // Split on whitespace: an Unreal URL has none in it (options are '?'-separated), so this needs
         // no quoting rules of its own.
         String extra = getIntent() != null ? getIntent().getStringExtra(EXTRA_ARGS) : null;
         if (extra == null || extra.trim().isEmpty()) {
-            return new String[] { "CPUSPEED=3000" };
+            return new String[] { "-CPUSPEED=3000" };
         }
         String[] parts = extra.trim().split("\\s+");
         String[] out = new String[parts.length + 1];
         System.arraycopy(parts, 0, out, 0, parts.length);
-        out[parts.length] = "CPUSPEED=3000";
+        out[parts.length] = "-CPUSPEED=3000";
         Log.i(TAG, "extra engine arguments (first, so a travel URL is argv[1]): " + extra);
         return out;
     }
