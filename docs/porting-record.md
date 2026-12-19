@@ -1282,6 +1282,17 @@ XMP's code kept in the `#else`, unless it says otherwise. All in `Source/OpenGLD
   Windows client in the ini for the programs to replace with its settings. Free-running test runs also fade a
   newly reaching light in over 0.35 s of wall time, as the Community Edition does: about 100 ticks natively and 18
   under wine, so picture comparisons with the wine game run with `-TESTREALTIME`. XMP: yes; retail: no change.
+- `UseVSync` (the video options' VSync box) set the swap interval only through `wglSwapIntervalEXT`, when the GL
+  extension string named `WGL_EXT_swap_control`, which no context on Linux (GLX, EGL) or through gl4es names: there the
+  driver's default decided (NVIDIA's and Mesa's wait for the vertical blank) and the box did nothing; on Windows it
+  worked where the driver names the WGL extension in that string, as wine does. The SDL builds now set the interval
+  through `SDL_GL_SetSwapInterval` at every mode set and log it with the device's information (`OpenGL: VSync on,
+  swap interval 1`), the WGL build as before, the web not at all (the page paces its frames)
+  (`OpenGLDrv/Src/OpenGLRenderDevice.cpp`); GL4ESDrv's compiled default is `UseVSync` True, so Android keeps frames on
+  the display's refresh. Checked natively in XMP-Alcazar at 1280x720, outside a test run (a test run starts the
+  engine as benchmarking, which sets the interval 0): with the driver's own wait off and `UseVSync=True` 73 to 77
+  frames a second before; now swap interval 1, 20 to 44 frames a second (every frame on a refresh of the 60 Hz
+  screen); with the driver's wait on and `UseVSync=False`, swap interval 0, 52 to 81. Both games: the same code.
 
 ## Audio (OpenAL) and music (the DirectMusic replacement)
 

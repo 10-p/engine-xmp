@@ -50,6 +50,8 @@ void UGL4ESRenderDevice::StaticConstructor()
 	// which this class's default object starts from. No multisampling: an OpenGL ES configuration with samples is
 	// rare on phones and absent on the emulator, and the mode set would fail without one.
 	NumAASamples = 0;
+	// Frames on the display's refresh: none the screen never shows (heat, battery).
+	UseVSync = 1;
 #if U2_RETAIL
 	// The driver exchanges red and blue of vertex colours itself: gl4es offers BGRA vertex arrays only with
 	// LIBGL_VABGRA, and its conversion of colours in buffer objects loses translucent surfaces.
