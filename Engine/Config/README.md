@@ -41,7 +41,11 @@ limit, downloads allowed) and answers the first start's question about the maste
 `UseVSync` False) at the highest detail (`LevelOfAnisotropy` 16, `DetailTexMipBias` 0; the shipped 1 and 0.8), the
 driver's antialiasing off (`NumAASamples=0`) and its cubic lightmap filter on (`UseBicubicLightmaps=True`, the driver's
 default; `tools/dev/mkrun-xmp.sh` turns it off in run trees, which are compared with the Community Edition's
-Direct3D), `[ALAudio.ALAudioSubsystem] UseEAX=True` (openal-soft's EAX, every platform), `[Engine.LevelInfo]
+Direct3D), and every other option the device reads, its own and `URenderDevice`'s, at its compiled default
+(`UseStencil`, `Use16bit`, `Use16bitTextures`, `LowQualityTerrain`, `SkyboxHack`, `ReduceMouseLag`,
+`ForceCompression`, `UsePixelShaders`, `UseHardwareGamma` False; `UseVBO`, `UseRenderTargets` True; `TerrainLOD` 0,
+`MaxTextureUnits` 8, `AppleVA` 1, `VARSize` 32, `DesiredRefreshRate` 0, `MultisampleHint` 2),
+`[ALAudio.ALAudioSubsystem] UseEAX=True` (openal-soft's EAX, every platform), `[Engine.LevelInfo]
 PhysicsDetailLevel=PDL_High`, and `[ufront.AutoFOV]` as `Default.ini` has it. The GL4ES device of the web and Android
 inis takes the `[OpenGLDrv.OpenGLRenderDevice]` values it has no section of its own for. The other options of the
 menus (texture detail, particle density, player and vehicle shadows, detail textures) are at their highest in the
