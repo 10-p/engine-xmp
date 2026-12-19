@@ -912,11 +912,19 @@ UBOOL UOpenGLRenderDevice::SetRes(UViewport* Viewport,INT NewX,INT NewY,UBOOL Fu
 			: TEXT("red and blue exchanged at upload (no BGRA vertex arrays)") );
 	}
 #endif
-	OpenGLDeviceInfoLogged = 1;
 
 	// Disable vsync.
+#if (defined UE_OPENGLDRV_WGL)
 	if( SUPPORTS_WGL_EXT_swap_control )
 		wglSwapIntervalEXT( !GIsBenchmarking && UseVSync ? 1 : 0 );
+#elif !defined(__EMSCRIPTEN__)
+	// SDL's context: SDL sets the swap interval through the platform's call (GLX, WGL, EGL).
+	SDL_GL_SetSwapInterval( !GIsBenchmarking && UseVSync ? 1 : 0 );
+	OpenGLDeviceInfof( TEXT("OpenGL: VSync %s, swap interval %i"), UseVSync ? TEXT("on") : TEXT("off"), SDL_GL_GetSwapInterval() );
+#else
+	// The web: the page presents the frames and paces them.
+#endif
+	OpenGLDeviceInfoLogged = 1;
 
 	// Set permanent state.
 	glEnable( GL_DEPTH_TEST );
