@@ -1880,7 +1880,8 @@ void AActor::PostNetReceive()
 	}
 	bJustTeleported = 0;
 
-	if ( SavedRepSkin != RepSkin )
+	// (no mesh has 256 skins)
+	if ( SavedRepSkin != RepSkin && RepSkinIndex>=0 && RepSkinIndex<256 )
 	{
 
 
