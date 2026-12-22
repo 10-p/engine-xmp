@@ -1650,6 +1650,7 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 
 	// Handle pending level.
 	guard(ActivatePending);
+	GIsNetClient = Pending && Pending->NetDriver;
 	if( Pending )
 	{
 		check(Pending==GPendingLevel);

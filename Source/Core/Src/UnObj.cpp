@@ -980,6 +980,9 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 	:	(PerObject && Outer!=GObjTransientPkg)
 	?	GetOuter()->GetName()
 	:	*GetClass()->ClassConfigName;
+	const FString OwnFile = appScriptFilename( Filename );
+	if( !InFilename )
+		Filename = *OwnFile;
 	for( TFieldIterator<UProperty,CLASS_IsAUProperty> It(GetClass()); It; ++It )
 	{
 		if( (It->PropertyFlags & Flags)==Flags )

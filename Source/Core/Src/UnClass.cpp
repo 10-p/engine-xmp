@@ -1174,7 +1174,12 @@ void UClass::Serialize( FArchive& Ar )
 	Ar << ClassFlags << ClassGuid;
 	Ar << Dependencies << PackageImports;
 	if( Ar.Ver()>=62 )
+	{
 		Ar << ClassWithin << ClassConfigName;
+		// A settings file is named, never placed.
+		if( appStrchr(*ClassConfigName,'/') || appStrchr(*ClassConfigName,'\\') || appStrchr(*ClassConfigName,':') )
+			ClassConfigName = NAME_System;
+	}
 	else
 		ClassConfigName = FName(TEXT("System"));
 
