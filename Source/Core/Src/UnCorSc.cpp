@@ -5055,7 +5055,7 @@ void UObject::execGetPackageContents( FFrame& Stack, RESULT_DECL )
 				new(*(TArray<FString>*)Result)FString( Linker->GetExportFullName(i) );
 			EndLoad();
 		}
-		catch( TCHAR* Error )
+		catch( const TCHAR* Error )
 		{
 			debugf( NAME_Warning, TEXT("GetPackageContents: Exception '%s'"), Error );
 			EndLoad();

@@ -143,6 +143,7 @@ void FOutputDevice::Logf( EName Event, const ANSICHAR* Fmt, ... )
 void FArray::Realloc( INT ElementSize )
 {
 	guard(FArray::Realloc);
+	check(ArrayMax>=0 && (ElementSize<=0 || ArrayMax<=MAXINT/ElementSize));
 	Data = appRealloc( Data, ArrayMax*ElementSize, TEXT("FArray") );
 	unguardf(( TEXT("%i*%i"), ArrayMax, ElementSize ));
 }
@@ -264,12 +265,9 @@ CORE_API FArchive& operator<<( FArchive& Ar, FString& A )
 	{
 		// Protect against network packets allocating too much memory
 #if !U2_RETAIL	// (The retail FArchive has no size limit and no critical error flag.)
-		if( Ar.ArMaxSerializeSize && (SaveNum>Ar.ArMaxSerializeSize || SaveNum<-Ar.ArMaxSerializeSize) )
-		{
-			Ar.ArIsError = 1;
-			Ar.ArIsCriticalError = 1;
+		// and against files that name more than they hold
+		if( !Ar.CheckCount( SaveNum<-MAXINT ? INDEX_NONE : Abs(SaveNum) ) )
 			return Ar;
-		}
 #endif
 
 		A.ArrayMax = A.ArrayNum = Abs(SaveNum);
