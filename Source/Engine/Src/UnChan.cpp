@@ -344,7 +344,11 @@ void UChannel::ReceivedRawBunch( FInBunch& Bunch )
 		New->Next     = *InPtr;
 		*InPtr        = New;
 		NumInRec++;
-		check(NumInRec<=RELIABLE_BUFFER);
+		if( NumInRec>RELIABLE_BUFFER )
+		{
+			debugf( NAME_DevNet, TEXT("Too many early bunches on channel %i from %s.  Disconnecting."), ChIndex, *Connection->LowLevelGetRemoteAddress() );
+			Connection->State = USOCK_Closed;
+		}
 		AssertInSequenced();
 		unguard;
 	}
@@ -575,7 +579,7 @@ void UControlChannel::ReceivedBunch( FInBunch& Bunch )
 	{
 		FString Text;
 		Bunch << Text;
-		if( Bunch.IsError() )
+		if( Bunch.IsError() || Connection->State==USOCK_Closed )
 			break;
 		Connection->Driver->Notify->NotifyReceivedText( Connection, *Text );
 	}

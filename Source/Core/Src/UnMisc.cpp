@@ -264,7 +264,7 @@ CORE_API FArchive& operator<<( FArchive& Ar, FString& A )
 	{
 		// Protect against network packets allocating too much memory
 #if !U2_RETAIL	// (The retail FArchive has no size limit and no critical error flag.)
-		if( Ar.ArMaxSerializeSize && Abs(SaveNum) > Ar.ArMaxSerializeSize )
+		if( Ar.ArMaxSerializeSize && (SaveNum>Ar.ArMaxSerializeSize || SaveNum<-Ar.ArMaxSerializeSize) )
 		{
 			Ar.ArIsError = 1;
 			Ar.ArIsCriticalError = 1;
@@ -280,6 +280,12 @@ CORE_API FArchive& operator<<( FArchive& Ar, FString& A )
 		else
 			for( INT i=0; i<A.Num(); i++ )
 				{UNICHAR UCh; Ar << UCh; A(i)=FromUnicode(UCh);}
+		if( A.Num() )
+		{
+			// The text ends at its first zero, whatever was read.
+			A(A.Num()-1) = 0;
+			A.ArrayNum = appStrlen( &A(0) ) + 1;
+		}
 		if( Ar.IsLoading() && A.Num()==1 )
 			A.Empty();
 	}
