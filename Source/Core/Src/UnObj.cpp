@@ -2812,19 +2812,19 @@ void UObject::SafeLoadError( DWORD LoadFlags, const TCHAR* Error, const TCHAR* F
 			now I'm disabling the old approach.
 
 			if( !(LoadFlags & LOAD_Quiet) )
-				debugf( NAME_Warning, TempStr );
+				debugf( NAME_Warning, TEXT("%s"), TempStr );
 			if( !(LoadFlags & LOAD_NoWarn) )
-				GWarn->Logf( NAME_Warning, TempStr );
+				GWarn->Logf( NAME_Warning, TEXT("%s"), TempStr );
 			*/
 
 			if( !(LoadFlags & (LOAD_Quiet|LOAD_NoWarn)) )
-				debugf( NAME_Warning, TempStr );
+				debugf( NAME_Warning, TEXT("%s"), TempStr );
 	}
 
 	if(   LoadFlags & LOAD_Throw   ) appThrowf( TEXT("%s"), Error   );
 	if(   LoadFlags & LOAD_NoFail  ) appErrorf( TEXT("%s"), TempStr );
 #else
-	if( !(LoadFlags & LOAD_Quiet)  ) debugf( NAME_Warning, TempStr );
+	if( !(LoadFlags & LOAD_Quiet)  ) debugf( NAME_Warning, TEXT("%s"), TempStr );
 	if(   LoadFlags & LOAD_Throw   ) appThrowf( TEXT("%s"), Error   );
 	if(   LoadFlags & LOAD_NoFail  ) appErrorf( TEXT("%s"), TempStr );
 	if( !(LoadFlags & LOAD_NoWarn) ) GWarn->Logf( TEXT("%s"), TempStr );
@@ -3106,7 +3106,7 @@ UClass* UObject::StaticLoadClass( UClass* BaseClass, UObject* InOuter, const TCH
 	catch( const TCHAR* Error )
 	{
 		// Failed.
-		SafeLoadError( LoadFlags, Error, Error );
+		SafeLoadError( LoadFlags, Error, TEXT("%s"), Error );
 		return NULL;
 	}
 	unguard;
@@ -3242,7 +3242,7 @@ void UObject::EndLoad()
 		catch( const TCHAR* Error )
 		{
 			// Any errors here are fatal.
-			appErrorf( Error );
+			appErrorf( TEXT("%s"), Error );
 		}
 	}
 	unguard;
