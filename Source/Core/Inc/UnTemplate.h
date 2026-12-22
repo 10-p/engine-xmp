@@ -484,6 +484,7 @@ public:
 			if( NewNum<0 )
 			{
 				debugf(NAME_Warning,TEXT("Error loading TArray!!  Memory corruption...  Serialization aborted."));
+				Ar.SetInError();
 				return Ar;
 			}
 			if( !Ar.CheckCount( NewNum ) )

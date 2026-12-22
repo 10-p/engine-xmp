@@ -1253,9 +1253,10 @@ FArchiveUdpReader::FArchiveUdpReader( BYTE* InData, INT InLength )
 #if U2_RETAIL
 	ArIsLoading = 1;
 #else
-	// (CE IpDrv.dll 0x10706e30) No ArMaxSerializeSize limit on a UDP packet.
+	// (CE IpDrv.dll 0x10706e30)
 	ArIsLoading = ArIsPersistent = 1;
 #endif
+	ArMaxSerializeSize = Max( InLength, 1 );	// no text or list is longer than its datagram
 
 	//!! OLDVER
 	INT Version;
@@ -1278,7 +1279,7 @@ FArchiveUdpReader::FArchiveUdpReader( BYTE* InData, INT InLength )
 void FArchiveUdpReader::Serialize( void* V, INT l )
 {
 	guard(FArchiveUdpReader::Serialize);
-	if( l <= Length )
+	if( l>=0 && l<=Length )
 	{
         appMemcpy( V, Data, l );
 		Data += l;
