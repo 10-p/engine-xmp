@@ -45,8 +45,9 @@ engine-uc2, a port of the same engine generation (`tools/dev/merge-port.py`); th
   bad data drops the packet or its connection. On a server's level, and once a package that a server sent is loaded
   until the game ends, scripts cannot start programs (`RELAUNCH`, addresses other than http and https) or run
   commandlets, choose the folder of a file they write, move a cached package or change the System's settings and the
-  interface's `Filename`, and a server's level is not saved. New connections from one address are limited by
-  `[IpDrv.TcpNetDriver] MaxConnPerIPPerMinute` (5; below 0 no limit).
+  interface's `Filename`, and a server's level is not saved. The console's `set` changes none of these settings in any
+  run: they are set in the ini file. A key or an alias does not run `RELAUNCH`. New connections from one
+  address are limited by `[IpDrv.TcpNetDriver] MaxConnPerIPPerMinute` (5; below 0 no limit).
 * **Android**: a Gradle/NDK project (`Android/`, from engine-ut2004's) for Android 7.0 and later, armeabi-v7a, arm64-v8a
   and x86_64, with engine-ut2004's touch controls and launcher; the game folder is read in place or copied into the
   app's storage.
