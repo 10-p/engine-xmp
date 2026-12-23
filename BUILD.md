@@ -153,6 +153,7 @@ of the containers' scripts, segments and waves, fed to ALAudio as a stream (`U2_
 |---|---|---|
 | `OpenGLDrv.OpenGLRenderDevice` | Linux, Windows | OpenGL 1.3 fixed function plus extensions, on the retail render interface (Golem meshes drawn as the stock D3DDrv draws them) |
 | `GL4ESDrv.GL4ESRenderDevice` | Android, web | the same renderer on OpenGL ES 2.0 through gl4es: a subclass of OpenGLDrv's device that binds only the context and the entry points (`Source/GL4ESDrv`); on the web the viewport's WebGL 2 context (gl4es's OpenGL ES 3 back end) |
+| `OpenGL4Drv.OpenGL4RenderDevice` | every target | OpenGL 4.1 core, OpenGL ES 3.0 (Android, or `UseOpenGLES=True` on the desktop) and WebGL 2 without gl4es: every pass is a GLSL program made from the material's stages, the general one of the mode until the driver has built the pass's own in the background (`Source/OpenGL4Drv/Inc/OpenGL4Programs.h`). `-GENERALSHADER` (or `UseGeneralShader=True` in the device's ini section) draws with the general one only, `-WAITFORSHADERS` waits for each pass's own; `-UFRONTLOG` logs what is built |
 
 ### The launcher
 
@@ -160,8 +161,8 @@ of the containers' scripts, segments and waves, fed to ALAudio as a stream (`U2_
 `Unreal2.exe` does. With the game's own inis it replaces the Windows devices they name: `WinDrv.*` by
 `SDL2Drv.SDL2Client`, a `D3DDrv.*` render device by `OpenGLDrv.OpenGLRenderDevice`, and writes that back to
 `Unreal2.ini` (`-NoReplaceViewport`, `-NoReplaceRenderDevice` keep the ini's). `-ini:<File>:[<Section>]:<Key>=<Value>`
-sets a config value at start (`[Engine.Engine] Language` too: the log's `Language:` line names the one in use); `-FLUSHLOG` writes every log line at once; `-UFRONTLOG` adds the diagnostic lines (the render device's information at every change of resolution, its gamma path, AutoFOV's `[AutoFOV]` lines); `-OPENGLRENDERER` (Linux, Windows) or `-GL4ESRENDERER`
-(Android, web) selects that render device for the run. Its console commands (`Src/SDLLaunchCommands.cpp`, the
+sets a config value at start (`[Engine.Engine] Language` too: the log's `Language:` line names the one in use); `-FLUSHLOG` writes every log line at once; `-UFRONTLOG` adds the diagnostic lines (the render device's information at every change of resolution, its gamma path, AutoFOV's `[AutoFOV]` lines); `-OPENGLRENDERER` (Linux, Windows) `-GL4ESRENDERER`
+(Android, web) or `-OPENGL4RENDERER` selects that render device for the run. Its console commands (`Src/SDLLaunchCommands.cpp`, the
 frontend engines' set): `WHEREAMI`, `TELEPORT <x> <y> <z> [<yaw> [<pitch>]]` (the local player of a standalone game)
 and `FPSLOG [<seconds>]` (`[Engine.GameEngine] FpsLogSeconds`: the frame rate in the log), and on the web `FLUSHCONFIG` (the inis written out now), from the page or typed on the game's console (Tab, or `~`; SDL2Drv's viewport asks the launcher first, `GSDL2ProgramExec`): `WHEREAMI` prints the position and view that `TELEPORT` takes back. The test run of `Source/Engine/Inc/UnLaunchTest.h`
 (`-TESTRUN` with `-TESTSHOTS=`, `-TESTEXEC=`, `-TESTEXIT=`, `-TESTCAMERA`, `-TESTPAWN=`, `-TESTPROBE=`, `-TESTTRACE=`,

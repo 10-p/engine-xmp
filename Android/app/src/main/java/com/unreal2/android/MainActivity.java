@@ -847,7 +847,8 @@ public class MainActivity extends Activity {
      */
     private static final String[][] RENDERERS = {
             { "", "The game's choice" },
-            { "-ini:System:[Engine.Engine]:RenderDevice=GL4ESDrv.GL4ESRenderDevice", "GL4ES (OpenGL ES through gl4es)" }
+            { "-ini:System:[Engine.Engine]:RenderDevice=GL4ESDrv.GL4ESRenderDevice", "GL4ES (OpenGL ES through gl4es)" },
+            { "-ini:System:[Engine.Engine]:RenderDevice=OpenGL4Drv.OpenGL4RenderDevice", "OpenGL ES 3 (native, new)" }
     };
 
     private void buildRendererRow(LinearLayout col) {

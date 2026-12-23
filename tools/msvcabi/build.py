@@ -212,6 +212,9 @@ NATIVE = {
     'SDL2Drv': dict(src=['Source/SDL2Drv/Src/*.cpp'], exclude=[], inc=['Source/SDL2Drv/Inc', 'Source/SDL2Drv/Src'] + ENGINE_INC),
     'OpenGLDrv': dict(src=['Source/OpenGLDrv/Src/*.cpp'], exclude=[],
                       inc=['Source/OpenGLDrv/Inc', 'Source/OpenGLDrv/Src', 'Source/OpenGLDrv/Inc/linuxGL'] + ENGINE_INC),
+    # The native OpenGL 4.1 / OpenGL ES 3.0 / WebGL 2 renderer.
+    'OpenGL4Drv': dict(src=['Source/OpenGL4Drv/Src/*.cpp'], exclude=[],
+                       inc=['Source/OpenGL4Drv/Inc', 'Source/OpenGL4Drv/Src'] + ENGINE_INC),
     'SDLLaunch': dict(src=['Source/SDLLaunch/Src/*.cpp'], exclude=[], inc=['Source/SDLLaunch/Src', 'Source/Engine/Src'] + ENGINE_INC),
     # The Editor package's batchexport and exporters (and what loading Editor.u needs: TransBuffer, the BrushBuilder
     # and MaterialFactory natives), for ucc-bin's level export; the rest of the Editor is not built natively.
