@@ -2307,7 +2307,7 @@ void AActor::Destroy()
 #ifdef WITH_KARMA
     KTermActorKarma(this);
 	if(XLevel)
-		check(XLevel->KContactGenActors.FindItemIndex(this) == INDEX_NONE);
+		XLevel->KContactGenActors.RemoveItem( this );
 
 	// If this is not a garbage-collection destroy, manually destroy the KParams.
 	if( KParams && !PurgingGarbage() ) 
