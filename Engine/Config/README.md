@@ -93,8 +93,9 @@ its highest (`[UI.CodeMonkey] MasterDetail=6`, the preset the settings above are
   frames. On the web gl4es always builds new fixed-function programs in the
   background, with stand-in programs meanwhile (both games, `Source/GL4ESDrv/Src/GL4ESDrv.cpp`); no ini key reads it.
   `[OpenGL4Drv.OpenGL4RenderDevice]` is the same for that device (`Source/OpenGL4Drv/Src/OpenGL4RenderDevice.cpp`),
-  whose `UseOpenGLES=True` asks for an OpenGL ES 3.0 context on the desktop and whose `UseGeneralShader=True` draws every
-  pass with the general program and builds no other; XMP's set has the section.
+  whose `UseOpenGLES=True` asks for an OpenGL ES 3.0 context on the desktop, whose `UseGeneralShader=True` draws every
+  pass with the general program and builds no other, and whose `ReduceMouseLag=True` lets every frame wait for the GPU
+  before it is shown; its `UseVSync` is True on Android. XMP's set has the section.
 
 `DefUser.ini` is the retail game's file (LF line endings) with the game pad's bindings in `[Engine.Input]` in place of
 the retail file's commented-out joystick lines: `Joy1` to `Joy9`, `Joy11`, `Joy12`, `JoyX`, `JoyY`, `JoyU`, `JoyV`
