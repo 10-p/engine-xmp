@@ -307,6 +307,7 @@ ULinkerLoad::ULinkerLoad( UObject* InParent, const TCHAR* InFilename, DWORD InLo
 {
 	guard(ULinkerLoad::ULinkerLoad);
 	Loader = GFileManager->CreateFileReader( InFilename, 0, GError );
+	const UBOOL ServerSent = Loader && appPackageOpened( InFilename );
 	if( !Loader )
 		appThrowf( LocalizeError(TEXT("OpenFailed"),TEXT("Core")) );
 
@@ -341,7 +342,7 @@ ULinkerLoad::ULinkerLoad( UObject* InParent, const TCHAR* InFilename, DWORD InLo
 	ArLicenseeVer = Summary.GetFileVersionLicensee();
 #endif
 	if( Cast<UPackage>(LinkerRoot) )
-		Cast<UPackage>(LinkerRoot)->PackageFlags = Summary.PackageFlags;
+		Cast<UPackage>(LinkerRoot)->PackageFlags = (Summary.PackageFlags & ~PKG_Unsecure) | (ServerSent ? PKG_Unsecure : 0);
 	unguard;
 
 	// Check tag.
