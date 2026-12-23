@@ -364,7 +364,7 @@ private:
 	// Various material handlers
 	UBOOL SetShaderMaterial( UShader* InShader, FGL4ModifierInfo InModifierInfo, FString* ErrorString, UMaterial** ErrorMaterial );
 	UBOOL SetSimpleMaterial( UMaterial* InMaterial, FGL4ModifierInfo InModifierInfo, FString* ErrorString, UMaterial** ErrorMaterial );
-	void SetTerrainLayers( UTerrainMaterial* InTerrainMaterial );
+	void SetTerrainLayers( TArray<FTerrainMaterialLayer>& Layers, UBOOL FirstPass );
 	UBOOL SetTerrainMaterial( UTerrainMaterial* InTerrainMaterial, FGL4ModifierInfo InModifierInfo, FString* ErrorString, UMaterial** ErrorMaterial );
 #if U2_RETAIL	// (Epic's particle emitters' material: the stock retail D3DDrv handles it, XMP has none)
 	UBOOL SetParticleMaterial( UParticleMaterial* ParticleMaterial, FGL4ModifierInfo InModifierInfo, FString* ErrorString, UMaterial** ErrorMaterial );

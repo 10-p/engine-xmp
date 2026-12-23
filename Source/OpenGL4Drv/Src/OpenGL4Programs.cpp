@@ -4,6 +4,10 @@
 
 #include "OpenGL4Drv.h"
 
+#if U2_RETAIL
+#define GUfrontLog ParseParam(appCmdLine(),TEXT("UFRONTLOG"))
+#endif
+
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>

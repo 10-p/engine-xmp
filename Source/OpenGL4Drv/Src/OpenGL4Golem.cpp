@@ -432,7 +432,8 @@ static FPlane D3DColorPlane( DWORD C )
 //	priority is the pass, with the batch's Unreal material (a material that is not a plain bitmap: all its own
 //	passes) or its Golem material (one pass: the bitmap on unit 0, the Golem material's blending, flags, colours and
 //	stage 0 operations). LightDirection is not read. Flags: 0x200000 wireframe, 0x20 the vertex cache thrashed
-//	(both: no texture from the Golem stage, one pass), 1 draw with the material the caller set.
+//	(both: no texture from the Golem stage, one pass), 1 draw every batch with the material the caller set (the
+//	shadow bitmap's render interface passes it, its shadow colour set).
 //
 void FGL4RenderInterface::DrawGolemMesh( ULegendMeshInstance* Instance, FLOAT Detail, FVector LightDirection, DWORD Flags, INT* OutTriangles )
 {
@@ -517,7 +518,7 @@ void FGL4RenderInterface::DrawGolemMesh( ULegendMeshInstance* Instance, FLOAT De
 			UBOOL		bUnreal	= UMat && !UMat->IsA(UBitmapMaterial::StaticClass());
 			if( Flags & 1 )
 			{
-				bUnreal = 1;	// (the stock engine never passes it) the material the caller set
+				bUnreal = 1;	// the material the caller set (a shadow's render interface: UnShadowProjector.cpp)
 				if( !CurrentState->NumMaterialPasses )
 					continue;
 			}
@@ -617,6 +618,7 @@ void FGL4RenderInterface::DrawGolemMesh( ULegendMeshInstance* Instance, FLOAT De
 				// Vertex colors are B, G, R, A; the second one carries the alpha.
 				GL4.VertexAttrib4f( GL4ATTR_Color, Emissive.Z, Emissive.Y, Emissive.X, 1.f );
 				GL4.VertexAttrib4f( GL4ATTR_Color2, 1.f, 1.f, 1.f, Diffuse.W );
+				CommittedArrays.NumStreams = INDEX_NONE;
 			}
 			else if( LightsDirty )
 				CommitLights();
