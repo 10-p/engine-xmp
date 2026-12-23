@@ -767,6 +767,11 @@ if(EMSCRIPTEN AND NOT U2_IS_RETAIL)
 endif()
 set(U2_LINK_LIBRARIES Feast metoolkit_decomp::all ${U2_MUSIC_TARGET} roq zlib vorbis ogg u2_libm)
 
+option(UE_BUILD_GLTEST "Build GLTest, which draws synthetic scenes through the GL render devices" OFF)
+if(UE_BUILD_GLTEST AND NOT ANDROID AND NOT EMSCRIPTEN AND NOT MINGW)
+  add_subdirectory(Source/GLTest)
+endif()
+
 # Android and the web: the game only (libUnreal2.so; SDLLaunch.{js,wasm,data}), no ucc-bin.
 if(NOT ANDROID AND NOT EMSCRIPTEN)
   add_subdirectory(Source/UCC)
