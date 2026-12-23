@@ -269,6 +269,9 @@ UBOOL UOpenGL4RenderDevice::InitContext()
 	GL4.UseProgram( 0 );
 
 	GL4.GenVertexArrays( 1, &VertexArray );
+	GL4.BindBuffer( GL_ARRAY_BUFFER, 0 );
+	appMemzero( BoundBuffer, sizeof(BoundBuffer) );
+	RenderInterface.CommittedArrays.NumStreams = INDEX_NONE;
 	GL4.BindVertexArray( VertexArray );
 	GL4.VertexAttrib4f( GL4ATTR_Normal, 0.f, 0.f, 1.f, 0.f );
 	GL4.VertexAttrib4f( GL4ATTR_Color2, 1.f, 1.f, 1.f, 1.f );
@@ -318,6 +321,11 @@ UBOOL UOpenGL4RenderDevice::InitContext()
 	GL4.Disable( GL_CULL_FACE );
 
 	ValidContext = 1;
+	DepthWrites	= 1;
+	DepthFunc	= GL_LEQUAL;
+	BlendSrc	= GL_ONE;
+	BlendDest	= GL_ZERO;
+	CullFace	= 0;
 	Programs.Init( this );
 	return 1;
 
@@ -529,6 +537,70 @@ void UOpenGL4RenderDevice::DeleteFramebuffer(GLuint Framebuffer)
 
 /*-----------------------------------------------------------------------------
 	Gamma.
+void UOpenGL4RenderDevice::BindBuffer(GLenum Target,GLuint Buffer)
+{
+	GLuint& Bound = BoundBuffer[Target == GL_ELEMENT_ARRAY_BUFFER ? 1 : 0];
+	if( Bound != Buffer )
+	{
+		GL4.BindBuffer( Target, Buffer );
+		Bound = Buffer;
+	}
+}
+
+void UOpenGL4RenderDevice::DeleteBuffer(GLuint Buffer)
+{
+	// The GL unbinds a buffer it deletes, and a new one may get its name.
+	for( INT i=0; i<2; i++ )
+		if( BoundBuffer[i] == Buffer )
+			BoundBuffer[i] = 0;
+	RenderInterface.CommittedArrays.NumStreams = INDEX_NONE;
+	GL4.DeleteBuffers( 1, &Buffer );
+}
+
+void UOpenGL4RenderDevice::SetBlendFunc(GLenum Src,GLenum Dest)
+{
+	if( BlendSrc != Src || BlendDest != Dest )
+	{
+		GL4.BlendFunc( Src, Dest );
+		BlendSrc	= Src;
+		BlendDest	= Dest;
+	}
+}
+
+void UOpenGL4RenderDevice::SetDepthFunc(GLenum Func)
+{
+	if( DepthFunc != Func )
+	{
+		GL4.DepthFunc( Func );
+		DepthFunc = Func;
+	}
+}
+
+void UOpenGL4RenderDevice::SetDepthMask(UBOOL Writes)
+{
+	Writes = Writes ? 1 : 0;
+	if( DepthWrites != Writes )
+	{
+		GL4.DepthMask( Writes ? GL_TRUE : GL_FALSE );
+		DepthWrites = Writes;
+	}
+}
+
+void UOpenGL4RenderDevice::SetCullFace(GLenum Face)
+{
+	if( CullFace == Face )
+		return;
+	if( !Face )
+		GL4.Disable( GL_CULL_FACE );
+	else
+	{
+		if( !CullFace )
+			GL4.Enable( GL_CULL_FACE );
+		GL4.CullFace( Face );
+	}
+	CullFace = Face;
+}
+
 -----------------------------------------------------------------------------*/
 
 // The display's ramp before the first change.

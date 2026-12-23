@@ -384,7 +384,7 @@ FGL4VertexStream::FGL4VertexStream(UOpenGL4RenderDevice* InRenDev,QWORD InCacheI
 
 FGL4VertexStream::~FGL4VertexStream()
 {
-	GL4.DeleteBuffers( 1, &Buffer );
+	RenDev->DeleteBuffer( Buffer );
 }
 
 void FGL4VertexStream::Cache(FVertexStream* SourceStream,UBOOL Dynamic)
@@ -417,7 +417,7 @@ void FGL4VertexStream::Cache(FVertexStream* SourceStream,UBOOL Dynamic)
 	}
 #endif
 
-	GL4.BindBuffer( GL_ARRAY_BUFFER, Buffer );
+	RenDev->BindBuffer( GL_ARRAY_BUFFER, Buffer );
 	GL4.BufferData( GL_ARRAY_BUFFER, Size, Data, Dynamic ? GL_STREAM_DRAW : SourceStream->HintDynamic() ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW );
 
 	CachedRevision	= SourceStream->GetRevision();
@@ -446,7 +446,7 @@ UBOOL FGL4VertexStreamEx::Allocate(INT Size)
 	Data.Empty( Size );
 	Data.Add( Size );
 	CachedSize = Size;
-	GL4.BindBuffer( GL_ARRAY_BUFFER, Buffer );
+	RenDev->BindBuffer( GL_ARRAY_BUFFER, Buffer );
 	GL4.BufferData( GL_ARRAY_BUFFER, Size, NULL, GL_DYNAMIC_DRAW );
 	return 1;
 
@@ -467,7 +467,7 @@ void FGL4VertexStreamEx::Unlock()
 
 	if( LockNumBytes > 0 )
 	{
-		GL4.BindBuffer( GL_ARRAY_BUFFER, Buffer );
+		RenDev->BindBuffer( GL_ARRAY_BUFFER, Buffer );
 		GL4.BufferSubData( GL_ARRAY_BUFFER, LockFirstByte, LockNumBytes, (BYTE*)Data.GetData() + LockFirstByte );
 	}
 	LockNumBytes = 0;
@@ -489,7 +489,7 @@ FGL4IndexBuffer::FGL4IndexBuffer(UOpenGL4RenderDevice* InRenDev,QWORD InCacheId)
 
 FGL4IndexBuffer::~FGL4IndexBuffer()
 {
-	GL4.DeleteBuffers( 1, &Buffer );
+	RenDev->DeleteBuffer( Buffer );
 }
 
 void FGL4IndexBuffer::Cache(FIndexBuffer* SourceIndexBuffer,UBOOL Dynamic)
@@ -501,7 +501,7 @@ void FGL4IndexBuffer::Cache(FIndexBuffer* SourceIndexBuffer,UBOOL Dynamic)
 	const INT	Size = Max( 2, SourceIndexBuffer->GetSize() );
 	void*		Data = RenDev->Scratch( Size );
 	SourceIndexBuffer->GetContents( (INDEXDATA*)Data );
-	GL4.BindBuffer( GL_ELEMENT_ARRAY_BUFFER, Buffer );
+	RenDev->BindBuffer( GL_ELEMENT_ARRAY_BUFFER, Buffer );
 	GL4.BufferData( GL_ELEMENT_ARRAY_BUFFER, Size, Data, Dynamic ? GL_STREAM_DRAW : GL_STATIC_DRAW );
 
 	CachedRevision	= SourceIndexBuffer->GetRevision();

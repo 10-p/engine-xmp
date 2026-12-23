@@ -599,7 +599,7 @@ void FGL4RenderInterface::DrawGolemMesh( ULegendMeshInstance* Instance, FLOAT De
 			}
 
 			CommitStreams( CurrentState->IndexBufferBase );
-			GL4.BindBuffer( GL_ELEMENT_ARRAY_BUFFER, IndexBuffer->Buffer );
+			RenDev->BindBuffer( GL_ELEMENT_ARRAY_BUFFER, IndexBuffer->Buffer );
 			if( GolemState && CurrentState->UseDynamicLighting )
 			{
 				// The lighting colors (the stock driver's D3D material): diffuse half the Golem diffuse, alpha whole;
@@ -643,7 +643,7 @@ void FGL4RenderInterface::DrawGolemMesh( ULegendMeshInstance* Instance, FLOAT De
 				if( GolemState && !GolemState->Stages[0].Texture )
 				{
 					// An untextured Golem stage reads opaque white.
-					RenDev->BindTexture( 0, GL_TEXTURE_2D, RenDev->WhiteTextureID );
+					RenDev->UseTexture( 0, GL_TEXTURE_2D, RenDev->WhiteTextureID );
 				}
 				const UBOOL Drawable = SetProgram( PassState );
 				if( p > 0 && PassState->OverrideFogColor )
@@ -688,8 +688,8 @@ void FGL4RenderInterface::DrawGolemMesh( ULegendMeshInstance* Instance, FLOAT De
 	ApplyCullMode( CurrentState->CullMode );
 	CurrentState->ZWrite	= SavedZWrite;
 	CurrentState->ZTest		= SavedZTest;
-	GL4.DepthMask( SavedZWrite ? GL_TRUE : GL_FALSE );
-	GL4.DepthFunc( SavedZTest ? GL_LEQUAL : GL_ALWAYS );
+	RenDev->SetDepthMask( SavedZWrite );
+	RenDev->SetDepthFunc( SavedZTest ? GL_LEQUAL : GL_ALWAYS );
 	CurrentState->CurrentMaterialState	= NULL;
 	LightsDirty							= 1;
 	ArraysDirty							= 1;
