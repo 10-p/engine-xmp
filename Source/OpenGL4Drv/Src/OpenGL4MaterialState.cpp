@@ -3050,7 +3050,7 @@ UBOOL FGL4RenderInterface::SetProjectorMaterial( UProjectorMaterial* ProjectorMa
 						MaterialState->Stages[StagesUsed].ColorMod0 = GL_SRC_ALPHA;
 						MaterialState->Stages[StagesUsed].ColorArg1 = GL_PREVIOUS;
 						MaterialState->Stages[StagesUsed].ColorArg2 = GL_CONSTANT;
-						MaterialState->Stages[StagesUsed].AlphaOp	= GL_REPLACE;
+						MaterialState->Stages[StagesUsed].AlphaOp	= GL_MODULATE;
 						MaterialState->Stages[StagesUsed].AlphaArg1 = GL_PREVIOUS;
 						MaterialState->TFactorColor = FColor(127,127,127,0);
 						break;
@@ -3067,6 +3067,8 @@ UBOOL FGL4RenderInterface::SetProjectorMaterial( UProjectorMaterial* ProjectorMa
 				if(ErrorMaterial)
 					*ErrorMaterial = ProjectorMaterial;
 
+						// The attenuation times the projected texture's alpha (D3DDrv: D3DTOP_MODULATE): where the
+						// texture is clear the stage's colour (the vertex colour, with no base material) stays unseen.
 				return 0;
 			}
 		}

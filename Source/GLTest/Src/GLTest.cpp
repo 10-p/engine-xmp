@@ -70,7 +70,8 @@ struct FTestVertices : public FVertexStream
 {
 	QWORD CacheId;
 	TArray<FTestVertex> V;
-	FTestVertices() { CacheId = MakeCacheID(CID_RenderVertices); }
+	UBOOL ThreeCoords;		// U2 is the first coordinates' third, as a static projector's vertices have it
+	FTestVertices() : ThreeCoords(0) { CacheId = MakeCacheID(CID_RenderVertices); }
 	virtual QWORD GetCacheId() { return CacheId; }
 	virtual INT GetRevision() { return 1; }
 	virtual INT GetStride() { return sizeof(FTestVertex); }
@@ -80,9 +81,9 @@ struct FTestVertices : public FVertexStream
 		C[0] = FVertexComponent( CT_Float3, FVF_Position );
 		C[1] = FVertexComponent( CT_Float3, FVF_Normal );
 		C[2] = FVertexComponent( CT_Color, FVF_Diffuse );
-		C[3] = FVertexComponent( CT_Float2, FVF_TexCoord0 );
+		C[3] = FVertexComponent( ThreeCoords ? CT_Float3 : CT_Float2, FVF_TexCoord0 );
 		C[4] = FVertexComponent( CT_Float2, FVF_TexCoord1 );
-		return 5;
+		return ThreeCoords ? 4 : 5;
 	}
 	virtual void GetStreamData( void* Dest ) { appMemcpy( Dest, &V(0), GetSize() ); }
 	virtual void GetRawStreamData( void** Dest, INT ) { *Dest = NULL; }
@@ -240,6 +241,7 @@ static UTexMatrix* TexMatrix( UMaterial* Material, INT Source, INT Count, const 
 }
 
 static FTestVertices*	GVertices;
+static FTestVertices*	GProjectorVertices;
 static FTestIndices*	GIndices;
 static FTestColors*		GColors;
 
@@ -270,15 +272,21 @@ static void MakeSphere()
 			for( INT k=0; k<6; k++ )
 				GIndices->I.AddItem( Quad[k] );
 		}
+
+	GProjectorVertices				= new FTestVertices;
+	GProjectorVertices->V			= GVertices->V;
+	GProjectorVertices->ThreeCoords	= 1;
+	for( INT i=0; i<GProjectorVertices->V.Num(); i++ )
+		GProjectorVertices->V(i).U2 = 1.f;
 }
 
 struct FSceneOptions
 {
-	UBOOL		Dynamic, Static, Modulate2X, Fog, Spot, LightingOnly, Color2;
+	UBOOL		Dynamic, Static, Modulate2X, Fog, Spot, LightingOnly, Color2, StaticProjector;
 	FBaseTexture* Lightmap;
 	FMatrix		LocalToWorld;
 	ECullMode	Cull;
-	FSceneOptions() : Dynamic(0), Static(1), Modulate2X(0), Fog(0), Spot(0), LightingOnly(0), Color2(0), Lightmap(NULL), LocalToWorld(FMatrix::Identity), Cull(CM_None) {}
+	FSceneOptions() : Dynamic(0), Static(1), Modulate2X(0), Fog(0), Spot(0), LightingOnly(0), Color2(0), StaticProjector(0), Lightmap(NULL), LocalToWorld(FMatrix::Identity), Cull(CM_None) {}
 };
 
 static FMatrix Translate( FLOAT X, FLOAT Y, FLOAT Z ) { return FTranslationMatrix( FVector(X,Y,Z) ); }
@@ -315,7 +323,7 @@ static void DrawSphere( FRenderInterface* RI, UMaterial* Material, const FSceneO
 	RI->SetLight( 5, O.Spot ? NULL : &Light );
 	RI->SetDistanceFog( O.Fog, 200.f, 340.f, FColor(180,90,40) );
 	RI->SetMaterial( Material );
-	FVertexStream* Streams[2] = { GVertices, GColors };
+	FVertexStream* Streams[2] = { O.StaticProjector ? GProjectorVertices : GVertices, GColors };
 	RI->SetVertexStreams( VS_FixedFunction, Streams, O.Color2 ? 2 : 1 );
 	RI->SetIndexBuffer( GIndices, 0 );
 	RI->DrawPrimitive( PT_TriangleList, 0, GIndices->I.Num()/3, 0, GVertices->V.Num()-1 );
@@ -381,7 +389,11 @@ static void Scene( const TCHAR* Name, UMaterial* Material, const FSceneOptions& 
 // which is what OpenGLDrv draws. Over: they go over a sphere that is there, as the layers after a shader's do.
 static void TerrainScene( const TCHAR* Name, UBitmapMaterial** Layers, UBitmapMaterial** Alphas, INT NumLayers, UMaterial* Over, const FSceneOptions& O )
 {
+#if U2_RETAIL
+	const UBOOL CanMerge = GMaxSimultaneousTerrainLayers >= NumLayers;
+#else
 	const UBOOL CanMerge = GDevice->GetRenderCaps()->MaxSimultaneousTerrainLayers >= NumLayers;
+#endif
 	TArray<FColor> Pixels[2];
 	for( INT Merge=0; Merge<=(CanMerge ? 1 : 0); Merge++ )
 	{
@@ -391,9 +403,14 @@ static void TerrainScene( const TCHAR* Name, UBitmapMaterial** Layers, UBitmapMa
 		const INT Count = Merge ? NumLayers : 1;
 		for( INT First=0; First<NumLayers; First+=Count )
 		{
+#if U2_RETAIL
+			UTerrainLayersMaterial* Material = Make<UTerrainLayersMaterial>();
+			Material->FirstLayer	= !Over && First == 0;
+#else
 			UTerrainMaterial* Material = Make<UTerrainMaterial>();
 			Material->RenderMethod	= RM_AlphaMap;
 			Material->FirstPass		= !Over && First == 0;
+#endif
 			Material->Layers.AddZeroed( Count );
 			for( INT i=0; i<Count; i++ )
 			{
@@ -401,6 +418,11 @@ static void TerrainScene( const TCHAR* Name, UBitmapMaterial** Layers, UBitmapMa
 				Material->Layers(i).AlphaWeight		= Alphas[First+i];
 				Material->Layers(i).TextureMatrix	= Scale( 0.01f + 0.004f*(First+i) ) * Translate( 0.1f*(First+i), 0.3f, 0.f );
 			}
+#if U2_RETAIL
+			Material->Texture		= Material->Layers(0).Texture;
+			Material->AlphaMap		= Material->Layers(0).AlphaWeight;
+			Material->TextureMatrix	= Material->Layers(0).TextureMatrix;
+#endif
 			DrawSphere( RI, Material, O );
 		}
 		Pixels[Merge].Add( SIZE_X*SIZE_Y );
@@ -425,6 +447,11 @@ static void TerrainScene( const TCHAR* Name, UBitmapMaterial** Layers, UBitmapMa
 // A texture whose alpha counts, as a fence's.
 static UTexture* AlphaTexture()
 {
+#if U2_RETAIL
+	// The first mip of a retail texture is an option of the client.
+	if( !UTexture::__Client )
+		UTexture::__Client = (UClient*)calloc( 1, sizeof(UClient) );
+#endif
 	UTexture* Texture = Make<UTexture>();
 	Texture->Format			= TEXF_RGBA8;
 	Texture->Init( 64, 64 );
@@ -433,6 +460,13 @@ static UTexture* AlphaTexture()
 		((FColor*)&Texture->Mips(0).DataArray(0))[i] = FColor( 40, 220, 120, ((i ^ (i/64)) & 16) ? 255 : 60 );
 	return Texture;
 }
+
+// OpenGLDrv drops the texture's alpha but for the retail game (compare.py: diff_).
+#if U2_RETAIL
+#define PROJECTOR_NAME ""
+#else
+#define PROJECTOR_NAME "diff_"
+#endif
 
 static void TerrainScenes( UBitmapMaterial* A, UBitmapMaterial* B, const FSceneOptions& Plain )
 {
@@ -695,6 +729,29 @@ static void DrawScenes()
 		O.Static = 0;
 		DrawSphere( RI, Projector, O );
 		End( RI, *FString::Printf( TEXT("projector_%i"), i ) );
+	}
+
+	// Static projectors that are blended onto the frame by their texture's alpha, without a base material: where the
+	// texture is clear, the red stays.
+	for( INT i=0; i<2; i++ )
+	{
+		UTexture* Clear = AlphaTexture();
+		for( INT t=0; t<64*64; t++ )
+			if( ((FColor*)&Clear->Mips(0).DataArray(0))[t].A != 255 )
+				((FColor*)&Clear->Mips(0).DataArray(0))[t].A = 0;
+		UProjectorMaterial* Projector = Make<UProjectorMaterial>();
+		Projector->Projected			= Clear;
+		Projector->BaseMaterialBlending	= PB_AlphaBlend;
+		Projector->FrameBufferBlending	= PB_AlphaBlend;
+		Projector->bStaticProjector		= 1;
+		Projector->bGradient			= i;
+		Projector->bProjectOnBackfaces	= i;
+		FRenderInterface* RI = Begin();
+		DrawSphere( RI, Bitmap( new FTestTexture( 64, FColor(200,60,40), FColor(120,30,20) ) ), Plain );
+		FSceneOptions O = Plain;
+		O.StaticProjector = 1;
+		DrawSphere( RI, Projector, O );
+		End( RI, *FString::Printf( TEXT(PROJECTOR_NAME "projector_alpha_blend_%i"), i ) );
 	}
 
 	// Points: a pixel each, scaled with the distance, and textured from corner to corner.
