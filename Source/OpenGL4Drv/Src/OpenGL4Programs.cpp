@@ -699,6 +699,8 @@ void FGL4ProgramCache::Empty( UBOOL ContextLives )
 			List = P->HashNext;
 			if( ContextLives )
 			{
+				if( P->Fence )
+					GL4.DeleteSync( P->Fence );
 				// A browser reports an error for a program deleted while it builds.
 				GLint Status = 0;
 				if( P->Program && !P->Ready )
@@ -749,6 +751,9 @@ void FGL4ProgramCache::Start( UOpenGL4RenderDevice* RenDev, FGL4Program* P, cons
 		GL4.AttachShader( P->Program, P->Shaders[i] );
 	}
 	GL4.LinkProgram( P->Program );
+	// It signals once the commands ahead of it have run, the link's with them.
+	if( !RenDev->SupportsParallelBuilds )
+		P->Fence = GL4.FenceSync( GL_SYNC_GPU_COMMANDS_COMPLETE, 0 );
 	NumPending++;
 
 	unguard;
@@ -766,6 +771,9 @@ void FGL4ProgramCache::Finish( UOpenGL4RenderDevice* RenDev, FGL4Program* P )
 	GL4.GetProgramiv( P->Program, GL_LINK_STATUS, &Status );
 	NumPending--;
 	P->Ready = 1;
+	if( P->Fence )
+		GL4.DeleteSync( P->Fence );
+	P->Fence = NULL;
 	if( !Status )
 	{
 		ANSICHAR InfoLog[1000] = "";
@@ -860,7 +868,7 @@ void FGL4ProgramCache::Init( UOpenGL4RenderDevice* RenDev )
 	General = GL4NewProgram();
 	appMemset( &General->Key, 0xff, sizeof(General->Key) );		// no pass yet
 	Start( RenDev, General, Vertex, Fragment );
-	if( !RenDev->SupportsBackgroundBuilds || RenDev->UseGeneralShader )
+	if( !RenDev->SupportsParallelBuilds || RenDev->UseGeneralShader )
 		Finish( RenDev, General );
 
 	unguard;
@@ -875,8 +883,14 @@ UBOOL FGL4ProgramCache::Poll( UOpenGL4RenderDevice* RenDev, FGL4Program* P, UBOO
 		if( !Loading && P->PollFrame == RenDev->FrameCounter )
 			return 0;
 		P->PollFrame = RenDev->FrameCounter;
-		GLint Done = 0;
-		GL4.GetProgramiv( P->Program, GL_COMPLETION_STATUS_KHR, &Done );
+		GLint Done = 1;
+		if( RenDev->SupportsParallelBuilds )
+			GL4.GetProgramiv( P->Program, GL_COMPLETION_STATUS_KHR, &Done );
+		else if( P->Fence )
+		{
+			GL4.GetSynciv( P->Fence, GL_SYNC_STATUS, 1, NULL, &Done );
+			Done = Done == GL_SIGNALED;
+		}
 		if( !Done )
 			return 0;
 		const DOUBLE Now = appSeconds();
@@ -890,7 +904,7 @@ FGL4Program* FGL4ProgramCache::Find( UOpenGL4RenderDevice* RenDev, const FGL4Pro
 {
 	guard(FGL4ProgramCache::Find);
 
-	// The least time between two builds in play that the frame has to wait for.
+	// The least time between two builds in play where the driver may make them on the frame's own thread.
 	const DOUBLE BuildInterval = 0.1;
 
 	const DWORD		KeyHash	= appMemCrc( &Key, sizeof(Key) );
@@ -925,8 +939,8 @@ FGL4Program* FGL4ProgramCache::Find( UOpenGL4RenderDevice* RenDev, const FGL4Pro
 			return General;
 		if( Covered && !GGL4TestWait && !Loading )
 		{
-			// Without background builds a new program waits for its turn, unless the level is loading.
-			if( !RenDev->SupportsBackgroundBuilds && appSeconds() - LastBuild < BuildInterval )
+			// Without KHR_parallel_shader_compile a new program waits for its turn, unless the level is loading.
+			if( !RenDev->SupportsParallelBuilds && appSeconds() - LastBuild < BuildInterval )
 				return General;
 #ifdef __EMSCRIPTEN__
 			// The browser builds programs in the queue that also draws: one at a time keeps it short.
@@ -938,6 +952,7 @@ FGL4Program* FGL4ProgramCache::Find( UOpenGL4RenderDevice* RenDev, const FGL4Pro
 			}
 			Building = P;
 #endif
+			LastBuild = appSeconds();
 		}
 		FGL4Source Vertex, Fragment;
 		if( !GL4BuildSources( Key, RenDev->IsES, Vertex, Fragment ) )
@@ -948,10 +963,10 @@ FGL4Program* FGL4ProgramCache::Find( UOpenGL4RenderDevice* RenDev, const FGL4Pro
 		}
 		Start( RenDev, P, Vertex, Fragment );
 	}
-	if( !Covered || !RenDev->SupportsBackgroundBuilds || GGL4TestWait )
+	// Taking a program is a round trip: it is short while the level loads and nothing is drawn.
+	if( !Covered || GGL4TestWait || (Loading && !RenDev->SupportsParallelBuilds) )
 	{
 		Finish( RenDev, P );
-		LastBuild = appSeconds();
 		return P->Program ? P : NULL;
 	}
 	// Taking a finished program costs a few round trips to the driver: a frame in play spends a limited time on it.
