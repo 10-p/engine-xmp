@@ -87,6 +87,15 @@ public:
 		}
 		unguard;
 	}
+	// A setting is one line of its file, whatever its text holds.
+	static FString OneLine( const FString& Text, TCHAR Break )
+	{
+		FString Line = Text;
+		for( INT i=0; i<Line.Len(); i++ )
+			if( (*Line)[i]=='\n' || (*Line)[i]=='\r' )
+				((TCHAR*)*Line)[i] = Break;
+		return Line;
+	}
 	UBOOL Write( const TCHAR* Filename, FConfigFile* Defaults=NULL )
 	{
 		guard(FConfigFile::Write);
@@ -105,7 +114,7 @@ public:
 			for( TIterator It(*this); It; ++It )
 			{
 				FConfigSection* DefSection = Defaults->Find( It.Key() );
-				Text += FString::Printf( TEXT("[%s]%s"), *It.Key(), newline );
+				Text += FString::Printf( TEXT("[%s]%s"), *OneLine(It.Key(),'_'), newline );
 				for( FConfigSection::TIterator It2(It.Value()); It2; ++It2 )
 				{
 					if( DefSection )
@@ -116,7 +125,7 @@ public:
 							if( It2.Value()==Values(i) )
 								goto SkipValue;
 					}
-					Text += FString::Printf( TEXT("%s=%s%s%s%s"), *It2.Key(), Quotes ? TEXT("\"") : TEXT(""), *It2.Value(), Quotes ? TEXT("\"") : TEXT(""), newline );
+					Text += FString::Printf( TEXT("%s=%s%s%s%s"), *OneLine(It2.Key(),'_'), Quotes ? TEXT("\"") : TEXT(""), *OneLine(It2.Value(),' '), Quotes ? TEXT("\"") : TEXT(""), newline );
 				SkipValue:
 					continue;
 				}
@@ -129,9 +138,9 @@ public:
 		{
 			for( TIterator It(*this); It; ++It )
 			{
-				Text += FString::Printf( TEXT("[%s]%s"), *It.Key(), newline );
+				Text += FString::Printf( TEXT("[%s]%s"), *OneLine(It.Key(),'_'), newline );
 				for( FConfigSection::TIterator It2(It.Value()); It2; ++It2 )
-					Text += FString::Printf( TEXT("%s=%s%s%s%s"), *It2.Key(), Quotes ? TEXT("\"") : TEXT(""), *It2.Value(), Quotes ? TEXT("\"") : TEXT(""), newline );
+					Text += FString::Printf( TEXT("%s=%s%s%s%s"), *OneLine(It2.Key(),'_'), Quotes ? TEXT("\"") : TEXT(""), *OneLine(It2.Value(),' '), Quotes ? TEXT("\"") : TEXT(""), newline );
 				Text += FString::Printf( newline );
 			}
 			return appSaveStringToFile( Text, Filename );
