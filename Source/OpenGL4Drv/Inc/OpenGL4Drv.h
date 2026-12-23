@@ -37,6 +37,7 @@ enum
 	MT_ParticleMaterial = 0,
 };
 
+#include "GL4Transcode.h"
 #include "OpenGL4Programs.h"
 #include "OpenGL4Resource.h"
 #include "OpenGL4RenderInterface.h"
