@@ -1046,6 +1046,24 @@ void UGameEngine::ServerUpdateMD5()
 #if !U2_RETAIL
 // (CE Engine.dll 0x1041a860) "?disconnect" and "?closed" go to the entry level like "?failed", and the console is told.
 #endif
+//
+// Whether the level is a server's. Console commands that wait from a server's level go with it.
+//
+static void SetNetClient( UClient* Client, UBOOL bNetClient )
+{
+	guard(SetNetClient);
+	if( GIsNetClient && !bNetClient && Client )
+		for( INT i=0; i<Client->Viewports.Num(); i++ )
+		{
+			UConsole* Console = Client->Viewports(i)->Console;
+			UArrayProperty* Waiting = Console ? FindField<UArrayProperty>( Console->GetClass(), TEXT("BufferedConsoleCommands") ) : NULL;
+			if( Waiting )
+				Waiting->DestroyValue( (BYTE*)Console + Waiting->Offset );
+		}
+	GIsNetClient = bNetClient;
+	unguard;
+}
+
 UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FString& Error )
 {
 	guard(UGameEngine::Browse);
@@ -1105,6 +1123,7 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 		ULevel* LeftLevel = GLevel!=GEntry ? GLevel : NULL;
 #endif
 		GLevel = GEntry;
+		SetNetClient( Client, 0 );
 		GLevel->GetLevelInfo()->LevelAction = LEVACT_None;
 		check(Client && Client->Viewports.Num());
 		MatchViewportsToActors( Client, GLevel, URL );
@@ -1646,17 +1665,8 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 
 	// Handle pending level.
 	guard(ActivatePending);
-	const UBOOL bWasNetClient = GIsNetClient;
-	GIsNetClient = Pending && Pending->NetDriver;
-	if( bWasNetClient && !GIsNetClient && Client )
-		for( INT i=0; i<Client->Viewports.Num(); i++ )
-		{
-			// Commands that wait from the server's level go with it.
-			UConsole* Console = Client->Viewports(i)->Console;
-			UArrayProperty* Waiting = Console ? FindField<UArrayProperty>( Console->GetClass(), TEXT("BufferedConsoleCommands") ) : NULL;
-			if( Waiting )
-				Waiting->DestroyValue( (BYTE*)Console + Waiting->Offset );
-		}
+	SetNetClient( Client, Pending && Pending->NetDriver );
+
 	if( Pending )
 	{
 		check(Pending==GPendingLevel);
