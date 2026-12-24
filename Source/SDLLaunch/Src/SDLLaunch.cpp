@@ -232,6 +232,7 @@ static void ReplaceWindowsDevices()
 #else
 			{ TEXT("OPENGLRENDERER"), TEXT("OpenGLDrv.OpenGLRenderDevice") },
 #endif
+			{ TEXT("OPENGL4RENDERER"), TEXT("OpenGL4Drv.OpenGL4RenderDevice") },
 		};
 		for( INT s=0; s<ARRAY_COUNT(Switches); s++ )
 		{

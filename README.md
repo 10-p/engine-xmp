@@ -28,7 +28,8 @@ engine-uc2, a port of the same engine generation (`tools/dev/merge-port.py`); th
 * **Native client**: SDL2 for the window, input and GL context (`SDL2Drv`, with the retail WinDrv's settings and
   input, and game pads through SDL's game controllers on every target), OpenGL rendering on the retail render
   interface (`OpenGLDrv`; Golem meshes drawn as the stock D3DDrv draws them), OpenGL ES through gl4es on Android
-  (`GL4ESDrv`), OpenAL Soft audio (`ALAudio`, the retail subsystem).
+  (`GL4ESDrv`), a native OpenGL 4.1 core / OpenGL ES 3.0 / WebGL 2 renderer for every target (`OpenGL4Drv`,
+  `-OPENGL4RENDERER`), OpenAL Soft audio (`ALAudio`, the retail subsystem).
 * **Music**: the retail game's DirectMusic scripts (`Music/*.con`) play through U2Music (`Thirdparty/U2Music`), a
   portable player written for them, natively and, on request, in the stock-ABI build.
 * **Karma** natively from the recovered portable sources ([10-p/metoolkit-karma-decomp](https://github.com/10-p/metoolkit-karma-decomp));

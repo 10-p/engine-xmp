@@ -24,7 +24,10 @@ DELTAS = [
     # Android has no desktop OpenGL: OpenGLDrv runs through gl4es (GL4ESDrv.GL4ESRenderDevice). (XMP's ini names
     # one render device.)
     ('Default.ini', 'Engine.Engine', 'RenderDevice', 'OpenGLDrv.OpenGLRenderDevice', 'GL4ESDrv.GL4ESRenderDevice'),
-] + ([] if xmp else [
+] + ([
+    # The frame paced by the display, as GL4ESDrv's compiled default.
+    ('Default.ini', 'OpenGL4Drv.OpenGL4RenderDevice', 'UseVSync', 'False', 'True'),
+] if xmp else [
     ('Default.ini', 'Engine.Engine', 'GameRenderDevice', 'OpenGLDrv.OpenGLRenderDevice', 'GL4ESDrv.GL4ESRenderDevice'),
     ('Default.ini', 'Engine.Engine', 'WindowedRenderDevice', 'OpenGLDrv.OpenGLRenderDevice', 'GL4ESDrv.GL4ESRenderDevice'),
 ])
