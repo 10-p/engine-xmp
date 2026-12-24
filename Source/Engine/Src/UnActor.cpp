@@ -1425,6 +1425,7 @@ static FAnimRep  SavedSimAnim;				// stock 0x10638240
 static FVector	 SavedSimInterpolate;		// stock 0x1063824c
 static FLOAT	 SavedDrawScale;			// stock 0x10621844
 static FVector	 SavedDrawScale3D;			// stock 0x10638258
+static BYTE		 SavedPhysics;
 static BYTE		 SavedDrawType;				// stock 0x10621840
 #if !U2_RETAIL
 static FName	 SavedAnimAction;
@@ -1668,6 +1669,7 @@ void AActor::PreVarReceive( FName VarName )
 	SavedDrawScale3D = DrawScale3D;
 	SavedDrawType	= DrawType;
 #if !U2_RETAIL
+	SavedPhysics = Physics;
 	SavedRepSkin = RepSkin;
 	SavedHardAttach	= bHardAttach;
 	if( bCollideActors )
@@ -1749,6 +1751,12 @@ void AActor::PostNetReceive()
 {
 	guard(AActor::PostNetReceive);
 #endif
+
+	// A physics mode that this actor cannot have is not taken over.
+	if
+	(	Physics!=SavedPhysics && Physics!=PHYS_Karma
+	&&	(Physics>=PHYS_MAX || IsA(AKVehicle::StaticClass()) || IsA(ASVehicle::StaticClass())) )
+		Physics = SavedPhysics;
 
 	Exchange ( Location,        SavedLocation  );
 	Exchange ( Rotation,        SavedRotation  );
