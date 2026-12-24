@@ -234,7 +234,7 @@ void UDemoRecDriver::TickDispatch( FLOAT DeltaTime )
 				ServerConnection->State = USOCK_Closed;
 				DemoEnded = 1;
 
-				if( Loop )
+				if( Loop && Notify->NotifyGetLevel() )	// (without a level the demo ended before it began)
 					GetLevel()->Exec( *(FString(TEXT("DEMOPLAY "))+(*LoopURL.String())), *GLog );
 				return;
 			}
@@ -253,11 +253,16 @@ void UDemoRecDriver::TickDispatch( FLOAT DeltaTime )
 			if( !NoFrameCap && !TimeBased && ServerPacketTime>Time )
 			{
 				// Busy-wait until it's time to play the frame.
-				DOUBLE EndTime = (ServerPacketTime - Time) + appSeconds();
+				DOUBLE EndTime = Min<DOUBLE>( ServerPacketTime - Time, 2.0 ) + appSeconds();	// (nothing else runs meanwhile)
 				while( appSeconds() < EndTime );
 			}
 
 			*FileAr << PacketBytes;
+			if( FileAr->IsError() || PacketBytes>PACKETSIZE )
+			{
+				debugf( NAME_Warning, TEXT("Demo %s is damaged"), *DemoFilename );
+				goto AtEnd;
+			}
 
 			// Read data from file.
 			FileAr->Serialize( Data, PacketBytes );
@@ -552,11 +557,13 @@ UBOOL UDemoRecDriver::UpdateDemoTime( FLOAT* DeltaTime )
 				INT NewFrameNum;
 
 				*FileAr << NewDeltaTime << NewFrameNum;
+				if( !(NewDeltaTime>=0.f && NewDeltaTime<=100.f) )	// (a damaged file's)
+					NewDeltaTime = 0.f;
 				FileAr->Seek(FileAr->Tell() - sizeof(NewDeltaTime) - sizeof(NewFrameNum));
 
 				// If the real delta time is too small, sleep for the appropriate amount.
 				if( !NoFrameCap )
-					while(appSeconds() < LastFrameTime+(DOUBLE)NewDeltaTime);
+					while(appSeconds() < LastFrameTime+Min<DOUBLE>( NewDeltaTime, 2.0 ));	// (nothing else runs meanwhile)
 
 				// Lie to the game about the amount of time which has passed.
 				*DeltaTime = NewDeltaTime;
@@ -614,12 +621,14 @@ void UDemoRecDriver::TickDispatch( FLOAT DeltaTime )
 				DemoEnded = 1;
 
 				DOUBLE Seconds = appSeconds()-PlaybackStartTime;
-				if( NoFrameCap )
+				if( !ServerConnection->Actor )
+					debugf( TEXT("Demo %s ended before it began"), *DemoFilename );
+				else if( NoFrameCap )
 					ServerConnection->Actor->eventClientMessage( *FString::Printf(TEXT("Demo %s ended: %d frames in %lf seconds (%.3f fps)"), *DemoFilename, FrameNum-InitialFrameStart, Seconds, (FLOAT)(FrameNum-InitialFrameStart)/Seconds ), NAME_None );//!!localize!!
 				else
 					ServerConnection->Actor->eventClientMessage( *FString::Printf(TEXT("Demo %s ended: %d frames in %lf seconds"), *DemoFilename, FrameNum-InitialFrameStart, Seconds ), NAME_None );//!!localize!!
 
-				if( Loop )
+				if( Loop && Notify->NotifyGetLevel() )	// (without a level the demo ended before it began)
 					GetLevel()->Exec( *(FString(TEXT("DEMOPLAY "))+(*LoopURL.String())), *GLog );
 				return;
 			}
@@ -635,6 +644,11 @@ void UDemoRecDriver::TickDispatch( FLOAT DeltaTime )
 				break;
 			}
 			*FileAr << PacketBytes;
+			if( FileAr->IsError() || PacketBytes>PACKETSIZE )
+			{
+				debugf( NAME_Warning, TEXT("Demo %s is damaged"), *DemoFilename );
+				goto AtEnd;
+			}
 
 			if( PacketBytes )
 			{
