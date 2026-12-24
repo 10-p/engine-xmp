@@ -1110,7 +1110,7 @@ AActor* MEAPI KModelGetActor(McdModelID model)
 		return NULL;
 
 	KarmaModelUserData* data = (KarmaModelUserData*)McdModelGetUserData(model);
-	return data->actor;
+	return data ? data->actor : NULL;
 
 	unguard;
 }
