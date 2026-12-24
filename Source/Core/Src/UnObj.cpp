@@ -351,8 +351,10 @@ UBOOL UObject::ConditionalDestroy()
 	{
 		SetFlags( RF_Destroyed );
 		ClearFlags( RF_DebugDestroy );
+		const INT ObjIndex = Index;
 		Destroy();
-		if( !(GetFlags()&RF_DebugDestroy) )
+		// (A channel that is collected with its connection is deleted by it, inside its own Destroy.)
+		if( GObjObjects(ObjIndex)==this && !(GetFlags()&RF_DebugDestroy) )
 			appErrorf( TEXT("%s failed to route Destroy"), GetFullName() );
 		return 1;
 	}
@@ -980,6 +982,9 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 	:	(PerObject && Outer!=GObjTransientPkg)
 	?	GetOuter()->GetName()
 	:	*GetClass()->ClassConfigName;
+	const FString OwnFile = appScriptFilename( Filename );
+	if( !InFilename )
+		Filename = *OwnFile;
 	for( TFieldIterator<UProperty,CLASS_IsAUProperty> It(GetClass()); It; ++It )
 	{
 		if( (It->PropertyFlags & Flags)==Flags )
@@ -987,6 +992,8 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 			TCHAR TempKey[256], Value[1024]=TEXT("");
 			const TCHAR*    Key     = It->GetName();
 			const TCHAR*    Section = PerObject ? GetName() : (It->PropertyFlags & CPF_GlobalConfig) ? It->GetOwnerClass()->GetPathName() : GetClass()->GetPathName();
+			if( appKeptSetting( Section, It->GetName() ) )
+				continue;
 			UArrayProperty* Array   = Cast<UArrayProperty>( *It );
 			UMapProperty*   Map     = Cast<UMapProperty>( *It );
 			if( Array )
@@ -1049,6 +1056,8 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 void UObject::ResetConfig( UClass* Class )
 {
 	guard(UObject::ResetConfig);
+	if( appKeptSetting( Class->GetPathName(), TEXT("") ) )
+		return;
 	const TCHAR* SrcFilename=NULL;
 	if( Class->ClassConfigName==NAME_System )
 		SrcFilename = TEXT("Default.ini");
@@ -2311,7 +2320,11 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 			{
 				while( *Str==' ' )
 					Str++;
-				GlobalSetProperty( Str, Class, Property, Property->Offset, 1 );
+				// The folders are set in the settings file only.
+				if( appIsFolderSetting( Property->GetOwnerClass()->GetPathName(), Property->GetName() ) )
+					Ar.Logf( NAME_ExecWarning, TEXT("%s %s is set in the settings file only"), Class->GetName(), Property->GetName() );
+				else
+					GlobalSetProperty( Str, Class, Property, Property->Offset, 1 );
 			}
 			else Ar.Logf( NAME_ExecWarning, TEXT("Unrecognized property %s"), PropertyName );
 		}
@@ -2812,19 +2825,19 @@ void UObject::SafeLoadError( DWORD LoadFlags, const TCHAR* Error, const TCHAR* F
 			now I'm disabling the old approach.
 
 			if( !(LoadFlags & LOAD_Quiet) )
-				debugf( NAME_Warning, TempStr );
+				debugf( NAME_Warning, TEXT("%s"), TempStr );
 			if( !(LoadFlags & LOAD_NoWarn) )
-				GWarn->Logf( NAME_Warning, TempStr );
+				GWarn->Logf( NAME_Warning, TEXT("%s"), TempStr );
 			*/
 
 			if( !(LoadFlags & (LOAD_Quiet|LOAD_NoWarn)) )
-				debugf( NAME_Warning, TempStr );
+				debugf( NAME_Warning, TEXT("%s"), TempStr );
 	}
 
 	if(   LoadFlags & LOAD_Throw   ) appThrowf( TEXT("%s"), Error   );
 	if(   LoadFlags & LOAD_NoFail  ) appErrorf( TEXT("%s"), TempStr );
 #else
-	if( !(LoadFlags & LOAD_Quiet)  ) debugf( NAME_Warning, TempStr );
+	if( !(LoadFlags & LOAD_Quiet)  ) debugf( NAME_Warning, TEXT("%s"), TempStr );
 	if(   LoadFlags & LOAD_Throw   ) appThrowf( TEXT("%s"), Error   );
 	if(   LoadFlags & LOAD_NoFail  ) appErrorf( TEXT("%s"), TempStr );
 	if( !(LoadFlags & LOAD_NoWarn) ) GWarn->Logf( TEXT("%s"), TempStr );
@@ -3106,7 +3119,7 @@ UClass* UObject::StaticLoadClass( UClass* BaseClass, UObject* InOuter, const TCH
 	catch( const TCHAR* Error )
 	{
 		// Failed.
-		SafeLoadError( LoadFlags, Error, Error );
+		SafeLoadError( LoadFlags, Error, TEXT("%s"), Error );
 		return NULL;
 	}
 	unguard;
@@ -3242,7 +3255,7 @@ void UObject::EndLoad()
 		catch( const TCHAR* Error )
 		{
 			// Any errors here are fatal.
-			appErrorf( Error );
+			appErrorf( TEXT("%s"), Error );
 		}
 	}
 	unguard;
@@ -3429,6 +3442,12 @@ UBOOL UObject::SavePackage( UObject* InOuter, UObject* Base, DWORD TopLevelFlags
 	guard(UObject::SavePackage);
 	check(InOuter);
 	check(Filename);
+	// (Base: the level of a saved game)
+	if( appServerScripts() && !GIsEditor && ((GIsNetClient && Base) || (InOuter->IsA(UPackage::StaticClass()) && (((UPackage*)InOuter)->PackageFlags & PKG_Unsecure))) )
+	{
+		debugf( NAME_Warning, TEXT("Not saving %s: it is a server's"), InOuter->GetName() );
+		return 0;
+	}
 	DWORD Time=0; clock(Time);
 
 	// Tag parent flags.
@@ -4730,7 +4749,8 @@ void UCommandlet::execMain( FFrame& Stack, RESULT_DECL )
 	P_GET_STR(Parms);
 	P_FINISH;
 
-	*(INT*)Result = Main( *Parms );
+	// (the commandlets are tools that write files)
+	*(INT*)Result = appServerScripts() ? 1 : Main( *Parms );
 
 	unguardexecSlow;
 }
@@ -4779,7 +4799,7 @@ void* UPackage::GetDllExport( const TCHAR* ExportName, UBOOL Checked )
 	#if !__STATIC_LINK
 	if( !DllHandle )
 	{
-		if( Checked && !ParseParam(appCmdLine(),TEXT("nobind")) )
+		if( Checked && !GIsNetObjectLoad && !ParseParam(appCmdLine(),TEXT("nobind")) )
 			appErrorf( LocalizeError(TEXT("NotDll"),TEXT("Core")), GetName(), ExportName );
 		Result = NULL;
 	}
@@ -4793,7 +4813,7 @@ void* UPackage::GetDllExport( const TCHAR* ExportName, UBOOL Checked )
 		#else
 		Result = appGetDllExport( DllHandle, ExportName );
 		#endif
-		if( !Result && Checked && !ParseParam(appCmdLine(),TEXT("nobind")) )
+		if( !Result && Checked && !GIsNetObjectLoad && !ParseParam(appCmdLine(),TEXT("nobind")) )
 			appErrorf( LocalizeError(TEXT("NotInDll"),TEXT("Core")), ExportName, GetName() );
 		if( Result )
 			debugfSlow( NAME_DevBind, TEXT("Found %s in %s%s"), ExportName, GetName(), DLLEXT );

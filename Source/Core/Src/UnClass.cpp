@@ -1021,7 +1021,11 @@ void UClass::Bind()
 		}
 		else if( !GIsEditor )
 		{
-			appErrorf( TEXT("Can't bind to native class %s"), GetPathName() );
+			// A class that the other machine named acts as its parent instead.
+			if( GIsNetObjectLoad )
+				debugf( NAME_Warning, TEXT("Can't bind to native class %s"), GetPathName() );
+			else
+				appErrorf( TEXT("Can't bind to native class %s"), GetPathName() );
 		}
 	}
 	if( !ClassConstructor && GetSuperClass() )
@@ -1174,7 +1178,12 @@ void UClass::Serialize( FArchive& Ar )
 	Ar << ClassFlags << ClassGuid;
 	Ar << Dependencies << PackageImports;
 	if( Ar.Ver()>=62 )
+	{
 		Ar << ClassWithin << ClassConfigName;
+		// A settings file is named, never placed.
+		if( appStrchr(*ClassConfigName,'/') || appStrchr(*ClassConfigName,'\\') || appStrchr(*ClassConfigName,':') )
+			ClassConfigName = NAME_System;
+	}
 	else
 		ClassConfigName = FName(TEXT("System"));
 
@@ -1357,6 +1366,8 @@ CORE_API FArchive& operator<<( FArchive& Ar, FLabelEntry &Label )
 #define DXFERPTR(T) \
     { \
         T x = NULL; \
+        if (iCode + (INT)sizeof(INT) > Script.Num()) \
+            appErrorf( TEXT("Script serialization mismatch: Got %i, expected %i"), iCode+(INT)sizeof(INT), Script.Num() ); \
         if (!Ar.IsLoading()) \
             x = (T) SCRIPT_OBJECT(iCode); \
         Ar << x; \
@@ -1832,7 +1843,13 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 {
 	EExprToken Expr=(EExprToken)0;
 	guard(SerializeExpr);
-	#define XFER(T) {Ar << *(T*)&Script(iCode); iCode += sizeof(T); }
+	#define XFER(T) \
+	{ \
+		if( iCode+(INT)sizeof(T)>Script.Num() ) \
+			appErrorf( TEXT("Script serialization mismatch: Got %i, expected %i"), iCode+(INT)sizeof(T), Script.Num() ); \
+		Ar << *(T*)&Script(iCode); \
+		iCode += sizeof(T); \
+	}
 
 #if !SERIAL_POINTER_INDEX
     #define XFERPTR(T) XFER(T)
@@ -1840,6 +1857,8 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
     #define XFERPTR(T) \
     { \
         T x = NULL; \
+        if (iCode + (INT)sizeof(INT) > Script.Num()) \
+            appErrorf( TEXT("Script serialization mismatch: Got %i, expected %i"), iCode+(INT)sizeof(INT), Script.Num() ); \
         if (!Ar.IsLoading()) \
             x = (T) SCRIPT_OBJECT(iCode); \
         Ar << x; \
@@ -2258,8 +2277,7 @@ void UFunction::Bind()
 		appSprintf( Proc, TEXT("int%sexec%s"), GetOwnerClass()->GetNameCPP(), GetName() );
 		UPackage* ClassPackage = GetOwnerClass()->GetOuterUPackage();
 		Native* Ptr = (Native*)ClassPackage->GetDllExport( Proc, 1 );
-		if( Ptr )
-			Func = *Ptr;
+		Func = Ptr ? *Ptr : &UObject::execUndefined;
 	}
 	unguard;
 }
@@ -2528,6 +2546,12 @@ void NativeLayoutMismatch( UStruct* Struct, INT ScriptSize, INT NativeSize )
 {
 	GLayoutMismatches++;
 	debugf( NAME_Warning, TEXT("Native class layout: %s is %i bytes in script, %i in C++"), Struct->GetFullName(), ScriptSize, NativeSize );
+	if( GIsNetObjectLoad )
+	{
+		// The other machine only named the class: an object of it is as large as both layouts need.
+		Struct->PropertiesSize = Max( ScriptSize, NativeSize );
+		return;
+	}
 #if PLATFORM_64BITS
 	if( !GLayoutWarnOnly )
 		appErrorf( TEXT("Native class %s is %i bytes in script, %i in C++ (ucc-bin verifyclasses lists every such class)"), Struct->GetPathName(), ScriptSize, NativeSize );

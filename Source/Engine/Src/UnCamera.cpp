@@ -524,7 +524,7 @@ UBOOL UViewport::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		if( Driver && Driver->ServerConnection )
 		{
 			Ar.Logf(TEXT("Injecting: %s"),Cmd);
-			Driver->ServerConnection->Logf( Cmd );
+			Driver->ServerConnection->Logf( TEXT("%s"), Cmd );
 		}
 		return 1;
 	}
@@ -590,7 +590,7 @@ UBOOL UViewport::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 			Str.Logf( TEXT("   Game class: %s\r\n"), Actor->Level->Game->GetClass()->GetName() );
 			Str.Logf( TEXT("   Difficulty: %i\r\n"), Actor->Level->Game->Difficulty );
 		}
-		Ar.Logf( *Str, Cmd );
+		Ar.Logf( TEXT("%s"), *Str );
 		appClipboardCopy( *Str );
 		return 1;
 	}
@@ -604,7 +604,7 @@ UBOOL UViewport::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 			appSound();
 			appSound();
 			Str.Logf( TEXT("horizontal resolution not a multiple of 4 -- screenshot will likely be corrupted") );
-			Ar.Logf( *Str );
+			Ar.Logf( TEXT("%s"), *Str );
 		}
 		else
 		{
@@ -867,7 +867,7 @@ UBOOL UViewport::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		if( Driver && Driver->ServerConnection )
 		{
 			Ar.Logf(TEXT("Injecting: %s"),Cmd);
-			Driver->ServerConnection->Logf( Cmd );
+			Driver->ServerConnection->Logf( TEXT("%s"), Cmd );
 		}
 		return 1;
 	}

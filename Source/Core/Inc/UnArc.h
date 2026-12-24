@@ -117,6 +117,17 @@ public:
 #if U2_RETAIL
 	void ThisContainsCode()	{}
 #else
+	void SetInError()		{ArIsCriticalError = ArIsError = 1;}	// The data is bad: a server drops the client that sent it.
+	// Whether Count items, a byte or more each, can come from this archive: its network limit, or the size of its file.
+	UBOOL CheckCount( INT Count )
+	{
+		const INT Limit = ArMaxSerializeSize ? ArMaxSerializeSize : ArIsPersistent ? TotalSize() : INDEX_NONE;
+		if( Count>=0 && (Limit==INDEX_NONE || Count<=Limit) )
+			return 1;
+		SetInError();
+		return 0;
+	}
+
 	void ThisContainsCode()	{ArContainsCode=true;}	// Sets that this package contains code
 #endif
 	// Constructor.

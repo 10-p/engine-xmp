@@ -59,6 +59,7 @@ FArchive& operator<<( FArchive& Ar, FObjectExport& E )
 -----------------------------------------------------------------------------*/
 
 FObjectImport::FObjectImport()
+:	SourceLinker	( NULL )
 {}
 
 FObjectImport::FObjectImport( UObject* InObject )
@@ -120,7 +121,11 @@ FArchive& operator<<( FArchive& Ar, FPackageFileSummary& Sum )
 		Ar << Sum.Guid << GenerationCount;
 		//!!67 had: return
 		if( Ar.IsLoading() )
+		{
+			if( !Ar.CheckCount( GenerationCount ) )
+				GenerationCount = 0;
 			Sum.Generations = TArray<FGenerationInfo>( GenerationCount );
+		}
 		for( INT i=0; i<GenerationCount; i++ )
 			Ar << Sum.Generations(i);
 	}
@@ -129,7 +134,7 @@ FArchive& operator<<( FArchive& Ar, FPackageFileSummary& Sum )
 		INT HeritageCount, HeritageOffset;
 		Ar << HeritageCount << HeritageOffset;
 		INT Saved = Ar.Tell();
-		if( HeritageCount )
+		if( Ar.CheckCount( HeritageCount ) && HeritageCount && HeritageOffset>=0 && HeritageOffset<=Ar.TotalSize() )
 		{
 			Ar.Seek( HeritageOffset );
 			for( INT i=0; i<HeritageCount; i++ )
@@ -252,12 +257,57 @@ UBOOL ULinker::LinksToCode()
 	ULinkerLoad.
 ----------------------------------------------------------------------------*/
 
+// Whether a table of the package summary lies in the file; an entry takes at least four bytes.
+static UBOOL TableInFile( INT Count, INT Offset, INT FileSize )
+{
+	return Count==0 || (Count>0 && Offset>=0 && Offset<=FileSize && Count<=(FileSize-Offset)/4);
+}
+
+// Whether the import and export entries refer to entries that exist, end at a top-level one, and have their data in the file.
+static UBOOL EntriesValid( TArray<FObjectImport>& Imports, TArray<FObjectExport>& Exports, INT FileSize )
+{
+	guard(EntriesValid);
+	INT i, Steps, Outer;
+	for( i=0; i<Imports.Num(); i++ )
+	{
+		for( Steps=0, Outer=Imports(i).PackageIndex; Outer!=0; Outer=Imports(-Outer-1).PackageIndex )
+			if( Outer>0 || Outer<-Imports.Num() || ++Steps>Imports.Num() )
+				return 0;
+	}
+	for( i=0; i<Exports.Num(); i++ )
+	{
+		const FObjectExport& Export = Exports(i);
+		if
+		(	Export.ClassIndex<-Imports.Num() || Export.ClassIndex>Exports.Num()
+		||	Export.SuperIndex<-Imports.Num() || Export.SuperIndex>Exports.Num()
+		||	Export.PackageIndex<-Imports.Num() || Export.PackageIndex>Exports.Num()
+		||	Export.SerialSize<0 || (Export.SerialSize>0 && (Export.SerialOffset<0 || Export.SerialOffset>FileSize-Export.SerialSize)) )
+			return 0;
+	}
+	for( i=0; i<Exports.Num(); i++ )
+	{
+		// A class is an import inside a package or an export without a class of its own, whose groups are packages.
+		const INT ClassIndex = Exports(i).ClassIndex;
+		if( ClassIndex<0 ? Imports(-ClassIndex-1).PackageIndex==0 : (ClassIndex>0 && Exports(ClassIndex-1).ClassIndex!=0) )
+			return 0;
+		for( Steps=0, Outer=Exports(i).PackageIndex; Outer>0; Outer=Exports(Outer-1).PackageIndex )
+			if( ++Steps>Exports.Num() || (ClassIndex==0 && Exports(Outer-1).ClassIndex>=0) )
+				return 0;
+		for( Steps=0, Outer=Exports(i).SuperIndex; Outer>0; Outer=Exports(Outer-1).SuperIndex )
+			if( ++Steps>Exports.Num() )
+				return 0;
+	}
+	return 1;
+	unguard;
+}
+
 ULinkerLoad::ULinkerLoad( UObject* InParent, const TCHAR* InFilename, DWORD InLoadFlags )
 :	ULinker( InParent, InFilename )
 ,	LoadFlags( InLoadFlags )
 {
 	guard(ULinkerLoad::ULinkerLoad);
 	Loader = GFileManager->CreateFileReader( InFilename, 0, GError );
+	const UBOOL ServerSent = Loader && appPackageOpened( InFilename );
 	if( !Loader )
 		appThrowf( LocalizeError(TEXT("OpenFailed"),TEXT("Core")) );
 
@@ -292,7 +342,7 @@ ULinkerLoad::ULinkerLoad( UObject* InParent, const TCHAR* InFilename, DWORD InLo
 	ArLicenseeVer = Summary.GetFileVersionLicensee();
 #endif
 	if( Cast<UPackage>(LinkerRoot) )
-		Cast<UPackage>(LinkerRoot)->PackageFlags = Summary.PackageFlags;
+		Cast<UPackage>(LinkerRoot)->PackageFlags = (Summary.PackageFlags & ~PKG_Unsecure) | (ServerSent ? PKG_Unsecure : 0);
 	unguard;
 
 	// Check tag.
@@ -311,6 +361,18 @@ ULinkerLoad::ULinkerLoad( UObject* InParent, const TCHAR* InFilename, DWORD InLo
 			throw( LocalizeError(TEXT("Aborted"),TEXT("Core")) );
 	unguard;
 
+	// The tables must lie in the file.
+	guard(CheckTables);
+	if
+	(	!TableInFile( Summary.NameCount,   Summary.NameOffset,   Loader->TotalSize() )
+	||	!TableInFile( Summary.ImportCount, Summary.ImportOffset, Loader->TotalSize() )
+	||	!TableInFile( Summary.ExportCount, Summary.ExportOffset, Loader->TotalSize() ) )
+	{
+		GWarn->Logf( LocalizeError(TEXT("BinaryFormat"),TEXT("Core")), *Filename );
+		throw( LocalizeError(TEXT("Aborted"),TEXT("Core")) );
+	}
+	unguard;
+
 	// Slack everything according to summary.
 	ImportMap   .Empty( Summary.ImportCount   );
 	ExportMap   .Empty( Summary.ExportCount   );
@@ -321,7 +383,7 @@ ULinkerLoad::ULinkerLoad( UObject* InParent, const TCHAR* InFilename, DWORD InLo
 	if( Summary.NameCount > 0 )
 	{
 		Seek( Summary.NameOffset );
-		for( INT i=0; i<Summary.NameCount; i++ )
+		for( INT i=0; i<Summary.NameCount && !Loader->IsError(); i++ )
 		{
 			// Read the name entry from the file.
 			FNameEntry NameEntry;
@@ -342,7 +404,7 @@ ULinkerLoad::ULinkerLoad( UObject* InParent, const TCHAR* InFilename, DWORD InLo
 	if( Summary.ImportCount > 0 )
 	{
 		Seek( Summary.ImportOffset );
-		for( INT i=0; i<Summary.ImportCount; i++ )
+		for( INT i=0; i<Summary.ImportCount && !Loader->IsError(); i++ )
 			*this << *new(ImportMap)FObjectImport;
 	}
 	unguard;
@@ -352,7 +414,7 @@ ULinkerLoad::ULinkerLoad( UObject* InParent, const TCHAR* InFilename, DWORD InLo
 	if( Summary.ExportCount > 0 )
 	{
 		Seek( Summary.ExportOffset );
-		for( INT i=0; i<Summary.ExportCount; i++ )
+		for( INT i=0; i<Summary.ExportCount && !Loader->IsError(); i++ )
 		{
 			FObjectExport*	Export = new(ExportMap)FObjectExport;
 
@@ -361,9 +423,18 @@ ULinkerLoad::ULinkerLoad( UObject* InParent, const TCHAR* InFilename, DWORD InLo
 	}
 	unguard;
 
+	// Their entries must point into the tables and the file.
+	guard(CheckEntries);
+	if( Loader->IsError() || !EntriesValid( ImportMap, ExportMap, Loader->TotalSize() ) )
+	{
+		GWarn->Logf( LocalizeError(TEXT("BinaryFormat"),TEXT("Core")), *Filename );
+		throw( LocalizeError(TEXT("Aborted"),TEXT("Core")) );
+	}
+	unguard;
+
 	// Build the QuickMD5 by reloading the tables from disk
 
-	INT SizeOfPart2 = Tell() - Summary.ImportOffset;
+	INT SizeOfPart2 = Max( 0, Tell() - Summary.ImportOffset );
 	INT BufSize;
 
 	if (SizeOfPart2 >= SizeOfPart1)
@@ -436,7 +507,7 @@ void ULinkerLoad::Verify()
 			unguard;
 		}
 		#if UNICODE
-		catch( TCHAR* Error )
+		catch( const TCHAR* Error )
 		#else
 		catch( char* Error )
 		#endif
@@ -518,7 +589,7 @@ void ULinkerLoad::VerifyImport( INT i )
 		}
 		catch( const TCHAR* Error )//oldver
 		{
-			appThrowf( Error );
+			appThrowf( TEXT("%s"), Error );
 		}
 	}
 	else
@@ -846,7 +917,7 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 
 		// If it's a struct or class, set its parent.
 		if( Export._Object->IsA(UStruct::StaticClass()) && Export.SuperIndex!=0 )
-			((UStruct*)Export._Object)->SuperField = (UStruct*)IndexToObject( Export.SuperIndex );
+			((UStruct*)Export._Object)->SuperField = Cast<UStruct>( IndexToObject( Export.SuperIndex ) );
 
 		// If it's a class, bind it to C++.
 		if( Export._Object->IsA( UClass::StaticClass() ) )

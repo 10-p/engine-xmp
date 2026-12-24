@@ -1880,7 +1880,8 @@ void AActor::PostNetReceive()
 	}
 	bJustTeleported = 0;
 
-	if ( SavedRepSkin != RepSkin )
+	// (no mesh has 256 skins)
+	if ( SavedRepSkin != RepSkin && RepSkinIndex>=0 && RepSkinIndex<256 )
 	{
 
 
@@ -2306,7 +2307,7 @@ void AActor::Destroy()
 #ifdef WITH_KARMA
     KTermActorKarma(this);
 	if(XLevel)
-		check(XLevel->KContactGenActors.FindItemIndex(this) == INDEX_NONE);
+		XLevel->KContactGenActors.RemoveItem( this );
 
 	// If this is not a garbage-collection destroy, manually destroy the KParams.
 	if( KParams && !PurgingGarbage() ) 

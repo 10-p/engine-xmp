@@ -2257,7 +2257,7 @@ void AActor::execDestroy( FFrame& Stack, RESULT_DECL )
 		*(DWORD*)Result = GetLevel()->DestroyStaticActor( this );
 	else
 #endif
-	*(DWORD*)Result = GetLevel()->DestroyActor( this );
+	*(DWORD*)Result = GetLevel() ? GetLevel()->DestroyActor( this ) : 0;	// (a template has no level)
 
 	unguardexecSlow;
 }

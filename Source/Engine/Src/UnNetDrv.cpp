@@ -67,7 +67,16 @@ UBOOL UPackageMapLevel::SerializeObject( FArchive& Ar, UClass* Class, UObject*& 
 			// Static object.
 			Ar.SerializeInt( Index, MaxObjectIndex );
 			if( !Ar.IsError() )
+			{
 				Object = IndexToObject( Index, 1 );
+
+				// A map's actor that is gone from the level is loaded from the file again, outside any level: it is none. (On
+				// the server: to a client it may be a particle template of the map, which has no level.)
+				AActor* Actor = Cast<AActor>(Object);
+				ULevel* Level = Actor && !Actor->XLevel && Connection->Driver && Connection->Driver->Notify ? Connection->Driver->Notify->NotifyGetLevel() : NULL;
+				if( Level && Level->NetDriver && !Level->NetDriver->ServerConnection && Actor->GetOuter()==Level->GetOuter() )
+					Object = NULL;
+			}
 		}
 		if( Object && !Object->IsA(Class) )
 		{
@@ -290,6 +299,14 @@ UBOOL UNetDriver::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 void UNetDriver::NotifyActorDestroyed( AActor* ThisActor )
 {
 	guard(UNetDriver::NotifyActorDestroyed);
+	// A client's channel lets go of an actor that the client itself destroyed, as of one that was torn off.
+	UActorChannel* ServerChannel = ServerConnection ? ServerConnection->ActorChannels.FindRef(ThisActor) : NULL;
+	if( ServerChannel )
+	{
+		ServerConnection->ActorChannels.Remove( ThisActor );
+		ServerChannel->Actor = NULL;
+		ServerChannel->bTornOff = 1;
+	}
 	for( INT i=ClientConnections.Num()-1; i>=0; i-- )
 	{
 		UNetConnection* Connection = ClientConnections(i);

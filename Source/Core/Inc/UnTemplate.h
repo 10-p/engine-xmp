@@ -469,6 +469,8 @@ public:
 			Ar << AR_INDEX(A.ArrayNum);
 			if( Ar.IsLoading() )
 			{
+				if( !Ar.CheckCount( A.ArrayNum ) )
+					A.ArrayNum = 0;
 				A.ArrayMax = A.ArrayNum;
 				A.Realloc( sizeof(T) );
 			}
@@ -477,13 +479,16 @@ public:
 		else if( Ar.IsLoading() )
 		{
 			// Load array.
-			INT NewNum;
+			INT NewNum = 0;
 			Ar << AR_INDEX(NewNum);
 			if( NewNum<0 )
 			{
 				debugf(NAME_Warning,TEXT("Error loading TArray!!  Memory corruption...  Serialization aborted."));
+				Ar.SetInError();
 				return Ar;
 			}
+			if( !Ar.CheckCount( NewNum ) )
+				NewNum = 0;
 			A.Empty( NewNum );
 			for( INT i=0; i<NewNum; i++ )
 				Ar << *new(A)T;
@@ -1192,6 +1197,8 @@ public:
 			Ar << AR_INDEX(A.ArrayNum);
 			if( Ar.IsLoading() )
 			{
+				if( !Ar.CheckCount( A.ArrayNum ) )
+					A.ArrayNum = 0;
 				A.ArrayMax = A.ArrayNum;
 				A.Realloc( sizeof(T) );
 			}
@@ -1733,14 +1740,14 @@ public:
 	FString Caps() const
 	{
 		FString New( **this );
-		for( INT i=0; i<ArrayNum; i++ )
+		for( INT i=0; i<New.ArrayNum; i++ )
 			New(i) = appToUpper(New(i));
 		return New;
 	}
 	FString Locs() const
 	{
 		FString New( **this );
-		for( INT i=0; i<ArrayNum; i++ )
+		for( INT i=0; i<New.ArrayNum; i++ )
 			New(i) = appToLower(New(i));
 		return New;
 	}
