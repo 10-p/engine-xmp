@@ -891,7 +891,12 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 		if( !LoadClass && Export.ClassIndex!=0 ) // Hack to load packages with classes which do not exist.
 			return NULL;
 		if( !LoadClass )
+		{
+			// Only a class has none in the file. The class of anything else is missing, which VerifyImport reported.
+			if( Export.ClassIndex!=0 )
+				return NULL;
 			LoadClass = UClass::StaticClass();
+		}
 		check(LoadClass);
 		check(LoadClass->GetClass()==UClass::StaticClass());
 		if( (LoadClass->GetFName()==NAME_Camera) || (LoadClass->GetFName()==NAME_PlayerInput) )//oldver
