@@ -1272,6 +1272,11 @@ void ASceneManager::ChangeOrientation( FOrientation InOrientation )
 	guard(ASceneManager::ChangeOrientation);
 
 	CamOrientation = InOrientation;
+
+	// Without a viewer Tick ends the scene.
+	if( !Viewer )
+		return;
+
 	CamOrientation.StartingRotation = Viewer->Rotation;
 #if !U2_RETAIL
 	RotInterpolator.Start( CamOrientation.EaseInTime );
