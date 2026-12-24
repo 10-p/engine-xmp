@@ -404,7 +404,7 @@ static void TerrainScene( const TCHAR* Name, UBitmapMaterial** Layers, UBitmapMa
 #if U2_RETAIL
 	const UBOOL CanMerge = GMaxSimultaneousTerrainLayers >= NumLayers;
 #else
-	const UBOOL CanMerge = GDevice->GetRenderCaps()->MaxSimultaneousTerrainLayers >= NumLayers;
+	const UBOOL CanMerge = GDevice->GetRenderCaps()->MaxMergedTerrainLayers >= NumLayers;
 #endif
 	TArray<FColor> Pixels[2];
 	for( INT Merge=0; Merge<=(CanMerge ? 1 : 0); Merge++ )

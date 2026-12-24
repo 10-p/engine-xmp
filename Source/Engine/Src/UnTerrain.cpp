@@ -700,7 +700,7 @@ void UTerrainSector::GenerateTriangles()
 	TArray<INT> PassLayers;
 
 	// UpdateTriangles makes the passes of a device that blends several layers in one, once it has all the triangles.
-	if( GIsOpenGL && MaxSimultaneousLayers > 1 )
+	if( Info->GetLevel()->Engine->GRenDev && Info->GetLevel()->Engine->GRenDev->GetRenderCaps()->MaxMergedTerrainLayers > 1 )
 	{
 		CollectMergeTriangles( SectorLayers );
 		SectorLayers.Empty();
@@ -2680,7 +2680,7 @@ void ATerrainInfo::UpdateTriangles( INT StartX, INT StartY, INT EndX, INT EndY, 
 	}
 #if !U2_RETAIL
 	if( GTerrainMergeTriangles.Num() )
-		GenerateMergedPasses( GetLevel()->Engine->GRenDev->GetRenderCaps()->MaxSimultaneousTerrainLayers );
+		GenerateMergedPasses( GetLevel()->Engine->GRenDev->GetRenderCaps()->MaxMergedTerrainLayers );
 #if TERRAIN_MEM
 	QuadVisibilityBitmap.Shrink();
 	EdgeTurnBitmap.Shrink();
