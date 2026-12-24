@@ -3077,9 +3077,8 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 				CastChecked<UConsole>(Client->Viewports(0)->Console)->eventConnectFailure( FString(TEXT("failed")), URLString );
 #endif
 			}
-			else
+			else if( !GPendingLevel->LonePlayer )
 			{
-				// A map with bLonePlayer is joined like any other: it only asks for no coordination between players.
 #if !U2_RETAIL
 				if (bCheatProtection)					
 				AuthorizeClient(GLevel);
