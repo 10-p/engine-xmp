@@ -1046,6 +1046,24 @@ void UGameEngine::ServerUpdateMD5()
 #if !U2_RETAIL
 // (CE Engine.dll 0x1041a860) "?disconnect" and "?closed" go to the entry level like "?failed", and the console is told.
 #endif
+//
+// Whether the level is a server's. Console commands that wait from a server's level go with it.
+//
+static void SetNetClient( UClient* Client, UBOOL bNetClient )
+{
+	guard(SetNetClient);
+	if( GIsNetClient && !bNetClient && Client )
+		for( INT i=0; i<Client->Viewports.Num(); i++ )
+		{
+			UObject* Console = Client->Viewports(i)->Console;
+			UArrayProperty* Waiting = Console ? FindField<UArrayProperty>( Console->GetClass(), TEXT("BufferedConsoleCommands") ) : NULL;
+			if( Waiting )
+				Waiting->DestroyValue( (BYTE*)Console + Waiting->Offset );
+		}
+	GIsNetClient = bNetClient;
+	unguard;
+}
+
 UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FString& Error )
 {
 	guard(UGameEngine::Browse);
@@ -1105,6 +1123,7 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 		ULevel* LeftLevel = GLevel!=GEntry ? GLevel : NULL;
 #endif
 		GLevel = GEntry;
+		SetNetClient( Client, 0 );
 		GLevel->GetLevelInfo()->LevelAction = LEVACT_None;
 		check(Client && Client->Viewports.Num());
 		MatchViewportsToActors( Client, GLevel, URL );
@@ -1174,11 +1193,7 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 	{
 		// Handle loadgame.
 		guard(LoadURL);
-#if U2_RETAIL
 		FString Error, Temp=FString::Printf( TEXT("%s\\Save%i.usa?load"), *GSys->SavePath, appAtoi(Option) );	// (a URL: a '/' would start its portal)
-#else
-		FString Error, Temp=FString::Printf( TEXT("%s") PATH_SEPARATOR TEXT("Save%i.usa?load"), *GSys->SavePath, appAtoi(Option) );
-#endif
 		if( LoadMap(FURL(&LastURL,*Temp,TRAVEL_Partial),NULL,NULL,Error) )
 		{
 			// Copy the hub stack.
@@ -1650,7 +1665,8 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 
 	// Handle pending level.
 	guard(ActivatePending);
-	GIsNetClient = Pending && Pending->NetDriver;
+	SetNetClient( Client, Pending && Pending->NetDriver );
+
 	if( Pending )
 	{
 		check(Pending==GPendingLevel);

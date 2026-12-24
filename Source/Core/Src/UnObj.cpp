@@ -3113,7 +3113,8 @@ UClass* UObject::StaticLoadClass( UClass* BaseClass, UObject* InOuter, const TCH
 	{ APP_THROWF_CATCHER
 		UClass* Class = LoadObject<UClass>( InOuter, InName, Filename, LoadFlags | LOAD_Throw, Sandbox );
 		if( Class && !Class->IsChildOf(BaseClass) )
-			appThrowf( LocalizeError(TEXT("LoadClassMismatch"),TEXT("Core")), Class->GetFullName(), BaseClass->GetFullName() );
+			// The message is "%s is not a child class of %s.%s": the class, then the base class's package and name.
+			appThrowf( LocalizeError(TEXT("LoadClassMismatch"),TEXT("Core")), Class->GetFullName(), BaseClass->GetOuter()->GetName(), BaseClass->GetName() );
 		return Class;
 	}
 	catch( const TCHAR* Error )
@@ -3776,14 +3777,15 @@ UBOOL UObject::SavePackage( UObject* InOuter, UObject* Base, DWORD TopLevelFlags
 	}
 	catch( const TCHAR* Msg )
 	{
-		// Delete the temporary file.
-		GFileManager->Delete( TempFilename );
 		Error->Logf( NAME_Warning, TEXT("%s"), Msg );
 	}
 	if( Linker )
 	{
 		delete Linker;
 	}
+	// Windows cannot delete a file that is still open.
+	if( !Success )
+		GFileManager->Delete( TempFilename );
 	unclock(Time);
 #if U2_RETAIL
 	// The stock retail Core logs these two lines only outside the editor (and so never under UCC, whose

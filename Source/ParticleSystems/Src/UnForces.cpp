@@ -2517,13 +2517,14 @@ void UOnDestroyForce::NotifyParticleDestroyed( AParticleGenerator* System, UPart
 		static UFunction* HurtRadius = NULL;
 		if( HurtRadius==NULL )
 			HurtRadius = System->FindFunctionChecked( FName(TEXT("HurtRadius"),FNAME_Intrinsic) );
-		struct TParms { FLOAT DamageAmount; FLOAT DamageRadius; UClass* DamageType; FLOAT Momentum; FVector HitLocation; };
+		struct TParms { FLOAT DamageAmount; FLOAT DamageRadius; UClass* DamageType; FLOAT Momentum; FVector HitLocation; UBOOL bNoFalloff; };
 		TParms Parms;
 		Parms.DamageAmount	=DamageAmount;
 		Parms.DamageRadius	=DamageRadius;
 		Parms.DamageType	=DamageType;
 		Parms.Momentum		=Momentum;
 		Parms.HitLocation	=Particle->Location;
+		Parms.bNoFalloff	=0;
 		System->ProcessEvent(HurtRadius,&Parms);
 #if U2_RETAIL
 		UDestroyOnDamage::StaticNotify( System->GetLevel(), Particle->Location, DamageRadius, DamageType );

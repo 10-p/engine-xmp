@@ -378,6 +378,8 @@ void UChannel::ReceivedRawBunch( FInBunch& Bunch )
 			InRec = InRec->Next;
 			NumInRec--;
 			UBOOL Deleted = ReceivedSequencedBunch( *Release );
+			if( Release->IsCriticalError() )
+				Bunch.SetInError();
 			delete Release;
 			if( Deleted )
 				return;
@@ -1783,7 +1785,13 @@ void UActorChannel::ReplicateActor()
 		:	It->GetFName()==NAME_RemoteRole
 		?	ClassCache->GetFromField(Connection->Driver->RoleProperty)
 		:	ClassCache->GetFromField(It);
-		checkSlow(FieldCache);
+		if( !FieldCache )
+		{
+			// A property of this side only.
+			if( Recent.Num() )
+				It->CopySingleValue( &Recent(Offset), (BYTE*)Actor + Offset );
+			continue;
+		}
 
 		// Send property name and optional array index.
 		FBitWriterMark Mark( Bunch );
