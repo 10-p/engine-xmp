@@ -3777,14 +3777,15 @@ UBOOL UObject::SavePackage( UObject* InOuter, UObject* Base, DWORD TopLevelFlags
 	}
 	catch( const TCHAR* Msg )
 	{
-		// Delete the temporary file.
-		GFileManager->Delete( TempFilename );
 		Error->Logf( NAME_Warning, TEXT("%s"), Msg );
 	}
 	if( Linker )
 	{
 		delete Linker;
 	}
+	// Windows cannot delete a file that is still open.
+	if( !Success )
+		GFileManager->Delete( TempFilename );
 	unclock(Time);
 #if U2_RETAIL
 	// The stock retail Core logs these two lines only outside the editor (and so never under UCC, whose
