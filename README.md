@@ -46,7 +46,10 @@ engine-uc2, a port of the same engine generation (`tools/dev/merge-port.py`); th
   limit); status queries are answered 8 at once and then one a second for an address, 100 a second for the server. On
   a server's level, scripts cannot start programs (`RELAUNCH`, addresses other than http and https) or run
   commandlets, choose the folder of a file they write, or change the System's settings and the interface's `Filename`:
-  those are set in the ini file. A key or an alias does not run `RELAUNCH`.
+  those are set in the ini file. A key or an alias does not run `RELAUNCH`. `[ufront.Servers]
+  OriginalServerScripts=True` in the ini file gives a server's scripts, keys and `RELAUNCH` what the original game
+  lets them; `OriginalServerSaves=True` lets an online game be saved. Both are read at the start and cannot be changed
+  from the game.
 * **Android**: a Gradle/NDK project (`Android/`, from engine-ut2004's) for Android 7.0 and later, armeabi-v7a, arm64-v8a
   and x86_64, with engine-ut2004's touch controls and launcher; the game folder is read in place or copied into the
   app's storage.
