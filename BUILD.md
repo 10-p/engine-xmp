@@ -543,7 +543,7 @@ checks the generated inis (each `tools/dev/sync-*ini.py --check`, and `--game xm
 program's width and its RUNPATH `.`, each Windows program's width and that it imports system DLLs only, the web
 descriptor's ABI version and game, and that the APK packages all three ABIs and is signed with the key the job made;
 and uploads each Linux and Windows release archive and the APK (`<game>-<version>-android-test.apk`, `assembleRelease`
-signed with that throwaway key: it cannot update an installed release) for 7 days. It makes no extra archive (the cook
+signed with that throwaway key: it cannot update an installed release) for 2 days. It makes no extra archive (the cook
 needs the retail game): the archives and the notes take `--absent` for each. The web build has no cooked patch sets
 (`U2_COOKED` is unset) and uploads nothing. The version is `package.py version`'s. A push to `native` or `xmp` also
 replaces that branch's rolling `latest-<branch>` release with the archives, the APK and the packer's notes. CI does not
