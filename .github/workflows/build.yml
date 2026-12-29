@@ -15,6 +15,7 @@ name: build
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -92,7 +93,7 @@ jobs:
           - preset: native
             platform: linux-x86
             arch: ':i386'
-            multilib: gcc-13-multilib g++-13-multilib
+            multilib: gcc-14-multilib g++-14-multilib
             class: ELF32
           - preset: native64
             platform: linux-x86_64
@@ -112,14 +113,15 @@ jobs:
 
       # BUILD.md's list ("Prerequisites"): SDL2 and OpenAL Soft are built from source here (FetchContent) and probe
       # for these; a missing one drops a backend (no X11 video, no ALSA or PulseAudio output) without an error.
-      # The presets use the system gcc; this job installs only the versioned gcc-13, so Configure names it.
+      # The presets use the system gcc; this job installs only the versioned gcc-14, so Configure names it: CORE-MATH's
+      # functions take a 128-bit integer, which GCC has at 32 bits from 14 on.
       - name: Install the toolchain
         run: |
           [ -z "${{ matrix.arch }}" ] || dpkg --add-architecture i386
           # Three tries, 30 s apart (see above).
           for i in 1 2 3; do apt-get update && break; [ "$i" -lt 3 ] || exit 1; echo "apt-get update failed: again in 30 s"; sleep 30; done
           a='${{ matrix.arch }}'
-          apt-get install -y --no-install-recommends gcc-13 g++-13 ${{ matrix.multilib }} \
+          apt-get install -y --no-install-recommends gcc-14 g++-14 ${{ matrix.multilib }} \
             libc6-dev$a linux-libc-dev$a \
             libx11-dev$a libxext-dev$a libxrandr-dev$a libxcursor-dev$a libxi-dev$a libxinerama-dev$a \
             libxss-dev$a libxxf86vm-dev$a libxkbcommon-dev$a \
@@ -134,8 +136,8 @@ jobs:
 
       - name: Configure
         env:
-          CC: gcc-13
-          CXX: g++-13
+          CC: gcc-14
+          CXX: g++-14
         run: cmake --preset ${{ matrix.preset }}
 
       - name: Build
@@ -317,6 +319,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       # The command-line tools (sdkmanager) and platform-tools; the NDK and CMake come from the next step.
       - uses: android-actions/setup-android@v4
@@ -345,8 +348,12 @@ jobs:
             > "$RUNNER_TEMP/test-signing.properties"
           echo "UE_ANDROID_SIGNING=$RUNNER_TEMP/test-signing.properties" >> "$GITHUB_ENV"
 
+      # Maven Central answers 429 when the runners' shared addresses ask too often: Gradle tries eight times over two
+      # minutes (its default: three times over three seconds).
       - name: Build the APK
-        run: ./gradlew :app:assembleRelease --console=plain
+        run: >-
+          ./gradlew :app:assembleRelease --console=plain
+          -Dorg.gradle.internal.repository.max.tentatives=8
         working-directory: Android
 
       # All three ABIs must be in there. A silent drop to one ABI is the failure mode worth catching: the APK still

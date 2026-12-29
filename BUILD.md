@@ -20,7 +20,7 @@ Package names are Ubuntu's.
 # compilers and tools (CMake >= 3.21; Python 3 runs at configure time: the file lists come from build.py)
 sudo apt install gcc g++ cmake make git python3
 
-# the 32-bit presets (native, native-sse): an i386 multiarch sysroot
+# the 32-bit presets (native, native-sse): GCC 14 or newer (CORE-MATH, "The native build"), an i386 multiarch sysroot
 sudo dpkg --add-architecture i386 && sudo apt update
 sudo apt install gcc-multilib g++-multilib
 sudo apt install libc6-dev:i386 linux-libc-dev:i386 \
@@ -109,16 +109,16 @@ checkout in `U2_DEPS_DIR` (folders `SDL2`, `openal-soft-web`, `gl4es`, `metoolki
 gl4es's own `astc-encoder`, `etcpak`) is taken from there, so a configure needs no network when the folder is
 complete; `-DFETCHCONTENT_SOURCE_DIR_<NAME>=<dir>` names one checkout explicitly.
 
-CORE-MATH (`gitlab.inria.fr/core-math/core-math`, MIT) gives the program its double-precision `sin`, `cos`,
-`sincos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `exp`, `log` and `pow`, correctly rounded: the object library
-`u2_libm` (each function's own `src/binary64/<function>/<function>.c` and `Source/Libm/Src/Libm.c`, which defines the C
-library's names on them, hidden) is linked into every program, so Core's `appSin` and the others, Golem and the
-recovered Karma compute the same numbers on Linux, Windows, Android and the web. The stock game computes these on the
-x87, whose results round to the correctly rounded ones but for rare double roundings; glibc, bionic and musl each
-round some of them otherwise. The functions compute with a 128-bit integer, which MinGW-w64's GCC 13 lacks at 32
-bits: the `windows` preset compiles them with clang for the same target (`u2_libm` is a static library there), and
-`Libm.c` gives MinGW-w64's C runtime the C23 `roundeven` they call and a `sincosf` of its own (MinGW-w64's shares an
-object with its `sincos`).
+CORE-MATH (`gitlab.inria.fr/core-math/core-math`, MIT) gives the program its double-precision `sin`, `cos`, `sincos`,
+`tan`, `asin`, `acos`, `atan`, `atan2`, `exp`, `log` and `pow`, correctly rounded: the object library `u2_libm` (each
+function's own `src/binary64/<function>/<function>.c` and `Source/Libm/Src/Libm.c`, which defines the C library's names
+on them, hidden) is linked into every program, so Core's `appSin` and the others, Golem and the recovered Karma compute
+the same numbers on Linux, Windows, Android and the web. The stock game computes these on the x87, whose results round
+to the correctly rounded ones but for rare double roundings; glibc, bionic and musl each round some of them otherwise.
+The functions compute with a 128-bit integer, which GCC has at 32 bits from version 14 on, and MinGW-w64's is 13: the
+`windows` preset compiles them with clang for the same target (`u2_libm` is a static library there), and `Libm.c` gives
+MinGW-w64's C runtime the C23 `roundeven` they call and a `sincosf` of its own (MinGW-w64's shares an object with its
+`sincos`).
 
 ### Karma
 
@@ -536,19 +536,18 @@ describe it, and with `--absent patched-files` they say the build has none. XMP 
 
 ## CI
 
-`.github/workflows/build.yml`, the same file for both games, runs on every push and pull request. It checks the
-generated inis (each `tools/dev/sync-*ini.py --check`, and `--game xmp --check` where the script takes `--game`) and
-`release/release.json`; builds `native` and `native64` (in an `ubuntu:24.04` container), `windows` and `windows64`
-(MinGW-w64 and clang on the runner), `wasm-perf` and the Android APK; asserts each Linux program's width and its
-RUNPATH `.`, each Windows program's width and that it imports system DLLs only, the web descriptor's ABI version and
-game, and that the APK packages all three ABIs and is signed with the key the job made; and uploads each Linux and
-Windows release archive and the APK (`<game>-<version>-android-test.apk`, `assembleRelease` signed with that
-throwaway key: it cannot update an installed release) for 7 days. It makes no extra archive (the cook needs the
-retail game): the archives and the notes take `--absent` for each. The web build has no cooked patch sets (`U2_COOKED`
-is unset) and uploads nothing.
-The version is `package.py version`'s. A push to `native` or `xmp` also replaces that branch's rolling
-`latest-<branch>` release with the archives, the APK and the packer's notes. CI does not run the game, and it makes
-no versioned release.
+`.github/workflows/build.yml`, the same file for both games, runs on every push and pull request, and on demand. It
+checks the generated inis (each `tools/dev/sync-*ini.py --check`, and `--game xmp --check` where the script takes
+`--game`) and `release/release.json`; builds `native` and `native64` (in an `ubuntu:24.04` container, GCC 14),
+`windows` and `windows64` (MinGW-w64 and clang on the runner), `wasm-perf` and the Android APK; asserts each Linux
+program's width and its RUNPATH `.`, each Windows program's width and that it imports system DLLs only, the web
+descriptor's ABI version and game, and that the APK packages all three ABIs and is signed with the key the job made;
+and uploads each Linux and Windows release archive and the APK (`<game>-<version>-android-test.apk`, `assembleRelease`
+signed with that throwaway key: it cannot update an installed release) for 7 days. It makes no extra archive (the cook
+needs the retail game): the archives and the notes take `--absent` for each. The web build has no cooked patch sets
+(`U2_COOKED` is unset) and uploads nothing. The version is `package.py version`'s. A push to `native` or `xmp` also
+replaces that branch's rolling `latest-<branch>` release with the archives, the APK and the packer's notes. CI does not
+run the game, and it makes no versioned release.
 
 ## Layout
 
