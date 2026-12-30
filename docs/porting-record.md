@@ -930,6 +930,10 @@ section of their area as they go; the newest entry of a section goes last.
 - Karma pinned to `e1b0a87`, the tip of metoolkit-karma-decomp's `xmp-vehicles`: `e5d7055` (the convex hull above)
   and gates only (car wheels, hinges, cone limits, tyre pairs; LP64 and wasm32 against the 32-bit control), no
   change to the sources the build compiles. XMP: yes; retail: yes.
+- Karma pinned to `b699f18`: a convex hull's contacts as the shipped library gives them (its fatness and padding, the
+  room for 1000 contacts a call). The Raptor drive of the fixed-tick run ends on 1049 instead of 10582, native 64-bit
+  and web alike in all 220 logged generator states; at `e1b0a87` the same native build still ends on 10582. The Raptor
+  meets the wall at 1,497 u/s, stops there and rests. The run without the drive is unchanged (12854). XMP: yes; retail: yes.
 
 ## Launcher and platform layer (SDL2)
 
